@@ -1,0 +1,19 @@
+{
+  "name": "fitil",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "packageManager": "pnpm@10.34.9",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "pnpm --filter @fitil/web dev",
+    "smoke": "pnpm --filter @fitil/exchanges smoke"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

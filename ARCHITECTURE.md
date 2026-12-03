@@ -1,0 +1,203 @@
+\# Architecture and project rules
+
+
+
+> Working name: \*\*Fitil\*\* (not final). Keep the product name in a single constant (`packages/core/src/brand.ts`) so a rename is one change.
+
+
+
+\## What we are building
+
+
+
+An open source (AGPL-3.0), TradingView-style charting terminal for crypto scalpers and day traders. It is free, and it doubles as the user-acquisition funnel for a separate, closed-source product (CryptoWizard). The two codebases never share code; the only link is an outgoing webhook.
+
+
+
+The value proposition, in priority order:
+
+1\. \*\*Speed:\*\* the browser connects directly to the exchange. No middleman server in the chart data path.
+
+2\. \*\*Unlimited indicators\*\* (Pine Script via PineTS, computed off the main thread).
+
+3\. \*\*Unlimited alerts\*\* (server-side, delivered via Telegram).
+
+4\. \*\*Second-based candles\*\* (1s, 5s, 15s, 30s) built from ticks.
+
+5\. \*\*Chart quality\*\* and a \*\*UI layout that mirrors TradingView\*\* (toolbar positions, panels, keyboard shortcuts) so TV users feel at home. Icons, logo and color identity must be our own. Never copy TradingView branding or assets.
+
+6\. Features TradingView charges for (orderflow, replay, multi-chart, data export) are free here.
+
+
+
+\## Non-negotiable rules
+
+
+
+\- \*\*Market data never enters React state.\*\* React only renders the shell (toolbars, panels, dialogs). Ticks flow from the Data Worker straight into the chart.
+
+\- `packages/core` and `packages/exchanges` must be \*\*pure TypeScript\*\*: no DOM APIs, no Node APIs. They run in the browser worker and in Node.
+
+\- TypeScript `strict`, no `any`. Validate external input with zod.
+
+\- No secrets in the repo. Config via `.env`; commit only `.env.example`.
+
+\- Every source file carries an SPDX header: `// SPDX-License-Identifier: AGPL-3.0-or-later`.
+
+\- \*\*Do not trust your memory for Vela, PineTS or Binance APIs.\*\* They are new or recently changed. Read the installed typings in `node\_modules` and the official docs before writing integration code. If something here conflicts with the real API, stop and tell me.
+
+
+
+\## Stack
+
+
+
+| Layer | Choice |
+
+|---|---|
+
+| Monorepo | pnpm workspaces |
+
+| Frontend | Vite, React, TypeScript, Zustand (UI state only), Tailwind |
+
+| Chart engine | Vela (`@luxalgo/vela`), Apache-2.0 |
+
+| Pine runtime | PineTS (`pinets`) via `@luxalgo/vela-pinets`, worker mode |
+
+| Backend (Phase 2) | Node.js LTS, Fastify, `ws`, PostgreSQL 16 + TimescaleDB, Docker Compose, Caddy |
+
+| Tests | Vitest |
+
+
+
+\## Repo layout
+
+
+
+```
+
+apps/web          Frontend shell + Vela + workers
+
+apps/server       API, collector, alert engine, notifier (Phase 2, stub only for now)
+
+packages/core     Shared types, timeframe math, tick→bar aggregator, brand constant
+
+packages/exchanges Exchange adapters (Binance USDⓈ-M Futures first)
+
+packages/alerts   Alert rule types and evaluation (shared by web and server)
+
+```
+
+
+
+\## Browser threading model
+
+
+
+```
+
+Main thread   React shell + Vela rendering only
+
+Data Worker   WebSockets, JSON parsing, tick→bar aggregation, order book, clock sync
+
+Pine Worker   PineTS indicator computation (vela-pinets worker mode)
+
+```
+
+
+
+The Data Worker feeds Vela through a \*\*custom `MarketDataFeed` implementation\*\* (Vela's data feed port). Messages between worker and main thread are typed, batched per animation frame, and use transferables where it helps.
+
+
+
+\## Binance USDⓈ-M Futures specifics
+
+
+
+Binance split the futures WebSocket into routed paths in 2026. \*\*An unrouted connection only receives `/public` data\*\*, so old example code silently fails.
+
+
+
+\- `wss://fstream.binance.com/market/stream?streams=...` → `@aggTrade`, `@markPrice`, `@forceOrder`
+
+\- `wss://fstream.binance.com/public/stream?streams=...` → `@depth...`, `@bookTicker`
+
+\- Verify each stream's path in the official docs before relying on it.
+
+
+
+REST (`https://fapi.binance.com`):
+
+\- `/fapi/v1/time`: clock offset = `serverTime − (t0 + t1) / 2`
+
+\- `/fapi/v1/klines`: history for 1m and above (index 9 = taker buy base volume)
+
+\- `/fapi/v1/aggTrades`: seed history for second-based timeframes (no 1s klines on futures)
+
+
+
+Connection handling: exponential backoff on reconnect, REST gap-fill after reconnect, and treat Binance's 24h connection rotation as normal, not as an error.
+
+
+
+Symbols in scope for Phase 0/1: crypto perps plus `XAUUSDT` and `XAGUSDT` (gold and silver TradFi perps; same streams, no extra work).
+
+
+
+\## Tick → bar aggregator (`packages/core`)
+
+
+
+\- Input: `{ price, qty, time, isBuyerMaker }`. Output bar: `{ time, open, high, low, close, volume, buyVolume, sellVolume, trades }`.
+
+\- `bar.time = floor(trade.time / tfMs) \* tfMs`.
+
+\- No synthetic bars for periods without trades (matches TradingView).
+
+\- Handle late or out-of-order trades deterministically; document the rule.
+
+\- The same aggregator will later run on the server for the 1s archive, so browser and server must always produce identical bars. Cover it with unit tests.
+
+
+
+\## Latency meter
+
+
+
+Show `now + clockOffset − event.E` in ms in the UI corner, as a rolling median and p95. This is how we prove "faster than TradingView" with numbers.
+
+
+
+\## Performance targets
+
+
+
+\- Exchange event time → painted on screen, excluding network: \*\*< 50 ms\*\*
+
+\- Smooth 60 fps with 50 indicators active
+
+\- Chart visible after reload: \*\*< 1 s\*\* (IndexedDB bar cache, Phase 1)
+
+
+
+\## Security notes
+
+
+
+\- User-written Pine executed on the server is \*\*remote code execution\*\*. Server-side alerts in Phase 2 use only price rules and our built-in indicators. User Pine runs in the browser only until a proper sandbox exists.
+
+\- Rate limit API and WebSocket endpoints. Ship `SECURITY.md` from day one.
+
+
+
+\## Roadmap
+
+
+
+\- \*\*Phase 0:\*\* monorepo, core aggregator + tests, Binance adapter, Data Worker, Vela custom feed with live BTCUSDT second candles, latency meter.
+
+\- \*\*Phase 1:\*\* TradingView-style shell (top bar, left drawing toolbar, right watchlist / DOM / tape / alerts, bottom Pine editor), unlimited indicators via Pine Worker, DOM + tape, IndexedDB layouts, in-browser sound alerts.
+
+\- \*\*Phase 2:\*\* server: Telegram login, collector + `bars\_1s` hypertable, price and built-in indicator alerts, Telegram notifications, layout sync. Docker with CPU and memory limits (shared host).
+
+\- \*\*Phase 3:\*\* footprint, volume profile, CVD, liquidations feed, bar replay, multi-chart, synthetic symbols (e.g. gram gold = XAUUSDT × USDTTRY ÷ 31.1035, clearly labeled as calculated), Hyperliquid adapter, bring-your-own-key forex adapters, MT5 bridge, sandboxed server Pine alerts, CryptoWizard webhook.
