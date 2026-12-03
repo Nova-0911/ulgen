@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { BRAND, type Bar, type Timeframe } from '@fitil/core';
+import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
+import type { FrameBatcher } from '../feed/frame-batcher.ts';
+import type { WorkerClient } from '../feed/worker-client.ts';
+import type { BarColumns } from '../protocol.ts';
+import { fromVelaTimeframe } from '../timeframes.ts';
+
+/**
+ * Vela DataProvider backed by the Data Worker. The workspace's registry and
+ * cache sit in front of it; history, live bars and aggregation all happen in
+ * the worker. Bars never touch React state.
+ */
+export class WorkerProvider implements DataProvider {
+  private readonly client: WorkerClient;
+  private readonly batcher: FrameBatcher;
+  private readonly symbols: readonly string[];
+
+  constructor(client: WorkerClient, batcher: FrameBatcher, symbols: readonly string[]) {
+    this.client = client;
+    this.batcher = batcher;
+    this.symbols = symbols;
+    client.on('bars', (subId, bars) => batcher.push(subId, bars));
+  }
+
+  info(): ProviderInfo {
+    return {
+      name: 'binance',
+      displayName: 'Binance USDⓈ-M',
+      capabilities: { enumerate: true, stream: true, symbolInfo: true },
+    };
+  }
+
+  /** Phase 1 step 2 replaces this with the full exchangeInfo list. */
+  async listSymbols(): Promise<SymbolDescriptor[]> {
+    return this.symbols.map((ticker) => ({ ticker, type: 'crypto', description: `${ticker} perpetual` }));
+  }
+
+  async getSymbolInfo(ticker: string): Promise<SymbolInfo | undefined> {
+    return {
+      ticker,
+      description: `${ticker} perpetual · ${BRAND.name}`,
+      type: 'crypto',
+      timezone: 'Etc/UTC',
+      session: '24x7',
+      timeframes: { finest: '1S', default: '1S' },
+    };
+  }
+
+  async getBars(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
+    const tf = parseTf(timeframe);
+    // An older window (scrolling back) or a bounded tail refresh from the cache.
+    if (range.to !== undefined) {
+      const { done } = this.client.request((reqId) => {
+        const m: { type: 'loadRange'; reqId: number; symbol: string; tf: Timeframe; to?: number; limit?: number } = {
+          type: 'loadRange',
+          reqId,
+          symbol: ticker,
+          tf,
+        };
+        m.to = range.to!;
+        if (range.limit !== undefined) m.limit = range.limit;
+        return m;
+      });
+      return inRange(fromColumns(await done), range);
+    }
+    const { done } = this.client.request((reqId) => ({ type: 'load', reqId, symbol: ticker, tf, immediate: false }));
+    return inRange(fromColumns(await done), range);
+  }
+
+  /**
+   * The first load. Second timeframes answer at once with what the newest trade page
+   * confirms (one round trip): this is a FINAL answer, so Vela paints it even when it
+   * holds fewer than its 20-bar first-paint threshold for partial snapshots. Vela then
+   * pages back through `getBars({ to, limit })`, which the worker answers as its
+   * parallel backfill covers each window.
+   */
+
+  async getBarsProgressive(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
+    if (range.to !== undefined) return this.getBars(ticker, timeframe, range);
+    const tf = parseTf(timeframe);
+    const { done } = this.client.request((reqId) => ({ type: 'load', reqId, symbol: ticker, tf, immediate: true }));
+    const bars = fromColumns(await done);
+    markOnce('fitil:first-bars');
+    return bars;
+  }
+
+  subscribe(ticker: string, timeframe: string, onBar: (bar: OHLCV) => void): () => void {
+    const tf = parseTf(timeframe);
+    const subId = this.client.newId();
+    this.batcher.setSink(subId, (b) => onBar(toOHLCV(b)));
+    this.client.send({ type: 'subscribe', subId, symbol: ticker, tf });
+    return () => {
+      this.batcher.setSink(subId, undefined);
+      this.client.send({ type: 'unsubscribe', subId });
+    };
+  }
+}
+
+function parseTf(timeframe: string): Timeframe {
+  const tf = fromVelaTimeframe(timeframe);
+  // Vela reads a thrown error as an empty answer; a timeframe we never serve is rare
+  // (the picker only offers ours), so a plain error with the reason is enough here.
+  if (!tf) throw new Error(`unsupported timeframe: ${timeframe}`);
+  return tf;
+}
+
+function inRange(bars: OHLCV[], range: BarRange): OHLCV[] {
+  const from = range.from;
+  const to = range.to;
+  let out = bars;
+  if (from !== undefined) out = out.filter((b) => b.time >= from);
+  if (to !== undefined) out = out.filter((b) => b.time <= to);
+  if (range.limit !== undefined && out.length > range.limit) out = out.slice(-range.limit);
+  return out;
+}
+
+const marked = new Set<string>();
+function markOnce(name: string): void {
+  if (marked.has(name)) return;
+  marked.add(name);
+  performance.mark(name);
+  console.info(`[fitil] ${name.replace('fitil:', '')} ${Math.round(performance.now())} ms after navigation`);
+}
+
+function toOHLCV(b: Bar): OHLCV {
+  return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume };
+}
+
+function fromColumns(c: BarColumns): OHLCV[] {
+  const out: OHLCV[] = new Array(c.length);
+  for (let i = 0; i < c.length; i++) {
+    out[i] = { time: c.time[i]!, open: c.open[i]!, high: c.high[i]!, low: c.low[i]!, close: c.close[i]!, volume: c.volume[i]! };
+  }
+  return out;
+}

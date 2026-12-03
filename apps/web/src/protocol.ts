@@ -19,12 +19,9 @@ export interface BarColumns {
 
 /** Main thread → Data Worker. */
 export type MainToWorker =
-  /** `prefetch`: the page already requested the newest trades; the body follows in `prefetched`. */
-  | { readonly type: 'start'; readonly symbol: string; readonly prefetch: boolean }
-  /** UTF-8 JSON body of the page's prefetch, or null when it failed. Transferred, not copied. */
-  | { readonly type: 'prefetched'; readonly symbol: string; readonly body: ArrayBuffer | null }
-  /** `progressive`: answer with growing `snapshot`s, then `loaded`. */
-  | { readonly type: 'load'; readonly reqId: number; readonly symbol: string; readonly tf: Timeframe; readonly progressive: boolean }
+  | { readonly type: 'start'; readonly symbol: string }
+  /** `immediate`: answer from what is confirmed now (second timeframes); older bars come via `loadRange`. */
+  | { readonly type: 'load'; readonly reqId: number; readonly symbol: string; readonly tf: Timeframe; readonly immediate: boolean }
   | {
       readonly type: 'loadRange';
       readonly reqId: number;
@@ -33,7 +30,6 @@ export type MainToWorker =
       readonly to?: number;
       readonly limit?: number;
     }
-  | { readonly type: 'cancel'; readonly reqId: number }
   | { readonly type: 'subscribe'; readonly subId: number; readonly symbol: string; readonly tf: Timeframe }
   | { readonly type: 'unsubscribe'; readonly subId: number }
   /** Dev aid: drop the live socket as if the network failed. */
@@ -47,7 +43,6 @@ export interface BarUpdate {
 
 /** Data Worker → main thread. */
 export type WorkerToMain =
-  | { readonly type: 'snapshot'; readonly reqId: number; readonly bars: BarColumns }
   | { readonly type: 'loaded'; readonly reqId: number; readonly bars: BarColumns }
   | { readonly type: 'failed'; readonly reqId: number; readonly message: string }
   | {
@@ -58,6 +53,11 @@ export type WorkerToMain =
        * E = exchange event time, T = trade time (exchange clock), R = when the worker received it (local clock).
        */
       readonly lat: Float64Array;
+      /**
+       * Same layout, for trades that arrived while emission was held (reconnect or
+       * gap-fill): their delay is recovery time, reported apart from the live pipeline.
+       */
+      readonly latHeld: Float64Array;
     }
   | { readonly type: 'clock'; readonly offsetMs: number; readonly rttMs: number }
   | { readonly type: 'status'; readonly symbol: string; readonly state: FeedState; readonly attempt: number; readonly detail?: string }

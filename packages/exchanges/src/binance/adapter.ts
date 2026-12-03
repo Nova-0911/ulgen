@@ -9,8 +9,6 @@ import {
   BinanceRest,
   type KlineInterval,
   fillGap,
-  parseAggTrades,
-  recentAggTradesUrl,
   seedTrades,
 } from './rest.ts';
 import { BINANCE_FSTREAM, BinanceTradeStream } from './stream.ts';
@@ -64,14 +62,6 @@ export class BinanceFuturesAdapter implements ExchangeAdapter {
   async recentTrades(symbol: string): Promise<TradeBatch> {
     const page = await this.rest.aggTrades(symbol, {});
     return { ...page, complete: true };
-  }
-
-  recentTradesUrl(symbol: string): string {
-    return recentAggTradesUrl(symbol, this.cfg.restBase ?? BINANCE_FAPI);
-  }
-
-  parseRecentTrades(body: unknown): TradeBatch {
-    return { ...parseAggTrades(body), complete: true };
   }
 
   async tradesFromId(symbol: string, fromId: number): Promise<TradeBatch> {

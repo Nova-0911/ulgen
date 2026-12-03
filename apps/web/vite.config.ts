@@ -1,28 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { recentAggTradesUrl } from '@fitil/exchanges';
+import { BINANCE_FAPI, BINANCE_FSTREAM } from '@fitil/exchanges';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { type Plugin, defineConfig, loadEnv } from 'vite';
 
 /**
- * Fires the newest-trades request from an inline script at the top of <head>,
- * before the app bundle, React, Vela or the Data Worker exist. The body is
- * handed to the worker (transferred) when the app boots. The URL comes from the
- * adapter, so there is a single source of truth.
+ * Starts the Data Worker from an inline script at the top of <head>, before the
+ * app bundle, React or Vela load: the worker opens its WebSocket and requests
+ * the newest trades straight away, and its data never waits on a busy main
+ * thread. Messages the worker sends before the app listens are buffered and
+ * replayed by src/feed/boot.ts. Production builds only (in dev, boot.ts starts
+ * the worker itself).
  */
-function prefetchHead(symbol: string, restBase: string | undefined): Plugin {
-  const url = recentAggTradesUrl(symbol, restBase);
-  const origin = new URL(url).origin;
-  const script =
-    `window.__fitilPrefetch={symbol:${JSON.stringify(symbol)},` +
-    `body:fetch(${JSON.stringify(url)},{cache:'no-store'})` +
-    `.then(function(r){return r.ok?r.arrayBuffer():null}).catch(function(){return null})};`;
+function earlyWorker(symbol: string, restBase: string, wsBase: string): Plugin {
+  let base = '/';
   return {
-    name: 'fitil-prefetch-head',
-    transformIndexHtml: () => [
-      { tag: 'link', attrs: { rel: 'preconnect', href: origin, crossorigin: '' }, injectTo: 'head-prepend' },
-      { tag: 'script', children: script, injectTo: 'head-prepend' },
-    ],
+    name: 'fitil-early-worker',
+    configResolved(config) {
+      base = config.base;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const preconnect = [
+          { tag: 'link', attrs: { rel: 'preconnect', href: new URL(restBase).origin, crossorigin: '' }, injectTo: 'head-prepend' as const },
+          { tag: 'link', attrs: { rel: 'preconnect', href: new URL(wsBase.replace(/^ws/, 'http')).origin }, injectTo: 'head-prepend' as const },
+        ];
+        const workerFile = Object.values(ctx.bundle ?? {}).find((f) => /(^|\/)data\.worker-[^/]+\.js$/.test(f.fileName));
+        if (!workerFile) return preconnect; // dev server: boot.ts starts the worker
+        const url = JSON.stringify(base + workerFile.fileName);
+        const script =
+          `(function(){var w=new Worker(${url},{type:'module'}),q=[],h=function(e){q.push(e.data)};` +
+          `w.addEventListener('message',h);w.postMessage({type:'start',symbol:${JSON.stringify(symbol)}});` +
+          `window.__fitilBoot={worker:w,symbol:${JSON.stringify(symbol)},` +
+          `drain:function(){w.removeEventListener('message',h);var r=q;q=[];return r}}})();`;
+        // The chart engine is a lazy chunk; start downloading it during HTML parse, not after the entry runs.
+        const shell = Object.values(ctx.bundle ?? {}).find((f) => /(^|\/)workspace-[^/]+\.js$/.test(f.fileName));
+        const preload = shell
+          ? [{ tag: 'link', attrs: { rel: 'modulepreload', href: base + shell.fileName, crossorigin: '' }, injectTo: 'head' as const }]
+          : [];
+        return [...preconnect, { tag: 'script', children: script, injectTo: 'head-prepend' }, ...preload];
+      },
+    },
   };
 }
 
@@ -30,7 +49,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const symbol = (env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
   return {
-    plugins: [react(), tailwindcss(), prefetchHead(symbol, env.VITE_BINANCE_REST || undefined)],
+    plugins: [react(), tailwindcss(), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
     worker: { format: 'es' },
   };
 });

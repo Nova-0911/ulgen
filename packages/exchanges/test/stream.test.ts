@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Trade } from '@fitil/core';
 import { describe, expect, it } from 'vitest';
-import { BinanceRest, BinanceTradeStream, type StreamStatus, type TradeStreamOptions } from '../src/index.ts';
+import { BinanceRest, BinanceTradeStream, type KlineUpdate, type StreamStatus, type TradeStreamOptions } from '../src/index.ts';
 import { FakeRuntime, aggTradesRoute, fakeHttp, fakeSockets, recordingLogger, restRow, wsMsg } from './fakes.ts';
 
 function setup(opts: Partial<TradeStreamOptions> = {}, restRows: ReturnType<typeof restRow>[] = []) {
@@ -13,17 +13,19 @@ function setup(opts: Partial<TradeStreamOptions> = {}, restRows: ReturnType<type
   const filled: Trade[][] = [];
   const statuses: StreamStatus[] = [];
   const reseeds: string[] = [];
+  const klines: KlineUpdate[] = [];
   const stream = new BinanceTradeStream(
     { socket: factory, rest: new BinanceRest(http, rt), runtime: rt, logger },
     { symbol: 'BTCUSDT', ...opts },
     {
       onTrade: (trade, E) => live.push({ trade, E }),
+      onKline: (k) => klines.push(k),
       onGapFill: (trades) => filled.push([...trades]),
       onStatus: (s) => statuses.push(s),
       onReseedRequired: (r) => reseeds.push(r),
     },
   );
-  return { rt, sockets, calls, logger, live, filled, statuses, reseeds, stream };
+  return { rt, sockets, calls, logger, live, filled, statuses, reseeds, klines, stream };
 }
 
 /** Drains pending microtasks (the gap-fill chain awaits a few promises). */
@@ -42,7 +44,7 @@ describe('BinanceTradeStream', () => {
     const { sockets, stream, live, statuses } = setup();
     stream.start();
     sockets[0]!.open();
-    sockets[0]!.send(wsMsg(10, 1_000, '50000.5', '0.010', true));
+    sockets[0]!.push(wsMsg(10, 1_000, '50000.5', '0.010', true));
     expect(statuses.at(-1)?.state).toBe('live');
     expect(live).toEqual([{ trade: { id: 10, price: 50000.5, qty: 0.01, time: 1_000, isBuyerMaker: true }, E: 1_100 }]);
   });
@@ -51,9 +53,10 @@ describe('BinanceTradeStream', () => {
     const { sockets, stream, live, logger } = setup();
     stream.start();
     sockets[0]!.open();
-    sockets[0]!.send('not json');
-    sockets[0]!.send({ stream: 'x', data: { e: 'markPriceUpdate' } });
-    sockets[0]!.send({ result: null, id: 1 });
+    sockets[0]!.push('not json');
+    sockets[0]!.push({ stream: 'x', data: { e: 'markPriceUpdate' } });
+    sockets[0]!.push({ result: null, id: 1 }); // a SUBSCRIBE ack: ignored silently
+    sockets[0]!.push({ e: 'aggTrade', a: 'bad' });
     expect(live).toHaveLength(0);
     expect(logger.lines.filter(([l]) => l === 'warn')).toHaveLength(3);
   });
@@ -84,7 +87,7 @@ describe('BinanceTradeStream', () => {
     sockets[1]!.open();
     for (let i = 0; i < 100; i++) {
       rt.advance(1_000);
-      sockets[1]!.send(wsMsg(i + 1, rt.time));
+      sockets[1]!.push(wsMsg(i + 1, rt.time));
     }
     sockets[1]!.serverClose(1000, 'rotation');
     expect(logger.lines.some(([l, m]) => l === 'info' && m.includes('stable session'))).toBe(true);
@@ -111,7 +114,7 @@ describe('BinanceTradeStream', () => {
     const { sockets, stream, filled, calls, statuses } = setup({ lastId: 100 }, rest);
     stream.start();
     sockets[0]!.open();
-    sockets[0]!.send(wsMsg(131, 10_030));
+    sockets[0]!.push(wsMsg(131, 10_030));
     expect(statuses.at(-1)?.state).toBe('gapfill');
     await flush();
     expect(calls[0]).toContain('fromId=101');
@@ -125,13 +128,13 @@ describe('BinanceTradeStream', () => {
     const { rt, sockets, stream, live, filled } = setup({}, rest);
     stream.start();
     sockets[0]!.open();
-    sockets[0]!.send(wsMsg(1, 10_000));
-    sockets[0]!.send(wsMsg(2, 10_001));
+    sockets[0]!.push(wsMsg(1, 10_000));
+    sockets[0]!.push(wsMsg(2, 10_001));
     sockets[0]!.serverClose(1006);
     rt.advance(1_000);
     sockets[1]!.open();
-    sockets[1]!.send(wsMsg(40, 10_039));
-    sockets[1]!.send(wsMsg(41, 10_040));
+    sockets[1]!.push(wsMsg(40, 10_039));
+    sockets[1]!.push(wsMsg(41, 10_040));
     expect(live.map((l) => l.trade.id)).toEqual([1, 2, 40, 41]);
     await flush();
     expect(filled[0]!.map((t) => t.id)).toEqual(Array.from({ length: 37 }, (_, i) => 3 + i));
@@ -142,7 +145,7 @@ describe('BinanceTradeStream', () => {
     const { sockets, stream, reseeds, filled } = setup({ lastId: 0, maxGapPages: 2 }, rest);
     stream.start();
     sockets[0]!.open();
-    sockets[0]!.send(wsMsg(4_900, 4_900));
+    sockets[0]!.push(wsMsg(4_900, 4_900));
     await flush();
     expect(filled).toHaveLength(0);
     expect(reseeds).toHaveLength(1);
@@ -153,16 +156,55 @@ describe('BinanceTradeStream', () => {
     const { rt, sockets, stream, filled } = setup({}, rest);
     stream.start();
     sockets[0]!.open();
-    sockets[0]!.send(wsMsg(1, 10_000));
+    sockets[0]!.push(wsMsg(1, 10_000));
     stream.forceReconnect('test');
     expect(sockets[0]!.closed?.code).toBe(4001);
     sockets[0]!.serverClose(4001); // the late close event is ignored
     rt.advance(1_000);
     expect(sockets).toHaveLength(2);
     sockets[1]!.open();
-    sockets[1]!.send(wsMsg(20, 10_019));
+    sockets[1]!.push(wsMsg(20, 10_019));
     await flush();
     expect(filled[0]!.map((t) => t.id)).toEqual(Array.from({ length: 18 }, (_, i) => 2 + i));
+  });
+
+  it('subscribes klines on the same connection, re-subscribes after reconnect, and emits them', () => {
+    const { rt, sockets, stream, klines, live } = setup();
+    stream.watchKlines(['1h']); // before open: sent on open
+    stream.start();
+    sockets[0]!.open();
+    expect(sockets[0]!.sent).toEqual([{ method: 'SUBSCRIBE', params: ['btcusdt@kline_1h'], id: 1 }]);
+    stream.watchKlines(['4h']);
+    expect(sockets[0]!.sent.slice(1)).toEqual([
+      { method: 'SUBSCRIBE', params: ['btcusdt@kline_4h'], id: 2 },
+      { method: 'UNSUBSCRIBE', params: ['btcusdt@kline_1h'], id: 3 },
+    ]);
+    sockets[0]!.push({ result: null, id: 2 }); // ack: not an invalid message
+    sockets[0]!.push({
+      stream: 'btcusdt@kline_4h',
+      data: { e: 'kline', E: 5, s: 'BTCUSDT', k: { t: 0, T: 14_399_999, s: 'BTCUSDT', i: '4h', f: 10, L: 99, o: '1.0', c: '2.0', h: '3.0', l: '0.5', v: '12.345', n: 90, x: false, q: '1', V: '7.005', Q: '1', B: '0' } },
+    });
+    expect(klines).toEqual([
+      {
+        tf: '4h', firstRawId: 10, lastRawId: 99, closed: false, eventTime: 5,
+        bar: { time: 0, open: 1, high: 3, low: 0.5, close: 2, volume: 12.345, buyVolume: 7.005, sellVolume: 5.34, trades: 90 },
+      },
+    ]);
+    expect(live).toHaveLength(0);
+    sockets[0]!.serverClose(1006);
+    rt.advance(1_000);
+    sockets[1]!.open();
+    expect(sockets[1]!.sent).toEqual([{ method: 'SUBSCRIBE', params: ['btcusdt@kline_4h'], id: 4 }]);
+  });
+
+  it('passes the aggTrade last raw trade id', () => {
+    const calls: number[] = [];
+    const { sockets, stream } = setup();
+    stream.start();
+    sockets[0]!.open();
+    (stream as unknown as { handlers: { onTrade: (t: unknown, E: number, l: number) => void } }).handlers.onTrade = (_t, _E, l) => calls.push(l);
+    sockets[0]!.push(wsMsg(10, 1_000));
+    expect(calls).toEqual([20]); // fakes: l = id * 2
   });
 
   it('stops cleanly: no reconnects, no timers', () => {

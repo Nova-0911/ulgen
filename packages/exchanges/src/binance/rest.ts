@@ -68,15 +68,7 @@ function toTradePage(rows: readonly RestAggTrade[]): TradePage {
   return { trades: rows.map(toTrade), qtyDecimals };
 }
 
-/** URL of the most recent aggTrades page: lets a page prefetch it before any app code runs. */
-export function recentAggTradesUrl(symbol: string, base: string = BINANCE_FAPI): string {
-  return `${base}/fapi/v1/aggTrades${query({ symbol, limit: AGG_TRADES_LIMIT })}`;
-}
 
-/** Validates and parses an aggTrades response body fetched elsewhere (e.g. prefetched by the page). */
-export function parseAggTrades(body: unknown): TradePage {
-  return toTradePage(restAggTradesSchema.parse(body));
-}
 
 /**
  * Builds a query string. Numbers are floored to integers: Binance silently ignores a

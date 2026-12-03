@@ -2,13 +2,8 @@
 
 import { type Timeframe, isTimeframe } from '@fitil/core';
 
-/** Timeframes offered in Phase 0, with their Vela notation (a bare number is minutes, S is seconds). */
-export const PHASE0_TIMEFRAMES = [
-  { tf: '1s', vela: '1S', label: '1s' },
-  { tf: '5s', vela: '5S', label: '5s' },
-  { tf: '15s', vela: '15S', label: '15s' },
-  { tf: '1m', vela: '1', label: '1m' },
-] as const satisfies ReadonlyArray<{ tf: Timeframe; vela: string; label: string }>;
+/** Timeframes the picker offers, in Vela notation (S = seconds, a bare number = minutes). */
+export const VELA_TIMEFRAMES = ['1S', '5S', '15S', '30S', '1', '5', '15', '60', '240', '1D'] as const;
 
 /** Parses a Vela timeframe string ('1S', '15S', '1', '60', '1m', '4h', '1D') into ours. */
 export function fromVelaTimeframe(vela: string | undefined): Timeframe | undefined {

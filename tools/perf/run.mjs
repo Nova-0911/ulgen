@@ -19,7 +19,7 @@ const liveSeconds = Number(args.live ?? 30);
 const port = Number(args.port ?? 4180);
 const url = `http://localhost:${port}/`;
 
-const server = spawn('npx', ['pnpm@10', '--filter', '@fitil/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort'], {
+const server = spawn('npx', ['pnpm@10', '--filter', '@fitil/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort', '--bypass-lock'], {
   shell: true,
   stdio: 'ignore',
 });
@@ -60,15 +60,30 @@ try {
     const page = await ctx.newPage();
     await page.goto(url);
     await page.waitForFunction(
-      () => ['fitil:first-bars', 'fitil:chart-ready'].every((n) => performance.getEntriesByName(n).length > 0),
+      () => ['fitil:first-bars', 'fitil:first-paint', 'fitil:chart-ready'].every((n) => performance.getEntriesByName(n).length > 0),
       null,
       { timeout: 15_000 },
     );
     const r = await page.evaluate(() => {
       const nav = performance.getEntriesByType('navigation')[0];
       const mark = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? NaN);
-      return { htmlFirstByte: Math.round(nav.responseStart), firstBars: mark('fitil:first-bars'), chartReady: mark('fitil:chart-ready') };
+      return {
+        htmlFirstByte: Math.round(nav.responseStart),
+        firstBars: mark('fitil:first-bars'),
+        firstPaint: mark('fitil:first-paint'),
+        chartReady: mark('fitil:chart-ready'),
+      };
     });
+    // The first history request runs in the Data Worker: read its timing there, on the page's clock.
+    const worker = page.workers()[0];
+    const w = worker
+      ? await worker.evaluate(() => {
+          const r = performance.getEntriesByType('resource').find((x) => x.name.includes('aggTrades'));
+          return { origin: performance.timeOrigin, end: r?.responseEnd ?? NaN };
+        })
+      : { origin: NaN, end: NaN };
+    const pageOrigin = await page.evaluate(() => performance.timeOrigin);
+    r.dataArrived = Math.round(w.origin - pageOrigin + w.end);
     firstPaint.push(r);
     await ctx.close();
   }
@@ -99,8 +114,11 @@ try {
   const fmt = (s) => (s ? `${Math.round(s.median)} / ${Math.round(s.p95)} ms (n=${s.count})` : 'n/a');
   console.log('first paint runs:', JSON.stringify(firstPaint));
   console.log(`first bars (median): ${median(firstPaint.map((r) => r.firstBars))} ms after navigation, html first byte ${median(firstPaint.map((r) => r.htmlFirstByte))} ms`);
-  console.log(`chart ready (median): ${median(firstPaint.map((r) => r.chartReady))} ms`);
-  console.log(`app receive→paint: ${fmt(live.latency?.receiveToPaint)}`);
+  console.log(`first paint (median): ${median(firstPaint.map((r) => r.firstPaint))} ms, chart ready ${median(firstPaint.map((r) => r.chartReady))} ms`);
+  console.log(
+    `ours (data arrived → first paint, median): ${median(firstPaint.map((r) => r.firstPaint - r.dataArrived))} ms; network (navigation → data): ${median(firstPaint.map((r) => r.dataArrived))} ms`,
+  );
+  console.log(`app receive→paint: ${fmt(live.latency?.receiveToPaint)}  recovery: ${fmt(live.latency?.recoveryToPaint)}`);
   console.log(`E→paint: ${fmt(live.latency?.eventToPaint)}  T→paint: ${fmt(live.latency?.tradeToPaint)}  clock ±${Math.round(live.latency?.clockErrorMs ?? NaN)}`);
   console.log(`frames: p50 ${live.frames.p50} ms, p95 ${live.frames.p95} ms, p99 ${live.frames.p99} ms (${live.frames.count} frames)`);
 } finally {

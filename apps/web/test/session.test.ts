@@ -19,6 +19,8 @@ class FakeAdapter implements ExchangeAdapter {
   readonly tradePageSize = PAGE;
   handlers: LiveTradeHandlers | undefined;
   lastIdResets: Array<number | undefined> = [];
+  watched: Timeframe[][] = [];
+  klinesByTf: Partial<Record<Timeframe, Bar[]>> = {};
   klines: Bar[] = [];
   private headGate: Promise<void> = Promise.resolve();
   releaseHead: () => void = () => {};
@@ -27,12 +29,7 @@ class FakeAdapter implements ExchangeAdapter {
   constructor(all: Trade[]) {
     this.all = all;
   }
-  recentTradesUrl(): string {
-    return 'https://example.test/recent';
-  }
-  parseRecentTrades(body: unknown): TradeBatch {
-    return { trades: body as Trade[], qtyDecimals: 1, complete: true };
-  }
+
   holdHead(): void {
     this.headGate = new Promise((r) => (this.releaseHead = r));
   }
@@ -47,24 +44,35 @@ class FakeAdapter implements ExchangeAdapter {
     await this.headGate;
     return { trades: this.all.slice(-PAGE), qtyDecimals: 1, complete: true };
   }
+  private pageGate: Promise<void> = Promise.resolve();
+  releasePages: () => void = () => {};
+  holdPages(): void {
+    this.pageGate = new Promise((r) => (this.releasePages = r));
+  }
   async tradesFromId(_s: string, fromId: number): Promise<TradeBatch> {
+    await this.pageGate;
     return { trades: this.all.slice(fromId, fromId + PAGE), qtyDecimals: 1, complete: true };
   }
   async tradeRange(_s: string, from: number, to: number): Promise<TradeBatch> {
     return { trades: this.all.slice(from, to + 1), qtyDecimals: 1, complete: true };
   }
-  async fetchKlines(): Promise<Bar[]> {
-    return this.klines;
+  async fetchKlines(_s: string, tf: Timeframe): Promise<Bar[]> {
+    return this.klinesByTf[tf] ?? this.klines;
   }
   streamTrades(_s: string, _l: number | undefined, h: LiveTradeHandlers) {
     this.handlers = h;
-    return { stop: () => {}, forceReconnect: () => {}, resetLastId: (id: number | undefined) => void this.lastIdResets.push(id) };
+    return {
+      stop: () => {},
+      forceReconnect: () => {},
+      resetLastId: (id: number | undefined) => void this.lastIdResets.push(id),
+      watchKlines: (tfs: readonly Timeframe[]) => void this.watched.push([...tfs]),
+    };
   }
 }
 
 const runtime: Runtime = { now: () => T0, setTimeout: () => 0, clearTimeout: () => {}, random: () => 0.5 };
 
-function setup(all: Trade[], seedMs = 60_000, prefetchedHead?: Promise<unknown>) {
+function setup(all: Trade[], seedMs = 60_000) {
   const adapter = new FakeAdapter(all);
   const out: WorkerToMain[] = [];
   const queued: Array<() => void> = [];
@@ -76,7 +84,6 @@ function setup(all: Trade[], seedMs = 60_000, prefetchedHead?: Promise<unknown>)
     post: (m) => out.push(m),
     schedule: (fn) => queued.push(fn),
     config: { seedMs, backfillConcurrency: 3 },
-    ...(prefetchedHead ? { prefetchedHead } : {}),
   });
   const runQueued = () => {
     while (queued.length) queued.shift()!();
@@ -96,53 +103,40 @@ function ofType<K extends WorkerToMain['type']>(out: WorkerToMain[], type: K) {
   return out.filter((m): m is Extract<WorkerToMain, { type: K }> => m.type === type);
 }
 
-describe('SymbolSession: progressive first paint', () => {
-  it('answers from the head page first, then extends backward to the seed depth', async () => {
+describe('SymbolSession: first paint and paging back', () => {
+  it('answers the first load from the head page at once, then serves older windows as the backfill covers them', async () => {
     const all = market(1_000); // 100 s of trades
     const { out, s, adapter } = setup(all, 60_000);
-    adapter.holdHead();
+    adapter.holdPages(); // the backfill is still in flight
     s.start();
-    void s.load(1, '1s', true);
-    adapter.releaseHead();
-    await settle();
-
-    const snaps = ofType(out, 'snapshot').filter((m) => m.reqId === 1);
-    const loaded = ofType(out, 'loaded').find((m) => m.reqId === 1);
-    expect(snaps.length).toBeGreaterThanOrEqual(2);
-    expect(loaded).toBeDefined();
+    await s.load(1, '1s', true);
 
     // Head = ids 900..999 (t = 90.0 s .. 99.9 s). Bucket 90 s is partial-unknown → excluded.
-    expect(times(snaps[0]!.bars)[0]).toBe(T0 + 91_000);
-    // Every snapshot extends the previous one backward; bars never vanish.
-    for (let i = 1; i < snaps.length; i++) {
-      const prev = times(snaps[i - 1]!.bars);
-      const next = times(snaps[i]!.bars);
-      expect(next.slice(-prev.length)).toEqual(prev);
-    }
-    // Final answer reaches ~60 s back from the newest trade.
-    const final = times(loaded!.bars);
-    expect(final[0]).toBeLessThanOrEqual(T0 + 40_000);
-    expect(final.at(-1)).toBe(T0 + 99_000);
+    const first = times(ofType(out, 'loaded').find((m) => m.reqId === 1)!.bars);
+    expect(first[0]).toBe(T0 + 91_000);
+    expect(first.at(-1)).toBe(T0 + 99_000);
+
+    // The chart pages back: the answer waits for the whole backfill (one merge, not one per page)…
+    const page2 = s.loadRange(2, '1s', T0 + 91_000, 1_000);
+    await settle();
+    expect(ofType(out, 'loaded').find((m) => m.reqId === 2)).toBeUndefined();
+    adapter.releasePages();
+    await page2;
+    // …and then holds everything older, ~60 s back.
+    const older = times(ofType(out, 'loaded').find((m) => m.reqId === 2)!.bars);
+    expect(older.every((t) => t < T0 + 91_000)).toBe(true);
+    expect(older[0]).toBeLessThanOrEqual(T0 + 40_000);
+    expect(older.at(-1)).toBe(T0 + 90_000); // the head's partial-unknown bucket is complete now
+    // The next page back is empty: the history begins there.
+    await s.loadRange(3, '1s', older[0]!, 1_000);
+    expect(ofType(out, 'loaded').find((m) => m.reqId === 3)!.bars.length).toBe(0);
+
     // Complete 1 s buckets: 10 trades each, volume 5.
-    const i = final.indexOf(T0 + 50_000);
-    expect(loaded!.bars.trades[i]).toBe(10);
-    expect(loaded!.bars.volume[i]).toBe(5);
-  });
-
-  it('uses the page prefetch instead of requesting the head again', async () => {
-    const all = market(1_000);
-    const { out, s, adapter } = setup(all, 60_000, Promise.resolve(all.slice(-PAGE)));
-    s.start();
-    await s.load(1, '1s', false);
-    expect(adapter.recentCalls).toBe(0);
-    expect(times(ofType(out, 'loaded')[0]!.bars).at(-1)).toBe(T0 + 99_000);
-  });
-
-  it('falls back to a normal request when the prefetch failed', async () => {
-    const { s, adapter } = setup(market(1_000), 60_000, Promise.resolve(null));
-    s.start();
-    await s.load(1, '1s', false);
-    expect(adapter.recentCalls).toBe(1);
+    await s.load(99, '1s', false);
+    const full = ofType(out, 'loaded').find((m) => m.reqId === 99)!.bars;
+    const i = times(full).indexOf(T0 + 50_000);
+    expect(full.trades[i]).toBe(10);
+    expect(full.volume[i]).toBe(5);
   });
 
   it('serves a timeframe switch from memory with the same depth', async () => {
@@ -166,8 +160,8 @@ describe('SymbolSession: live emission', () => {
     await settle();
     out.length = 0;
     adapter.handlers!.onStatus({ state: 'live', attempt: 0 });
-    adapter.handlers!.onTrade(all[1_000]!, all[1_000]!.time + 5);
-    adapter.handlers!.onTrade(all[1_001]!, all[1_001]!.time + 5);
+    adapter.handlers!.onTrade(all[1_000]!, all[1_000]!.time + 5, 2_000);
+    adapter.handlers!.onTrade(all[1_001]!, all[1_001]!.time + 5, 2_002);
     runQueued();
     const batches = ofType(out, 'bars');
     expect(batches).toHaveLength(1);
@@ -190,7 +184,7 @@ describe('SymbolSession: live emission', () => {
     const h = adapter.handlers!;
     h.onStatus({ state: 'live', attempt: 0 });
     h.onStatus({ state: 'reconnecting', attempt: 1 });
-    h.onTrade(all[1_050]!, 0); // after reconnect, before the gap is filled
+    h.onTrade(all[1_050]!, 0, 2_100); // after reconnect, before the gap is filled
     h.onStatus({ state: 'gapfill', attempt: 1 });
     runQueued();
     expect(ofType(out, 'bars')).toHaveLength(0);
@@ -199,6 +193,10 @@ describe('SymbolSession: live emission', () => {
     runQueued();
     const bars = ofType(out, 'bars').flatMap((m) => m.updates.flatMap((u) => u.bars.map((b) => b.time)));
     expect(bars).toEqual([T0 + 100_000, T0 + 101_000, T0 + 102_000, T0 + 103_000, T0 + 104_000, T0 + 105_000]);
+    // The trade that waited out the hold is reported as recovery, not as live pipeline latency.
+    const msgs = ofType(out, 'bars');
+    expect(msgs.reduce((n, m) => n + m.lat.length, 0)).toBe(0);
+    expect(msgs.reduce((n, m) => n + m.latHeld.length, 0)).toBe(3);
   });
 
   it('asks the stream to gap-fill from the head page to the first live trade', async () => {
@@ -222,5 +220,31 @@ describe('SymbolSession: 1m', () => {
     // so the minute at 120 s is complete from trades and older minutes come from klines.
     expect(times(loaded)).toEqual([T0 - 120_000, T0 - 60_000, T0, T0 + 60_000, T0 + 120_000, T0 + 180_000, T0 + 240_000]);
     expect(Array.from(loaded.volume)).toEqual([999, 999, 999, 999, 300, 300, 300]);
+  });
+});
+
+describe('SymbolSession: timeframes whose bar opened before our trades', () => {
+  it('serves 1h from venue klines and keeps the forming bar live via the kline stream + newer trades', async () => {
+    const H = 3_600_000;
+    const all = market(1_100); // T0 is hour-aligned; trades cover only ~100 s of the hour
+    const { out, s, adapter, runQueued } = setup(all.slice(0, 1_000), 60_000);
+    const kl = (t: number, v: number): Bar => ({ time: t, open: 1, high: 200, low: 1, close: 150, volume: v, buyVolume: v, sellVolume: 0, trades: 9 });
+    adapter.klinesByTf['1h'] = [kl(T0 - 2 * H, 50), kl(T0 - H, 60), kl(T0, 70)];
+    s.start();
+    await s.load(1, '1h', false);
+    expect(times(ofType(out, 'loaded')[0]!.bars)).toEqual([T0 - 2 * H, T0 - H, T0]);
+    s.subscribe(7, '1h');
+    await settle();
+    expect(adapter.watched.at(-1)).toEqual(['1h']);
+
+    const h = adapter.handlers!;
+    h.onStatus({ state: 'live', attempt: 0 });
+    out.length = 0;
+    h.onKline!({ tf: '1h', firstRawId: 0, lastRawId: 2_000, closed: false, eventTime: 0, bar: kl(T0, 80) });
+    h.onTrade(all[1_000]!, 0, 2_000); // already inside the candle (l <= L)
+    h.onTrade(all[1_001]!, 0, 2_002); // newer: merged
+    runQueued();
+    const sent = ofType(out, 'bars').flatMap((m) => m.updates.filter((u) => u.subId === 7).flatMap((u) => u.bars));
+    expect(sent.at(-1)).toMatchObject({ time: T0, volume: 80.5, close: all[1_001]!.price });
   });
 });

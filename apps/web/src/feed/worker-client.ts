@@ -6,13 +6,12 @@ import type { BarColumns, MainToWorker, WorkerToMain } from '../protocol.ts';
 /** Main-thread handle on the Data Worker: request/response by id, plus event fan-out. */
 
 interface PendingLoad {
-  onSnapshot?: (bars: BarColumns) => void;
   resolve(bars: BarColumns): void;
   reject(err: Error): void;
 }
 
 export type BarsListener = (subId: number, bars: readonly Bar[]) => void;
-export type LatencyListener = (samples: Float64Array) => void;
+export type LatencyListener = (samples: Float64Array, held: Float64Array) => void;
 
 export class WorkerClient {
   private readonly worker: Worker;
@@ -36,18 +35,19 @@ export class WorkerClient {
     this.worker.postMessage(msg);
   }
 
-  transfer(msg: MainToWorker, transfer: Transferable[]): void {
-    this.worker.postMessage(msg, transfer);
+  /** Delivers messages the worker sent before this client listened (see index.html boot). */
+  replay(messages: readonly WorkerToMain[]): void {
+    for (const m of messages) this.onMessage(m);
   }
 
   newId(): number {
     return this.nextId++;
   }
 
-  request(make: (reqId: number) => MainToWorker, onSnapshot?: (bars: BarColumns) => void): { reqId: number; done: Promise<BarColumns> } {
+  request(make: (reqId: number) => MainToWorker): { reqId: number; done: Promise<BarColumns> } {
     const reqId = this.newId();
     const done = new Promise<BarColumns>((resolve, reject) => {
-      this.loads.set(reqId, onSnapshot ? { resolve, reject, onSnapshot } : { resolve, reject });
+      this.loads.set(reqId, { resolve, reject });
     });
     this.send(make(reqId));
     return { reqId, done };
@@ -64,9 +64,6 @@ export class WorkerClient {
 
   private onMessage(m: WorkerToMain): void {
     switch (m.type) {
-      case 'snapshot':
-        this.loads.get(m.reqId)?.onSnapshot?.(m.bars);
-        break;
       case 'loaded':
         this.loads.get(m.reqId)?.resolve(m.bars);
         this.loads.delete(m.reqId);
@@ -77,7 +74,7 @@ export class WorkerClient {
         break;
       case 'bars':
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);
-        if (m.lat.length > 0) for (const fn of this.listeners.latency) fn(m.lat);
+        if (m.lat.length > 0 || m.latHeld.length > 0) for (const fn of this.listeners.latency) fn(m.lat, m.latHeld);
         break;
       case 'clock':
         for (const fn of this.listeners.clock) fn(m.offsetMs, m.rttMs);

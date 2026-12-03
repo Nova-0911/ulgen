@@ -3,26 +3,35 @@
 import { LatencyMeter } from '../latency/meter.ts';
 import { FrameBatcher } from './frame-batcher.ts';
 import { WorkerClient } from './worker-client.ts';
-import { WorkerFeed } from './worker-feed.ts';
+import { WorkerProvider } from '../provider/worker-provider.ts';
 
-/**
- * Started at module load, before React renders and before Vela is even
- * imported: the worker opens the WebSocket and requests history while the
- * rest of the page boots.
- */
+import type { WorkerToMain } from '../protocol.ts';
+
 export const DEFAULT_SYMBOL = (import.meta.env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
 
-export const client = new WorkerClient(new Worker(new URL('../worker/data.worker.ts', import.meta.url), { type: 'module' }));
-// index.html fired the newest-trades request before this bundle loaded (see vite.config.ts).
-const prefetch = (globalThis as { __fitilPrefetch?: { symbol: string; body: Promise<ArrayBuffer | null> } }).__fitilPrefetch;
-const usePrefetch = prefetch?.symbol === DEFAULT_SYMBOL;
-client.send({ type: 'start', symbol: DEFAULT_SYMBOL, prefetch: usePrefetch });
-if (prefetch && usePrefetch) {
-  void prefetch.body.then((body) => client.transfer({ type: 'prefetched', symbol: DEFAULT_SYMBOL, body }, body ? [body] : []));
+/**
+ * The Data Worker. In production builds index.html starts it from an inline
+ * script before any app code loads (vite.config.ts), so its WebSocket and first
+ * history request run while the bundles download, and data never waits on a busy
+ * main thread. That script buffers what the worker says until we listen.
+ */
+interface EarlyBoot {
+  readonly worker: Worker;
+  readonly symbol: string;
+  drain(): WorkerToMain[];
 }
+const early = (globalThis as { __fitilBoot?: EarlyBoot }).__fitilBoot;
+const reuse = early !== undefined && early.symbol === DEFAULT_SYMBOL;
+
+export const client = new WorkerClient(
+  reuse ? early.worker : new Worker(new URL('../worker/data.worker.ts', import.meta.url), { type: 'module' }),
+);
+if (reuse) client.replay(early.drain());
+else client.send({ type: 'start', symbol: DEFAULT_SYMBOL });
 
 export const batcher = new FrameBatcher();
-export const feed = new WorkerFeed(client, batcher, DEFAULT_SYMBOL);
+/** Phase 1 step 2 replaces this short list with the exchange's full symbol list. */
+export const provider = new WorkerProvider(client, batcher, [...new Set([DEFAULT_SYMBOL, 'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSDT', 'XAGUSDT'])]);
 export const latency = new LatencyMeter(client, batcher);
 
 // Console helpers: fitil.latency() everywhere; fitil.dropSocket() in dev builds only.

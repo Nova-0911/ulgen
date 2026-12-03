@@ -22,6 +22,7 @@ export interface SocketHandlers {
 }
 
 export interface SocketConnection {
+  send(data: string): void;
   close(code?: number, reason?: string): void;
 }
 

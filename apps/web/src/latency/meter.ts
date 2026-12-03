@@ -13,6 +13,10 @@ import { type LatencyStats, RollingLatency } from './rolling.ts';
  * - E→paint: from Binance's event time E (message built) to our pixels.
  * - T→paint: from the trade itself (T) to our pixels; includes Binance's own
  *   aggTrade batching, so it is the honest end-to-end number.
+ * - recovery: receive→paint of trades that arrived while the worker held
+ *   emission (reconnect, gap-fill). Their wait is the gap-fill's REST round
+ *   trip, not our pipeline, so it is reported apart instead of being mixed into
+ *   "app" (where it would hide what the pipeline costs) or dropped.
  *
  * "Paint" is measured conservatively: the frame that hands bars to Vela is
  * followed by one more frame (Vela may draw in its own rAF), and the sample is
@@ -27,22 +31,36 @@ const WINDOW_MS = 30_000;
 /** ~200 trades/s on BTCUSDT: room for the whole 30 s window. */
 const MAX_SAMPLES = 20_000;
 
+interface Batch {
+  readonly live: Float64Array;
+  readonly held: Float64Array;
+}
+
+export interface MeterStats {
+  readonly receiveToPaint?: LatencyStats;
+  readonly eventToPaint?: LatencyStats;
+  readonly tradeToPaint?: LatencyStats;
+  readonly recoveryToPaint?: LatencyStats;
+  readonly clockErrorMs?: number;
+}
+
 export class LatencyMeter {
   readonly receiveToPaint = new RollingLatency(WINDOW_MS, MAX_SAMPLES);
   readonly eventToPaint = new RollingLatency(WINDOW_MS, MAX_SAMPLES);
   readonly tradeToPaint = new RollingLatency(WINDOW_MS, MAX_SAMPLES);
+  readonly recoveryToPaint = new RollingLatency(WINDOW_MS, MAX_SAMPLES);
   private offsetMs = 0;
   private rttMs: number | undefined;
-  private pending: Float64Array[] = [];
+  private pending: Batch[] = [];
 
   constructor(client: WorkerClient, batcher: FrameBatcher) {
     client.on('clock', (offsetMs, rttMs) => {
       this.offsetMs = offsetMs;
       this.rttMs = rttMs;
     });
-    client.on('latency', (samples) => {
+    client.on('latency', (live, held) => {
       if (document.hidden) return;
-      this.pending.push(samples);
+      this.pending.push({ live, held });
       batcher.touch();
     });
     batcher.onFrame(() => {
@@ -53,15 +71,17 @@ export class LatencyMeter {
     });
   }
 
-  stats(): { receiveToPaint?: LatencyStats; eventToPaint?: LatencyStats; tradeToPaint?: LatencyStats; clockErrorMs?: number } {
+  stats(): MeterStats {
     const now = Date.now();
     const r = this.receiveToPaint.stats(now);
     const e = this.eventToPaint.stats(now);
     const t = this.tradeToPaint.stats(now);
+    const rec = this.recoveryToPaint.stats(now);
     return {
       ...(r ? { receiveToPaint: r } : {}),
       ...(e ? { eventToPaint: e } : {}),
       ...(t ? { tradeToPaint: t } : {}),
+      ...(rec ? { recoveryToPaint: rec } : {}),
       ...(this.rttMs !== undefined ? { clockErrorMs: this.rttMs / 2 } : {}),
     };
   }
@@ -73,6 +93,7 @@ export class LatencyMeter {
       const fmt = (x: LatencyStats | undefined) => (x ? `${Math.round(x.median)} / ${Math.round(x.p95)}` : '–');
       el.textContent =
         `app ${fmt(s.receiveToPaint)} · E→paint ${fmt(s.eventToPaint)} · T→paint ${fmt(s.tradeToPaint)} ms` +
+        (s.recoveryToPaint ? ` · recovery ${fmt(s.recoveryToPaint)} (n=${s.recoveryToPaint.count})` : '') +
         (s.clockErrorMs !== undefined ? ` · clock ±${Math.round(s.clockErrorMs)}` : '');
       el.dataset.level = level(s.receiveToPaint?.p95);
     };
@@ -81,15 +102,16 @@ export class LatencyMeter {
     return () => clearInterval(id);
   }
 
-  private record(batches: Float64Array[]): void {
+  private record(batches: readonly Batch[]): void {
     const now = Date.now();
     const exchangeNow = now + this.offsetMs;
-    for (const b of batches) {
-      for (let i = 0; i + 2 < b.length; i += 3) {
-        this.eventToPaint.add(exchangeNow - b[i]!, now);
-        this.tradeToPaint.add(exchangeNow - b[i + 1]!, now);
-        this.receiveToPaint.add(now - b[i + 2]!, now);
+    for (const { live, held } of batches) {
+      for (let i = 0; i + 2 < live.length; i += 3) {
+        this.eventToPaint.add(exchangeNow - live[i]!, now);
+        this.tradeToPaint.add(exchangeNow - live[i + 1]!, now);
+        this.receiveToPaint.add(now - live[i + 2]!, now);
       }
+      for (let i = 0; i + 2 < held.length; i += 3) this.recoveryToPaint.add(now - held[i + 2]!, now);
     }
   }
 }

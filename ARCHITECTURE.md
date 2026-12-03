@@ -34,7 +34,9 @@ The value proposition, in priority order:
 
 
 
-\- \*\*Market data never enters React state.\*\* React only renders the shell (toolbars, panels, dialogs). Ticks flow from the Data Worker straight into the chart.
+\- \*\*Market data never enters React state.\*\* Ticks flow from the Data Worker straight into the chart; our panels draw market data on canvas or through refs.
+
+\- \*\*Vela attribution must stay visible.\*\* Vela's NOTICE requires "Vela" plus a link to its project page on every screen that shows a chart. We turn the in-chart mark off (`registerRendererDefaults({ attribution: false })`) only because our status strip always shows "Charts by Vela". Never remove both. Ship `THIRD_PARTY_NOTICES.txt` with the app.
 
 \- `packages/core` and `packages/exchanges` must be \*\*pure TypeScript\*\*: no DOM APIs, no Node APIs. They run in the browser worker and in Node.
 
@@ -61,6 +63,8 @@ The value proposition, in priority order:
 | Frontend | Vite, React, TypeScript, Zustand (UI state only), Tailwind |
 
 | Chart engine | Vela (`@luxalgo/vela`), Apache-2.0 |
+
+| Shell | `VelaWorkspace` (decided in Phase 1). Vela draws the chart chrome: topbar, drawing toolbar, indicator picker, object tree, data window, bottom bar, keyboard, persistence, multi-chart. React draws only our side panels (`registerSidePanel`), the bottom Pine editor and our dialogs. Identity comes from our theme (`createTheme`), logo and icons (`registerIcon`); Vela's tool icons are replaced gradually by Phase 3. |
 
 | Pine runtime | PineTS (`pinets`) via `@luxalgo/vela-pinets`, worker mode |
 
@@ -96,7 +100,7 @@ packages/alerts   Alert rule types and evaluation (shared by web and server)
 
 ```
 
-Main thread   React shell + Vela rendering only
+Main thread   Vela workspace + our React panels; rendering only
 
 Data Worker   WebSockets, JSON parsing, tick→bar aggregation, order book, clock sync
 
@@ -106,7 +110,11 @@ Pine Worker   PineTS indicator computation (vela-pinets worker mode)
 
 
 
-The Data Worker feeds Vela through a \*\*custom `MarketDataFeed` implementation\*\* (Vela's data feed port). Messages between worker and main thread are typed, batched per animation frame, and use transferables where it helps.
+The Data Worker feeds Vela through a \*\*`DataProvider`\*\* (`apps/web/src/provider/worker-provider.ts`); `VelaWorkspace` takes providers, not a raw `MarketDataFeed`. Messages between worker and main thread are typed, batched per animation frame, and use transferables where it helps.
+
+In production builds `index.html` starts the Data Worker from an inline script before any app code loads (`apps/web/vite.config.ts`), so its WebSocket and first history request run while the bundles download, and its data never waits on a busy main thread.
+
+The first load answers from the newest trade page at once (a final answer, so Vela paints it); Vela then pages back through `getBars({ to })`, which is answered once the parallel backfill is done (one history merge on the main thread, so live ticks never wait behind many).
 
 
 
@@ -177,6 +185,8 @@ Show `now + clockOffset − event.E` in ms in the UI corner, as a rolling median
 \- Smooth 60 fps with 50 indicators active
 
 \- Chart visible after reload: \*\*< 1 s\*\* (IndexedDB bar cache, Phase 1)
+
+\- Measure, don't guess: `npx pnpm@10 --filter @fitil/web build && npx pnpm@10 perf` reports first paint (split into network and our own cost), app latency and frame times through the installed Edge/Chrome. Report the numbers before and after every step that touches the data path or startup.
 
 
 

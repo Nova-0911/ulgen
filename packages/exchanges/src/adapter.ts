@@ -23,8 +23,21 @@ export interface FeedStatus {
   readonly detail?: string;
 }
 
+/** The venue's own forming (or just closed) candle, with the raw trade ids it covers. */
+export interface KlineUpdate {
+  readonly tf: Timeframe;
+  readonly bar: Bar;
+  /** Venue raw trade ids [firstRawId, lastRawId] included in `bar`. */
+  readonly firstRawId: number;
+  readonly lastRawId: number;
+  readonly closed: boolean;
+  readonly eventTime: number;
+}
+
 export interface LiveTradeHandlers {
-  onTrade(trade: Trade, eventTime: number): void;
+  /** `lastRawId`: the last venue raw trade id inside this (aggregated) trade. */
+  onTrade(trade: Trade, eventTime: number, lastRawId: number): void;
+  onKline?(update: KlineUpdate): void;
   onGapFill(trades: readonly Trade[], qtyDecimals: number): void;
   onStatus(status: FeedStatus): void;
   onReseedRequired(reason: string): void;
@@ -35,6 +48,8 @@ export interface LiveTrades {
   resetLastId(lastId: number | undefined): void;
   /** Drops the current connection and reconnects (with gap-fill), as after a network failure. */
   forceReconnect(reason: string): void;
+  /** Stream the venue's own candles for these timeframes on the same connection (replaces the set). */
+  watchKlines(tfs: readonly Timeframe[]): void;
 }
 
 export interface ExchangeAdapter {
@@ -42,10 +57,6 @@ export interface ExchangeAdapter {
   syncClock(): Promise<ClockSample>;
   /** The most recent page of trades (one request, no clock needed). */
   recentTrades(symbol: string): Promise<TradeBatch>;
-  /** URL of `recentTrades`, so the page can start that request before any app code loads. */
-  recentTradesUrl(symbol: string): string;
-  /** Parses a `recentTrades` response body fetched elsewhere. */
-  parseRecentTrades(body: unknown): TradeBatch;
   /** One page of trades starting at `fromId`, ascending. */
   tradesFromId(symbol: string, fromId: number): Promise<TradeBatch>;
   /** Trades with ids in [fromId, toId]; `complete: false` when the range was too large. */

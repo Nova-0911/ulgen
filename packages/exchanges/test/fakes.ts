@@ -43,6 +43,7 @@ export class FakeRuntime implements Runtime {
 
 export class FakeSocket implements SocketConnection {
   closed: { code: number | undefined; reason: string | undefined } | undefined;
+  readonly sent: unknown[] = [];
   readonly url: string;
   readonly h: SocketHandlers;
 
@@ -50,13 +51,17 @@ export class FakeSocket implements SocketConnection {
     this.url = url;
     this.h = h;
   }
+  send(data: string): void {
+    this.sent.push(JSON.parse(data));
+  }
   close(code?: number, reason?: string): void {
     this.closed = { code, reason };
   }
   open(): void {
     this.h.onOpen();
   }
-  send(payload: unknown): void {
+  /** Simulates a server message. */
+  push(payload: unknown): void {
     this.h.onMessage(typeof payload === 'string' ? payload : JSON.stringify(payload));
   }
   serverClose(code = 1006, reason = ''): void {

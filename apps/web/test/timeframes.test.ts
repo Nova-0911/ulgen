@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { PHASE0_TIMEFRAMES, fromVelaTimeframe } from '../src/timeframes.ts';
+import { isTimeframe } from '@fitil/core';
+import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../src/timeframes.ts';
 
 describe('fromVelaTimeframe', () => {
   it('maps Vela notation to ours', () => {
@@ -15,7 +16,11 @@ describe('fromVelaTimeframe', () => {
     expect(fromVelaTimeframe(undefined)).toBeUndefined();
   });
 
-  it('round-trips every offered timeframe', () => {
-    for (const t of PHASE0_TIMEFRAMES) expect(fromVelaTimeframe(t.vela)).toBe(t.tf);
+  it('serves every timeframe the picker offers', () => {
+    for (const v of VELA_TIMEFRAMES) {
+      const tf = fromVelaTimeframe(v);
+      expect(tf, v).toBeDefined();
+      expect(isTimeframe(tf!)).toBe(true);
+    }
   });
 });

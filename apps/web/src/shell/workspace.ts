@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { BRAND, tfToMs } from '@fitil/core';
+import type { Vela } from '@luxalgo/vela';
+import { clockCorrection } from '@luxalgo/vela';
+import { registerIcon, registerRendererDefaults, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
+import { VelaWorkspace } from '@luxalgo/vela/workspace';
+import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
+import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
+import { LOGO_ICON_SVG } from './brand.ts';
+import { fitilTheme } from './theme.ts';
+
+let registered = false;
+
+/** Contributions are global in Vela: register once, before the first workspace. */
+function registerContributions(): void {
+  if (registered) return;
+  registered = true;
+  // Vela's NOTICE requires a visible attribution wherever a chart shows. The in-chart
+  // mark is turned off ONLY because the status strip below always shows the equivalent
+  // ("Charts by Vela" linking to the project page), which the NOTICE explicitly allows.
+  // Never remove both.
+  registerRendererDefaults({ attribution: false });
+  registerIcon('fitil-logo', LOGO_ICON_SVG);
+  registerWidgetAction({
+    id: 'fitil.about',
+    target: 'topbar',
+    label: BRAND.name,
+    icon: 'fitil-logo',
+    iconOnly: true,
+    run: (ctx) =>
+      ctx.toast(`${BRAND.name}: open source (AGPL-3.0). Charts by Vela (Apache-2.0); see /THIRD_PARTY_NOTICES.txt.`, 'info'),
+  });
+  // Status strip under the bottom bar: latency meter + connection state.
+  registerWidgetAttachment({
+    id: 'fitil.status',
+    mount: (ctx) => {
+      const strip = document.createElement('div');
+      strip.className = 'fitil-status';
+      const meter = document.createElement('span');
+      meter.className = 'fitil-latency';
+      meter.title =
+        'Rolling median / p95 over 30 s, in ms. app = our worker receiving the message → pixels (local clock, exact; target < 50). ' +
+        'E = Binance event time, T = trade time (both include the network and depend on the Binance clock offset, whose error is ± half the round trip). ' +
+        'paint = after the next frame rendered. recovery = trades held while reconnecting or gap-filling (REST round trip), shown apart from the live pipeline.';
+      const status = document.createElement('span');
+      status.className = 'fitil-conn';
+      // The visible Vela attribution (see registerRendererDefaults above).
+      const attribution = document.createElement('a');
+      attribution.className = 'fitil-attribution';
+      attribution.href = 'https://velacharts.dev';
+      attribution.target = '_blank';
+      attribution.rel = 'noopener';
+      attribution.textContent = 'Charts by Vela';
+      strip.append(attribution, meter, status);
+      const unmountMeter = latency.mount(meter);
+      const offStatus = client.on('status', (s) => {
+        status.textContent = s.state === 'live' ? '● live' : `○ ${s.state}`;
+        status.dataset.state = s.state;
+      });
+      const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
+      return () => {
+        unmountMeter();
+        offStatus();
+        undock();
+      };
+    },
+  });
+}
+
+/** Bars shown after a load once its history has landed, when the first paint framed too few. */
+const FRAME_BARS = 90;
+
+/**
+ * The first paint comes from the newest trade page alone (fast, but only a handful of
+ * second bars), so Vela frames those few wide candles. When the history lands, zoom out
+ * once to a normal density, unless the view already shows enough bars.
+ */
+function frameAfterHistory(chart: Vela): () => void {
+  return chart.on('history:complete', () => {
+    const tf = fromVelaTimeframe(chart.market.timeframe);
+    const range = chart.getVisibleRange();
+    if (!tf || !range) return;
+    const tfMs = tfToMs(tf);
+    if ((range.to - range.from) / tfMs >= FRAME_BARS / 2) return;
+    chart.setVisibleRange({ from: range.to - FRAME_BARS * tfMs, to: range.to + 5 * tfMs });
+  });
+}
+
+export function createWorkspace(container: HTMLElement): VelaWorkspace {
+  registerContributions();
+  const t = performance.now();
+  const ws = new VelaWorkspace(container, {
+    layout: false,
+    symbol: DEFAULT_SYMBOL,
+    timeframe: '1S',
+    timeframes: [...VELA_TIMEFRAMES],
+    live: true,
+    theme: fitilTheme,
+    upColor: BRAND.colors.up,
+    downColor: BRAND.colors.down,
+    watermark: false,
+    animations: { intro: false },
+    providers: { binance: () => provider },
+    topbar: { left: ['fitil.about', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'undo-redo', 'actions'] },
+  });
+
+  (globalThis as { fitil?: Record<string, unknown> }).fitil!.workspace = ws; // console/perf access
+
+  // First pixels of candles: Vela's load:end with bars (ready() may resolve later).
+  const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
+    if (bars === 0 || performance.getEntriesByName('fitil:first-paint').length > 0) return;
+    performance.mark('fitil:first-paint');
+    console.info(`[fitil] first paint ${Math.round(performance.now())} ms after navigation`);
+    offFirstPaint();
+  });
+  void ws.active.chart.ready().then(() => {
+    performance.mark('fitil:chart-ready');
+    console.info(`[fitil] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
+  });
+  const offFraming = frameAfterHistory(ws.active.chart);
+  const offReload = client.on('reload', () => void ws.active.chart.setMarket({ force: true }));
+  // Vela's bar-close countdown and bottom-bar clock read one page clock: feed it our Binance offset.
+  const offClock = client.on('clock', (offsetMs, rttMs) => {
+    clockCorrection.observeServerTime(Date.now() + offsetMs, rttMs);
+  });
+  const destroy = ws.destroy.bind(ws);
+  ws.destroy = () => {
+    offReload();
+    offClock();
+    offFraming();
+    destroy();
+  };
+  return ws;
+}

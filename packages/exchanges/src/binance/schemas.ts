@@ -36,6 +36,32 @@ export const wsAggTradeSchema = z.object({
 });
 export type WsAggTrade = z.infer<typeof wsAggTradeSchema>;
 
+/** WebSocket <symbol>@kline_<interval> payload. */
+export const wsKlineSchema = z.object({
+  e: z.literal('kline'),
+  E: int,
+  s: z.string(),
+  k: z.object({
+    t: int,
+    T: int,
+    i: z.string(),
+    f: z.number().int(),
+    L: z.number().int(),
+    o: decimal,
+    c: decimal,
+    h: decimal,
+    l: decimal,
+    v: decimal,
+    n: int,
+    x: z.boolean(),
+    V: decimal,
+  }),
+});
+export type WsKline = z.infer<typeof wsKlineSchema>;
+
+/** Reply to a SUBSCRIBE / UNSUBSCRIBE request. */
+export const wsReplySchema = z.object({ result: z.null(), id: z.number() });
+
 /** Combined-stream envelope: /market/stream?streams=... */
 export const combinedSchema = z.object({
   stream: z.string(),

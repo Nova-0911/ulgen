@@ -3,22 +3,26 @@
 import { type Bar, BarAggregator, type Timeframe, type Trade, bucketStart, isSecondTimeframe, tfToMs } from '@fitil/core';
 import {
   type ExchangeAdapter,
+  type KlineUpdate,
   type FeedState,
   type LiveTrades,
   type Logger,
   type Runtime,
-  type TradeBatch,
   backfillById,
 } from '@fitil/exchanges';
 import { type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
+import { FormingMerge } from './forming-merge.ts';
 
 /**
  * One symbol inside the Data Worker: owns the trade store, the per-timeframe
  * aggregators, the live stream and the history seed.
  *
- * Fast first paint: the newest trade page is requested at start (1 round trip)
- * and answers the first progressive snapshot; older history is backfilled by id
- * in parallel and extends the snapshot backward. Bars older than the oldest
+ * Fast first paint: the newest trade page (requested the moment the worker
+ * starts, which index.html does before any app code loads) answers the first
+ * load at once. Older history is backfilled by id in
+ * parallel; the chart pages back for it with `loadRange`, answered ONCE when
+ * the backfill is done (one history merge on the main thread instead of one
+ * per page, which kept live ticks waiting). Bars older than the oldest
  * confirmed trade's bucket are never shown, so a partly seeded bar can't leak.
  *
  * Live emission is held while the stream is not `live` (reconnecting or
@@ -37,6 +41,8 @@ export interface SessionConfig {
   /** How long a non-progressive load waits for the backfill before answering with what it has. */
   readonly loadWaitMs: number;
   readonly clockResyncMs: number;
+  /** Kline timeframes fetched in the background once the seed is done. */
+  readonly prefetchTimeframes: readonly Timeframe[];
   readonly pruneEveryMs: number;
 }
 
@@ -48,6 +54,7 @@ export const DEFAULT_SESSION_CONFIG: SessionConfig = {
   klinesLimit: 500,
   loadWaitMs: 4_000,
   clockResyncMs: 5 * 60_000,
+  prefetchTimeframes: ['5m', '15m', '1h', '4h', '1d'],
   pruneEveryMs: 10_000,
 };
 
@@ -60,8 +67,6 @@ export interface SessionDeps {
   /** Runs `fn` soon, after the current task (queueMicrotask in the worker). */
   schedule(fn: () => void): void;
   readonly config?: Partial<SessionConfig>;
-  /** Body of the newest-trades request the page fired before the app loaded (null = failed). */
-  readonly prefetchedHead?: Promise<unknown>;
 }
 
 interface Deferred {
@@ -84,11 +89,6 @@ function deferred(): Deferred {
   return d;
 }
 
-interface ProgressiveLoad {
-  readonly tf: Timeframe;
-  readonly epoch: number;
-}
-
 export class SymbolSession {
   readonly symbol: string;
   private readonly d: SessionDeps;
@@ -104,11 +104,17 @@ export class SymbolSession {
   private readonly subs = new Map<number, Timeframe>();
   private readonly pending = new Map<Timeframe, Map<number, Bar>>();
   private lat: number[] = [];
+  private latHeld: number[] = [];
   private flushQueued = false;
   private streamState: FeedState = 'connecting';
-  private readonly progressive = new Map<number, ProgressiveLoad>();
-  private klines: Bar[] = [];
-  private klinesPromise: Promise<void> | undefined;
+/** Venue klines per timeframe (>= 1m): history before our trade coverage. */
+  private readonly klines = new Map<Timeframe, Bar[]>();
+  private readonly klinesPromises = new Map<Timeframe, Promise<void>>();
+  /** Local time each timeframe's klines were fetched (staleness check). */
+  private readonly klinesFetchedAt = new Map<Timeframe, number>();
+  /** Forming bars that opened before our trade coverage (see FormingMerge). */
+  private readonly hybrid = new Map<Timeframe, FormingMerge>();
+  private readonly pendingHybrid = new Map<Timeframe, Map<number, Bar>>();
   private live: LiveTrades | undefined;
   /** Bumped on re-seed; async work from an older epoch is discarded. */
   private epoch = 0;
@@ -116,7 +122,6 @@ export class SymbolSession {
   private backfillDone = deferred();
   private timers: unknown[] = [];
   private stopped = false;
-  private prefetchUsed = false;
 
   constructor(deps: SessionDeps) {
     this.d = deps;
@@ -126,14 +131,15 @@ export class SymbolSession {
 
   start(): void {
     this.live = this.d.adapter.streamTrades(this.symbol, undefined, {
-      onTrade: (t, E) => this.onLiveTrade(t, E),
+      onTrade: (t, E, l) => this.onLiveTrade(t, E, l),
+      onKline: (u) => this.onKline(u),
       onGapFill: (ts) => this.addTrades(ts, 'gapfill'),
       onStatus: (s) => this.onStatus(s.state, s.attempt, s.detail),
       onReseedRequired: (reason) => this.reseed(reason),
     });
     void this.seed();
     // Everything else waits for the head page, so the first paint has the connection to itself.
-    this.klinesPromise = this.headReady.promise.then(() => this.refreshKlines());
+    void this.headReady.promise.then(() => this.refreshKlines('1m'));
     void this.headReady.promise.then(() => this.syncClockLoop());
     this.every(this.cfg.pruneEveryMs, () => this.prune());
   }
@@ -147,18 +153,18 @@ export class SymbolSession {
 
   // ---- requests from the main thread -------------------------------------------------
 
-  async load(reqId: number, tf: Timeframe, progressive: boolean): Promise<void> {
+  /**
+   * The newest bars. `immediate` (second timeframes): answer from what is confirmed
+   * now, without waiting for the backfill; the chart pages back with `loadRange`.
+   */
+  async load(reqId: number, tf: Timeframe, immediate: boolean): Promise<void> {
     const epoch = this.epoch;
     await this.headReady.promise;
     if (epoch !== this.epoch || this.stopped) return this.fail(reqId, 'reseeded');
 
-    if (isSecondTimeframe(tf) && progressive && !this.backfillDone.done) {
-      this.progressive.set(reqId, { tf, epoch });
-      this.sendBars('snapshot', reqId, this.barsFor(tf));
-      return; // extended on every backfill page, finished when the backfill ends
+    if (!(immediate && isSecondTimeframe(tf)) && !this.backfillDone.done) {
+      await this.waitFor(this.backfillDone.promise, this.cfg.loadWaitMs);
     }
-
-    if (!this.backfillDone.done) await this.waitFor(this.backfillDone.promise, this.cfg.loadWaitMs);
     if (!isSecondTimeframe(tf)) await this.ensureKlinesCover(tf);
     if (epoch !== this.epoch) return this.fail(reqId, 'reseeded');
     this.sendBars('loaded', reqId, this.barsFor(tf));
@@ -166,8 +172,14 @@ export class SymbolSession {
 
   async loadRange(reqId: number, tf: Timeframe, to: number | undefined, limit: number | undefined): Promise<void> {
     if (isSecondTimeframe(tf)) {
-      // Phase 0 keeps second history in memory only; older bars arrive with the 1s archive (Phase 2).
-      this.sendBars('loaded', reqId, []);
+      // Second history lives in memory (deeper history: IndexedDB / the 1s archive later).
+      // Answer once the backfill is done; the next call then gets an empty answer, which
+      // tells the chart the history begins here.
+      const epoch = this.epoch;
+      await this.backfillDone.promise;
+      if (epoch !== this.epoch) return this.fail(reqId, 'reseeded');
+      const older = this.barsFor(tf).filter((b) => to === undefined || b.time < to);
+      this.sendBars('loaded', reqId, limit === undefined ? older : older.slice(-limit));
       return;
     }
     try {
@@ -180,26 +192,24 @@ export class SymbolSession {
     }
   }
 
-  cancel(reqId: number): void {
-    if (this.progressive.delete(reqId)) this.sendBars('loaded', reqId, []);
-  }
-
   subscribe(subId: number, tf: Timeframe): void {
     this.subs.set(subId, tf);
     void this.headReady.promise.then(() => {
       if (!this.subs.has(subId)) return;
+      this.refreshHybrid();
       // Re-send the newest bars: anything that changed between the load answer and now.
       const cut = this.confirmedFrom(tf);
       const recent = this.agg(tf)
         .bars()
         .slice(-3)
         .filter((b) => b.time >= cut);
-      if (recent.length > 0) this.d.post({ type: 'bars', updates: [{ subId, bars: recent }], lat: new Float64Array(0) });
+      if (recent.length > 0) this.d.post({ type: 'bars', updates: [{ subId, bars: recent }], lat: new Float64Array(0), latHeld: new Float64Array(0) });
     });
   }
 
   unsubscribe(subId: number): void {
     this.subs.delete(subId);
+    this.refreshHybrid();
   }
 
   /** Dev aid: simulate a network drop. */
@@ -212,7 +222,7 @@ export class SymbolSession {
   private async seed(): Promise<void> {
     const epoch = this.epoch;
     try {
-      const head = (await this.prefetched()) ?? (await this.d.adapter.recentTrades(this.symbol));
+      const head = await this.d.adapter.recentTrades(this.symbol);
       if (epoch !== this.epoch) return;
       const first = head.trades[0];
       const last = head.trades.at(-1);
@@ -243,7 +253,6 @@ export class SymbolSession {
           if (epoch !== this.epoch) return;
           this.addTrades(trades, 'history');
           this.oldest = confirmedFirst;
-          this.extendProgressive();
         },
       });
       if (epoch !== this.epoch) return;
@@ -256,73 +265,119 @@ export class SymbolSession {
     this.finishBackfill(epoch);
   }
 
-  /** Uses the page's prefetch once (first seed only); undefined ⇒ fetch normally. */
-  private async prefetched(): Promise<TradeBatch | undefined> {
-    const p = this.d.prefetchedHead;
-    if (!p || this.prefetchUsed) return undefined;
-    this.prefetchUsed = true;
-    try {
-      const body = await p;
-      return body === null || body === undefined ? undefined : this.d.adapter.parseRecentTrades(body);
-    } catch (err) {
-      this.d.logger.warn('prefetched head unusable; refetching', String(err));
-      return undefined;
-    }
-  }
-
   private finishBackfill(epoch: number): void {
     if (epoch !== this.epoch) return;
     this.backfillDone.resolve();
-    for (const [reqId, p] of this.progressive) {
-      if (p.epoch === epoch) this.sendBars('loaded', reqId, this.barsFor(p.tf));
-    }
-    this.progressive.clear();
-  }
-
-  private extendProgressive(): void {
-    for (const [reqId, p] of this.progressive) this.sendBars('snapshot', reqId, this.barsFor(p.tf));
+    this.refreshHybrid();
+    void this.prefetchKlines(epoch);
   }
 
   private reseed(reason: string): void {
     this.d.logger.warn('re-seeding', reason);
     this.epoch++;
-    for (const reqId of this.progressive.keys()) this.fail(reqId, 'reseeded');
-    this.progressive.clear();
     this.trades.clear();
     this.aggs.clear();
     this.pending.clear();
     this.oldest = undefined;
     this.maxLiveId = undefined;
     this.headReady = deferred();
+    const waiting = this.backfillDone;
     this.backfillDone = deferred();
+    waiting.resolve(); // loadRange calls waiting on the old epoch see it changed and fail
     this.d.post({ type: 'reload', symbol: this.symbol, reason });
     void this.seed();
   }
 
-  private async refreshKlines(): Promise<void> {
-    try {
-      this.klines = await this.d.adapter.fetchKlines(this.symbol, '1m', { limit: this.cfg.klinesLimit });
-    } catch (err) {
-      this.d.logger.warn('klines fetch failed', String(err));
+  /** Warm the larger timeframes in the background so switching to them is instant (weight ~5 each). */
+  private async prefetchKlines(epoch: number): Promise<void> {
+    for (const tf of this.cfg.prefetchTimeframes) {
+      if (this.stopped || epoch !== this.epoch) return;
+      if (!this.klines.has(tf)) await this.refreshKlines(tf);
     }
   }
 
-  /** Klines must reach the trade-confirmed range, or a stretch of minutes would be missing. */
+  private refreshKlines(tf: Timeframe): Promise<void> {
+    const p = (async () => {
+      try {
+        const fetchedAt = this.d.runtime.now();
+        this.klines.set(tf, await this.d.adapter.fetchKlines(this.symbol, tf, { limit: this.cfg.klinesLimit }));
+        this.klinesFetchedAt.set(tf, fetchedAt);
+      } catch (err) {
+        this.d.logger.warn('klines fetch failed', { tf, err: String(err) });
+      }
+    })();
+    this.klinesPromises.set(tf, p);
+    return p;
+  }
+
+  /** Klines must reach the trade-confirmed range, or a stretch of bars would be missing. */
   private async ensureKlinesCover(tf: Timeframe): Promise<void> {
-    await this.klinesPromise;
-    if (tf !== '1m') return; // Phase 0 serves klines for 1m only
-    const lastKline = this.klines.at(-1);
-    if (!lastKline || lastKline.time < this.confirmedFrom(tf) - tfToMs(tf)) {
-      this.klinesPromise = this.refreshKlines();
-      await this.klinesPromise;
+    await this.klinesPromises.get(tf);
+    const tfMs = tfToMs(tf);
+    const last = this.klines.get(tf)?.at(-1);
+    const fetchedAt = this.klinesFetchedAt.get(tf) ?? 0;
+    const cut = this.confirmedFrom(tf);
+    // Stale when the bar that was forming at fetch time has closed since AND is still shown
+    // from klines (older than our trade coverage): its cached values are the forming ones.
+    const formingAtFetch = bucketStart(fetchedAt, tfMs);
+    const stale = formingAtFetch < bucketStart(this.d.runtime.now(), tfMs) && formingAtFetch < cut;
+    if (!last || stale || last.time < cut - tfMs) await this.refreshKlines(tf);
+  }
+
+  /**
+   * Keeps a FormingMerge for every subscribed timeframe whose forming bar opened
+   * before our trade coverage, and streams the venue's klines for exactly those.
+   */
+  private refreshHybrid(): void {
+    if (!this.oldest) return;
+    const needed = new Set<Timeframe>();
+    for (const tf of this.subs.values()) {
+      if (isSecondTimeframe(tf)) continue;
+      const tfMs = tfToMs(tf);
+      if (bucketStart(this.newestTime, tfMs) < this.confirmedFrom(tf)) needed.add(tf);
     }
+    for (const tf of needed) if (!this.hybrid.has(tf)) this.hybrid.set(tf, new FormingMerge(tfToMs(tf), this.qtyDecimals));
+    for (const [tf, m] of this.hybrid) {
+      // A merge whose bar rolled over stays until the venue confirms the bar's final values.
+      const finished = m.closed || m.barTime === undefined || m.barTime >= this.confirmedFrom(tf);
+      if (!needed.has(tf) && finished) this.hybrid.delete(tf);
+    }
+    this.live?.watchKlines([...this.hybrid.keys()]);
+  }
+
+  private onKline(u: KlineUpdate): void {
+    const m = this.hybrid.get(u.tf);
+    if (!m) return;
+    const bar = m.onKline(u);
+    if (bar) this.queueHybrid(u.tf, bar);
+    if (u.closed) {
+      // The venue's final values: keep them as history too.
+      const list = this.klines.get(u.tf);
+      if (list) {
+        const last = list.at(-1);
+        if (last && last.time === u.bar.time) list[list.length - 1] = u.bar;
+        else if (!last || last.time < u.bar.time) list.push(u.bar);
+      }
+      this.refreshHybrid();
+    }
+  }
+
+  private queueHybrid(tf: Timeframe, bar: Bar): void {
+    let m = this.pendingHybrid.get(tf);
+    if (!m) this.pendingHybrid.set(tf, (m = new Map()));
+    m.set(bar.time, bar);
+    this.queueFlush();
   }
 
   // ---- trades → bars ----------------------------------------------------------------
 
-  private onLiveTrade(t: Trade, eventTime: number): void {
+  private onLiveTrade(t: Trade, eventTime: number, lastRawId: number): void {
     if (this.maxLiveId === undefined || t.id > this.maxLiveId) this.maxLiveId = t.id;
-    this.lat.push(eventTime, t.time, this.d.runtime.now());
+    (this.streamState === 'live' ? this.lat : this.latHeld).push(eventTime, t.time, this.d.runtime.now());
+    for (const [tf, m] of this.hybrid) {
+      const bar = m.onTrade(t, lastRawId);
+      if (bar) this.queueHybrid(tf, bar);
+    }
     this.addTrades([t], 'live');
   }
 
@@ -371,9 +426,17 @@ export class SymbolSession {
     const fromTrades = this.agg(tf)
       .bars()
       .filter((b) => b.time >= cut);
-    if (isSecondTimeframe(tf) || tf !== '1m') return fromTrades;
-    const older = this.klines.filter((b) => b.time < cut);
-    return [...older, ...fromTrades];
+    if (isSecondTimeframe(tf)) return fromTrades;
+    const older = (this.klines.get(tf) ?? []).filter((b) => b.time < cut);
+    const bars = [...older, ...fromTrades];
+    // A forming bar that opened before our trades: the venue candle + our newer trades.
+    const forming = this.hybrid.get(tf)?.current();
+    if (forming) {
+      const last = bars.at(-1);
+      if (last && last.time === forming.time) bars[bars.length - 1] = forming;
+      else if (!last || last.time < forming.time) bars.push(forming);
+    }
+    return bars;
   }
 
   // ---- emission ---------------------------------------------------------------------
@@ -399,20 +462,25 @@ export class SymbolSession {
     if (this.streamState !== 'live') return; // held; released when the stream is live again
     const updates: Array<{ subId: number; bars: Bar[] }> = [];
     for (const [subId, tf] of this.subs) {
-      const changed = this.pending.get(tf);
-      if (!changed || changed.size === 0) continue;
       const cut = this.confirmedFrom(tf);
-      const bars = [...changed.values()].filter((b) => b.time >= cut).sort((a, b) => a.time - b.time);
-      if (bars.length > 0) updates.push({ subId, bars });
+      const byTime = new Map<number, Bar>();
+      // Bars before the cut come only from the venue-candle merge; after it, from trades.
+      for (const b of this.pendingHybrid.get(tf)?.values() ?? []) if (b.time < cut) byTime.set(b.time, b);
+      for (const b of this.pending.get(tf)?.values() ?? []) if (b.time >= cut) byTime.set(b.time, b);
+      if (byTime.size === 0) continue;
+      updates.push({ subId, bars: [...byTime.values()].sort((a, b) => a.time - b.time) });
     }
     this.pending.clear();
-    if (updates.length === 0 && this.lat.length === 0) return;
+    this.pendingHybrid.clear();
+    if (updates.length === 0 && this.lat.length === 0 && this.latHeld.length === 0) return;
     const lat = Float64Array.from(this.lat);
+    const latHeld = Float64Array.from(this.latHeld);
     this.lat = [];
-    this.d.post({ type: 'bars', updates, lat }, [lat.buffer]);
+    this.latHeld = [];
+    this.d.post({ type: 'bars', updates, lat, latHeld }, [lat.buffer, latHeld.buffer]);
   }
 
-  private sendBars(type: 'snapshot' | 'loaded', reqId: number, bars: readonly Bar[]): void {
+  private sendBars(type: 'loaded', reqId: number, bars: readonly Bar[]): void {
     const cols = toColumns(bars);
     this.d.post({ type, reqId, bars: cols }, columnBuffers(cols));
   }
@@ -432,6 +500,7 @@ export class SymbolSession {
       else if (!oldest || t.id < oldest.id) oldest = t;
     }
     this.oldest = oldest;
+    this.refreshHybrid();
   }
 
   private async syncClockLoop(): Promise<void> {

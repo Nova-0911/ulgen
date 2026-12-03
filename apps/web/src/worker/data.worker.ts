@@ -52,25 +52,13 @@ const adapter = new BinanceFuturesAdapter({
 });
 
 const sessions = new Map<string, SymbolSession>();
-/** Which session serves a request or subscription id. */
+/** Which session serves a subscription id. */
 const owners = new Map<number, SymbolSession>();
 
-/** Prefetched head bodies the page is still delivering, by symbol. */
-const prefetches = new Map<string, (body: unknown) => void>();
-
-function session(symbol: string, prefetch = false): SymbolSession {
+function session(symbol: string): SymbolSession {
   let s = sessions.get(symbol);
   if (!s) {
-    const prefetchedHead = prefetch ? new Promise<unknown>((resolve) => prefetches.set(symbol, resolve)) : undefined;
-    s = new SymbolSession({
-      symbol,
-      adapter,
-      runtime,
-      logger,
-      post,
-      schedule: (fn) => queueMicrotask(fn),
-      ...(prefetchedHead ? { prefetchedHead } : {}),
-    });
+    s = new SymbolSession({ symbol, adapter, runtime, logger, post, schedule: (fn) => queueMicrotask(fn) });
     sessions.set(symbol, s);
     s.start();
   }
@@ -81,31 +69,13 @@ scope.addEventListener('message', (e) => {
   const m = e.data;
   switch (m.type) {
     case 'start':
-      session(m.symbol, m.prefetch);
+      session(m.symbol);
       break;
-    case 'prefetched': {
-      const resolve = prefetches.get(m.symbol);
-      prefetches.delete(m.symbol);
-      if (!resolve) break;
-      try {
-        resolve(m.body ? JSON.parse(new TextDecoder().decode(m.body)) : null);
-      } catch {
-        resolve(null);
-      }
+    case 'load':
+      void session(m.symbol).load(m.reqId, m.tf, m.immediate);
       break;
-    }
-    case 'load': {
-      const s = session(m.symbol);
-      owners.set(m.reqId, s);
-      void s.load(m.reqId, m.tf, m.progressive);
-      break;
-    }
     case 'loadRange':
       void session(m.symbol).loadRange(m.reqId, m.tf, m.to, m.limit);
-      break;
-    case 'cancel':
-      owners.get(m.reqId)?.cancel(m.reqId);
-      owners.delete(m.reqId);
       break;
     case 'subscribe': {
       const s = session(m.symbol);

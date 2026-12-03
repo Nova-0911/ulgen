@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Trade } from '@fitil/core';
+import { type Timeframe, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@fitil/core';
+import type { KlineUpdate } from '../adapter.ts';
 import type { Logger, Runtime, SocketConnection, SocketFactory, TimerHandle } from '../transport.ts';
 import { type BinanceRest, fillGap } from './rest.ts';
-import { combinedSchema, wsAggTradeSchema } from './schemas.ts';
+import { type WsKline, combinedSchema, wsAggTradeSchema, wsKlineSchema, wsReplySchema } from './schemas.ts';
 
 export const BINANCE_FSTREAM = 'wss://fstream.binance.com';
 
@@ -18,7 +19,10 @@ export interface StreamStatus {
 
 export interface TradeStreamHandlers {
   /** One live trade, with the exchange event time E (for the latency meter). */
-  onTrade(trade: Trade, eventTime: number): void;
+  /** `lastRawId`: the last raw trade id inside the aggTrade (its `l`). */
+  onTrade(trade: Trade, eventTime: number, lastRawId: number): void;
+  /** The venue's candle for a watched timeframe (see `watchKlines`). */
+  onKline?(update: KlineUpdate): void;
   /** Trades recovered over REST for a hole in the live stream. */
   onGapFill(trades: readonly Trade[], qtyDecimals: number): void;
   onStatus(status: StreamStatus): void;
@@ -71,6 +75,8 @@ export class BinanceTradeStream {
   private readonly gaps: Array<[number, number]> = [];
   private gapFilling = false;
   private invalidMessages = 0;
+  private klineTfs: readonly Timeframe[] = [];
+  private requestId = 0;
 
   private readonly deps: TradeStreamDeps;
   private readonly handlers: TradeStreamHandlers;
@@ -121,6 +127,20 @@ export class BinanceTradeStream {
     conn?.close(4001, reason);
   }
 
+  /**
+   * Streams Binance's own candles for these timeframes on the SAME connection
+   * (SUBSCRIBE/UNSUBSCRIBE requests; re-sent after every reconnect).
+   */
+  watchKlines(tfs: readonly Timeframe[]): void {
+    const next = [...new Set(tfs)];
+    const added = next.filter((tf) => !this.klineTfs.includes(tf));
+    const removed = this.klineTfs.filter((tf) => !next.includes(tf));
+    this.klineTfs = next;
+    if (!this.conn || this.openedAt === undefined) return; // sent on open
+    if (added.length > 0) this.request('SUBSCRIBE', added);
+    if (removed.length > 0) this.request('UNSUBSCRIBE', removed);
+  }
+
   /** Reconnect delay for an attempt: exponential, capped, with jitter in [d/2, d). */
   backoffDelay(attempt: number): number {
     const d = Math.min(this.o.backoffMaxMs, this.o.backoffBaseMs * 2 ** attempt);
@@ -143,7 +163,13 @@ export class BinanceTradeStream {
   private handleOpen(): void {
     this.openedAt = this.deps.runtime.now();
     this.armStallTimer();
+    if (this.klineTfs.length > 0) this.request('SUBSCRIBE', this.klineTfs);
     if (!this.gapFilling) this.status('live');
+  }
+
+  private request(method: 'SUBSCRIBE' | 'UNSUBSCRIBE', tfs: readonly Timeframe[]): void {
+    const sym = this.o.symbol.toLowerCase();
+    this.conn?.send(JSON.stringify({ method, params: tfs.map((tf) => `${sym}@kline_${tf}`), id: ++this.requestId }));
   }
 
   private handleMessage(data: string): void {
@@ -155,8 +181,16 @@ export class BinanceTradeStream {
       this.invalid('not JSON');
       return;
     }
+    if (wsReplySchema.safeParse(json).success) return; // SUBSCRIBE ack
     const env = combinedSchema.safeParse(json);
-    const msg = wsAggTradeSchema.safeParse(env.success ? env.data.data : json);
+    const payload = env.success ? env.data.data : json;
+    if (env.success && env.data.stream.includes('@kline_')) {
+      const k = wsKlineSchema.safeParse(payload);
+      if (k.success) this.emitKline(k.data);
+      else this.invalid(k.error.message);
+      return;
+    }
+    const msg = wsAggTradeSchema.safeParse(payload);
     if (!msg.success) {
       this.invalid(msg.error.message);
       return;
@@ -165,7 +199,34 @@ export class BinanceTradeStream {
     const trade: Trade = { id: m.a, price: Number(m.p), qty: Number(m.q), time: m.T, isBuyerMaker: m.m };
     if (this.lastId !== undefined && trade.id > this.lastId + 1) this.enqueueGap(this.lastId + 1, trade.id - 1);
     if (this.lastId === undefined || trade.id > this.lastId) this.lastId = trade.id;
-    this.handlers.onTrade(trade, m.E);
+    this.handlers.onTrade(trade, m.E, m.l);
+  }
+
+  private emitKline(m: WsKline): void {
+    const tf = this.klineTfs.find((t) => t === m.k.i);
+    if (!tf || !this.handlers.onKline) return;
+    const k = m.k;
+    const decimals = Math.max(decimalsOf(k.v), decimalsOf(k.V));
+    const vol = toUnits(Number(k.v), decimals);
+    const buy = toUnits(Number(k.V), decimals);
+    this.handlers.onKline({
+      tf,
+      bar: {
+        time: k.t,
+        open: Number(k.o),
+        high: Number(k.h),
+        low: Number(k.l),
+        close: Number(k.c),
+        volume: fromUnits(vol, decimals),
+        buyVolume: fromUnits(buy, decimals),
+        sellVolume: fromUnits(addUnits(vol, -buy), decimals),
+        trades: k.n,
+      },
+      firstRawId: k.f,
+      lastRawId: k.L,
+      closed: k.x,
+      eventTime: m.E,
+    });
   }
 
   private handleClose(code: number, reason: string): void {
