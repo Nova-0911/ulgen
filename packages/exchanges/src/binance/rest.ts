@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { type Bar, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@fitil/core';
+import type { z } from 'zod';
+import type { ClockSample } from '../adapter.ts';
+import type { HttpGet, Runtime } from '../transport.ts';
+import {
+  type RestAggTrade,
+  errorBodySchema,
+  klinesSchema,
+  restAggTradesSchema,
+  serverTimeSchema,
+} from './schemas.ts';
+
+export const BINANCE_FAPI = 'https://fapi.binance.com';
+
+/** Max rows per aggTrades request (weight 20 regardless of limit). */
+export const AGG_TRADES_LIMIT = 1000;
+
+export class BinanceHttpError extends Error {
+  readonly status: number;
+  readonly code: number | undefined;
+  /** Seconds, from Retry-After on 429/418. */
+  readonly retryAfter: number | undefined;
+
+  constructor(status: number, code: number | undefined, message: string, retryAfter: number | undefined) {
+    super(message);
+    this.name = 'BinanceHttpError';
+    this.status = status;
+    this.code = code;
+    this.retryAfter = retryAfter;
+  }
+
+  get isRateLimit(): boolean {
+    return this.status === 429 || this.status === 418;
+  }
+}
+
+/** Trades plus the quantity precision seen in Binance's fixed-width qty strings. */
+export interface TradePage {
+  readonly trades: Trade[];
+  readonly qtyDecimals: number;
+}
+
+export interface AggTradesQuery {
+  readonly fromId?: number;
+  readonly startTime?: number;
+  readonly endTime?: number;
+  readonly limit?: number;
+}
+
+export type KlineInterval = '1m' | '3m' | '5m' | '15m' | '30m' | '1h' | '2h' | '4h' | '1d';
+
+export interface KlinesQuery {
+  readonly startTime?: number;
+  readonly endTime?: number;
+  /** 1..1500 */
+  readonly limit?: number;
+}
+
+export function toTrade(r: RestAggTrade): Trade {
+  return { id: r.a, price: Number(r.p), qty: Number(r.q), time: r.T, isBuyerMaker: r.m };
+}
+
+/**
+ * Builds a query string. Numbers are floored to integers: Binance silently ignores a
+ * fractional startTime (e.g. now + a fractional clock offset) and returns the most
+ * recent rows instead, which would truncate a seed without any error.
+ */
+function query(params: Record<string, string | number | undefined>): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined) continue;
+    const value = typeof v === 'number' ? String(Math.floor(v)) : v;
+    parts.push(`${k}=${encodeURIComponent(value)}`);
+  }
+  return parts.length > 0 ? `?${parts.join('&')}` : '';
+}
+
+export class BinanceRest {
+  private readonly http: HttpGet;
+  private readonly runtime: Runtime;
+  private readonly base: string;
+
+  constructor(http: HttpGet, runtime: Runtime, base: string = BINANCE_FAPI) {
+    this.http = http;
+    this.runtime = runtime;
+    this.base = base;
+  }
+
+  /**
+   * Estimates the offset to Binance's clock: offset = serverTime − (t0 + t1) / 2.
+   * Takes several samples and keeps the one with the lowest round trip.
+   */
+  async syncClock(samples = 3): Promise<ClockSample> {
+    let best: ClockSample | undefined;
+    for (let i = 0; i < samples; i++) {
+      const t0 = this.runtime.now();
+      const { serverTime } = await this.get('/fapi/v1/time', serverTimeSchema);
+      const t1 = this.runtime.now();
+      const sample = { offsetMs: serverTime - (t0 + t1) / 2, rttMs: t1 - t0 };
+      if (!best || sample.rttMs < best.rttMs) best = sample;
+    }
+    if (!best) throw new RangeError('samples must be >= 1');
+    return best;
+  }
+
+  async aggTrades(symbol: string, q: AggTradesQuery): Promise<TradePage> {
+    const rows = await this.get(
+      `/fapi/v1/aggTrades${query({
+        symbol,
+        fromId: q.fromId,
+        startTime: q.startTime,
+        endTime: q.endTime,
+        limit: q.limit ?? AGG_TRADES_LIMIT,
+      })}`,
+      restAggTradesSchema,
+    );
+    let qtyDecimals = 0;
+    for (const r of rows) qtyDecimals = Math.max(qtyDecimals, decimalsOf(r.q));
+    return { trades: rows.map(toTrade), qtyDecimals };
+  }
+
+  /** Exchange klines (1m and above). Volumes are split into taker buy and sell exactly. */
+  async klines(symbol: string, interval: KlineInterval, q: KlinesQuery = {}): Promise<Bar[]> {
+    const rows = await this.get(
+      `/fapi/v1/klines${query({ symbol, interval, startTime: q.startTime, endTime: q.endTime, limit: q.limit })}`,
+      klinesSchema,
+    );
+    return rows.map((k) => {
+      const decimals = Math.max(decimalsOf(k[5]), decimalsOf(k[9]));
+      const vol = toUnits(Number(k[5]), decimals);
+      const buy = toUnits(Number(k[9]), decimals);
+      return {
+        time: k[0],
+        open: Number(k[1]),
+        high: Number(k[2]),
+        low: Number(k[3]),
+        close: Number(k[4]),
+        volume: fromUnits(vol, decimals),
+        buyVolume: fromUnits(buy, decimals),
+        sellVolume: fromUnits(addUnits(vol, -buy), decimals),
+        trades: k[8],
+      };
+    });
+  }
+
+  private async get<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> {
+    const res = await this.http(`${this.base}${path}`);
+    const body: unknown = await res.json().catch(() => undefined);
+    if (res.status !== 200) {
+      const err = errorBodySchema.safeParse(body);
+      const retry = res.headers.get('retry-after');
+      throw new BinanceHttpError(
+        res.status,
+        err.success ? err.data.code : undefined,
+        `Binance ${path.split('?')[0]} → HTTP ${res.status}${err.success ? `: ${err.data.msg}` : ''}`,
+        retry !== null && Number.isFinite(Number(retry)) ? Number(retry) : undefined,
+      );
+    }
+    return schema.parse(body);
+  }
+}
+
+export interface SeedOptions {
+  /** Oldest trade time to fetch, exchange clock (epoch ms). */
+  readonly sinceMs: number;
+  /** Safety cap on requests (each costs weight 20). */
+  readonly maxPages?: number;
+}
+
+/**
+ * Fetches every aggTrade from `sinceMs` up to now: the first page by time,
+ * the rest by `fromId` so no trade is skipped or repeated at page edges.
+ */
+export async function seedTrades(rest: BinanceRest, symbol: string, opts: SeedOptions): Promise<TradePage & { complete: boolean }> {
+  const maxPages = opts.maxPages ?? 30;
+  const trades: Trade[] = [];
+  let qtyDecimals = 0;
+  let page = await rest.aggTrades(symbol, { startTime: opts.sinceMs });
+  for (let n = 1; ; n++) {
+    trades.push(...page.trades);
+    qtyDecimals = Math.max(qtyDecimals, page.qtyDecimals);
+    const last = page.trades.at(-1);
+    if (!last || page.trades.length < AGG_TRADES_LIMIT) return { trades, qtyDecimals, complete: true };
+    if (n >= maxPages) return { trades, qtyDecimals, complete: false };
+    page = await rest.aggTrades(symbol, { fromId: last.id + 1 });
+  }
+}
+
+export interface GapFillResult extends TradePage {
+  /** False when the gap needed more than `maxPages` requests: the caller must re-seed. */
+  readonly complete: boolean;
+}
+
+/** Fetches trades with ids in [fromId, toId] (inclusive). */
+export async function fillGap(
+  rest: BinanceRest,
+  symbol: string,
+  fromId: number,
+  toId: number,
+  maxPages = 20,
+): Promise<GapFillResult> {
+  const trades: Trade[] = [];
+  let qtyDecimals = 0;
+  let next = fromId;
+  for (let n = 0; n < maxPages; n++) {
+    if (next > toId) return { trades, qtyDecimals, complete: true };
+    const page = await rest.aggTrades(symbol, { fromId: next });
+    qtyDecimals = Math.max(qtyDecimals, page.qtyDecimals);
+    for (const t of page.trades) if (t.id <= toId) trades.push(t);
+    const last = page.trades.at(-1);
+    if (!last) return { trades, qtyDecimals, complete: false };
+    next = last.id + 1;
+  }
+  return { trades, qtyDecimals, complete: next > toId };
+}
