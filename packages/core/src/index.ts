@@ -1,3 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 export { BRAND } from './brand.ts';
+export type { Bar } from './bar.ts';
+export { assertValidTrade, type Trade } from './trade.ts';
+export {
+  TIMEFRAMES,
+  bucketStart,
+  isSecondTimeframe,
+  isTimeframe,
+  tfToMs,
+  type Timeframe,
+} from './timeframe.ts';
+export { addUnits, decimalsOf, fromUnits, toUnits } from './fixed-qty.ts';
+export { IdRangeSet } from './id-range-set.ts';
+export {
+  BarAggregator,
+  aggregate,
+  type AggregatorOptions,
+  type AggregatorStats,
+  type IngestResult,
+} from './aggregator.ts';
