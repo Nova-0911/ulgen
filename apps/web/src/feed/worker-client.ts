@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Bar } from '@fitil/core';
+import type { SymbolMeta, Ticker } from '@fitil/exchanges';
 import type { BarColumns, MainToWorker, WorkerToMain } from '../protocol.ts';
 
 /** Main-thread handle on the Data Worker: request/response by id, plus event fan-out. */
@@ -17,12 +18,14 @@ export class WorkerClient {
   private readonly worker: Worker;
   private nextId = 1;
   private readonly loads = new Map<number, PendingLoad>();
+  private readonly symbolReqs = new Map<number, { resolve(list: readonly SymbolMeta[]): void; reject(err: Error): void }>();
   private readonly listeners = {
     bars: new Set<BarsListener>(),
     latency: new Set<LatencyListener>(),
     clock: new Set<(offsetMs: number, rttMs: number) => void>(),
     status: new Set<(m: Extract<WorkerToMain, { type: 'status' }>) => void>(),
     reload: new Set<(symbol: string, reason: string) => void>(),
+    tickers: new Set<(rows: readonly Ticker[]) => void>(),
   };
 
   constructor(worker: Worker) {
@@ -53,6 +56,14 @@ export class WorkerClient {
     return { reqId, done };
   }
 
+  /** The venue's symbol list (cached by the worker; may wait for startup to finish). */
+  symbols(): Promise<readonly SymbolMeta[]> {
+    const reqId = this.newId();
+    const done = new Promise<readonly SymbolMeta[]>((resolve, reject) => this.symbolReqs.set(reqId, { resolve, reject }));
+    this.send({ type: 'symbols', reqId });
+    return done;
+  }
+
   on<K extends keyof WorkerClient['listeners']>(
     event: K,
     fn: WorkerClient['listeners'][K] extends Set<infer F> ? F : never,
@@ -71,6 +82,15 @@ export class WorkerClient {
       case 'failed':
         this.loads.get(m.reqId)?.reject(new Error(m.message));
         this.loads.delete(m.reqId);
+        this.symbolReqs.get(m.reqId)?.reject(new Error(m.message));
+        this.symbolReqs.delete(m.reqId);
+        break;
+      case 'symbolList':
+        this.symbolReqs.get(m.reqId)?.resolve(m.list);
+        this.symbolReqs.delete(m.reqId);
+        break;
+      case 'tickers':
+        for (const fn of this.listeners.tickers) fn(m.rows);
         break;
       case 'bars':
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);

@@ -207,6 +207,11 @@ export class SymbolSession {
     });
   }
 
+  /** Live subscriptions (charts showing this symbol). */
+  get subscriberCount(): number {
+    return this.subs.size;
+  }
+
   unsubscribe(subId: number): void {
     this.subs.delete(subId);
     this.refreshHybrid();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Bar, Timeframe } from '@fitil/core';
-import type { FeedState } from '@fitil/exchanges';
+import type { FeedState, SymbolMeta, Ticker } from '@fitil/exchanges';
 
 /** Bars as one Float64Array per field: cheap to build, transferable without copying. */
 export interface BarColumns {
@@ -33,7 +33,11 @@ export type MainToWorker =
   | { readonly type: 'subscribe'; readonly subId: number; readonly symbol: string; readonly tf: Timeframe }
   | { readonly type: 'unsubscribe'; readonly subId: number }
   /** Dev aid: drop the live socket as if the network failed. */
-  | { readonly type: 'dropSocket'; readonly symbol: string };
+  | { readonly type: 'dropSocket'; readonly symbol: string }
+  /** The symbol list (answered with `symbolList`). */
+  | { readonly type: 'symbols'; readonly reqId: number }
+  /** Stream 24h tickers for exactly these symbols (replaces the set; empty = none). */
+  | { readonly type: 'watchTickers'; readonly symbols: readonly string[] };
 
 export interface BarUpdate {
   readonly subId: number;
@@ -60,6 +64,9 @@ export type WorkerToMain =
       readonly latHeld: Float64Array;
     }
   | { readonly type: 'clock'; readonly offsetMs: number; readonly rttMs: number }
+  | { readonly type: 'symbolList'; readonly reqId: number; readonly list: readonly SymbolMeta[] }
+  /** Latest 24h tickers of watched symbols, coalesced (one row per symbol). */
+  | { readonly type: 'tickers'; readonly rows: readonly Ticker[] }
   | { readonly type: 'status'; readonly symbol: string; readonly state: FeedState; readonly attempt: number; readonly detail?: string }
   /** The worker had to re-seed: the chart must reload its history. */
   | { readonly type: 'reload'; readonly symbol: string; readonly reason: string }

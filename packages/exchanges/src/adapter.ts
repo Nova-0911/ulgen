@@ -52,6 +52,47 @@ export interface LiveTrades {
   watchKlines(tfs: readonly Timeframe[]): void;
 }
 
+/** One tradable instrument, as the symbol list and the chart need it. */
+export interface SymbolMeta {
+  readonly symbol: string;
+  readonly base: string;
+  readonly quote: string;
+  readonly kind: 'crypto' | 'commodity';
+  /** Smallest price step. */
+  readonly tickSize: number;
+  /** Smallest quantity step. */
+  readonly stepSize: number;
+  /** Decimals needed to print a price (from tickSize). */
+  readonly priceDecimals: number;
+  /** Decimals needed to print a quantity (from stepSize). */
+  readonly qtyDecimals: number;
+}
+
+/** Rolling 24h summary of one symbol. */
+export interface Ticker {
+  readonly symbol: string;
+  readonly last: number;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  /** Base-asset volume. */
+  readonly volume: number;
+  /** Quote-asset volume. */
+  readonly quoteVolume: number;
+  readonly eventTime: number;
+}
+
+export interface TickerHandlers {
+  onTicker(t: Ticker): void;
+  onStatus?(status: FeedStatus): void;
+}
+
+export interface LiveTickers {
+  /** Replace the watched set; only these symbols are streamed. */
+  watch(symbols: readonly string[]): void;
+  stop(): void;
+}
+
 export interface ExchangeAdapter {
   readonly id: string;
   syncClock(): Promise<ClockSample>;
@@ -68,4 +109,10 @@ export interface ExchangeAdapter {
   /** Exchange-native bars; only for timeframes of one minute and above. */
   fetchKlines(symbol: string, tf: Timeframe, q: { endTime?: number; limit?: number }): Promise<Bar[]>;
   streamTrades(symbol: string, lastId: number | undefined, handlers: LiveTradeHandlers): LiveTrades;
+  /** Every symbol in scope, most traded first (24h quote volume). */
+  listSymbols(): Promise<SymbolMeta[]>;
+  /** One symbol's 24h ticker now, over REST: shows a newly watched symbol before its stream speaks. */
+  tickerSnapshot(symbol: string): Promise<Ticker>;
+  /** 24h tickers for a changing set of symbols (one connection). */
+  streamTickers(handlers: TickerHandlers): LiveTickers;
 }

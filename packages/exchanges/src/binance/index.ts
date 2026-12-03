@@ -20,3 +20,5 @@ export {
   type TradeStreamHandlers,
   type TradeStreamOptions,
 } from './stream.ts';
+export { parseSymbols, significantDecimals } from './symbols.ts';
+export { BinanceTickerStream, type TickerStreamDeps, type TickerStreamOptions } from './ticker-stream.ts';

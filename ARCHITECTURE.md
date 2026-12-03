@@ -114,6 +114,8 @@ The Data Worker feeds Vela through a \*\*`DataProvider`\*\* (`apps/web/src/provi
 
 In production builds `index.html` starts the Data Worker from an inline script before any app code loads (`apps/web/vite.config.ts`), so its WebSocket and first history request run while the bundles download, and its data never waits on a busy main thread.
 
+Charts always use the prefixed symbol (`binance:BTCUSDT`): Vela resolves a bare ticker only after `listSymbols()` has built its index, and the symbol list (exchangeInfo, cached in IndexedDB by the worker) downloads only after the first chart has its data. Background downloads in the worker wait for that startup gate.
+
 The first load answers from the newest trade page at once (a final answer, so Vela paints it); Vela then pages back through `getBars({ to })`, which is answered once the parallel backfill is done (one history merge on the main thread, so live ticks never wait behind many).
 
 

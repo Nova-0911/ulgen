@@ -79,3 +79,55 @@ export const klineSchema = z
 export const klinesSchema = z.array(klineSchema);
 
 export const errorBodySchema = z.object({ code: z.number(), msg: z.string() });
+
+/** One filter of an exchangeInfo symbol; only the fields we read are kept. */
+const symbolFilterSchema = z.object({
+  filterType: z.string(),
+  tickSize: decimal.optional(),
+  stepSize: decimal.optional(),
+});
+
+/** GET /fapi/v1/exchangeInfo, reduced to what the symbol list needs (unknown keys are stripped). */
+export const exchangeInfoSchema = z.object({
+  symbols: z.array(
+    z.object({
+      symbol: z.string(),
+      contractType: z.string(),
+      status: z.string(),
+      baseAsset: z.string(),
+      quoteAsset: z.string(),
+      underlyingType: z.string(),
+      filters: z.array(symbolFilterSchema),
+    }),
+  ),
+});
+export type ExchangeInfo = z.infer<typeof exchangeInfoSchema>;
+
+/** GET /fapi/v1/ticker/24hr (all symbols), reduced to the ranking field. */
+export const tickers24hSchema = z.array(z.object({ symbol: z.string(), quoteVolume: decimal }));
+
+/** GET /fapi/v1/ticker/24hr?symbol=X. */
+export const ticker24hSchema = z.object({
+  symbol: z.string(),
+  lastPrice: decimal,
+  openPrice: decimal,
+  highPrice: decimal,
+  lowPrice: decimal,
+  volume: decimal,
+  quoteVolume: decimal,
+  closeTime: int,
+});
+
+/** WebSocket <symbol>@miniTicker payload (rolling 24h window). */
+export const wsMiniTickerSchema = z.object({
+  e: z.literal('24hrMiniTicker'),
+  E: int,
+  s: z.string(),
+  c: decimal,
+  o: decimal,
+  h: decimal,
+  l: decimal,
+  v: decimal,
+  q: decimal,
+});
+export type WsMiniTicker = z.infer<typeof wsMiniTickerSchema>;

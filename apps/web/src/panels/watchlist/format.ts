@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/** Pure helpers for the watchlist (unit-tested; no DOM). */
+
+/** The bare ticker of a chart symbol: `binance:btcusdt` → `BTCUSDT`. */
+export function bareTicker(symbol: string): string {
+  const i = symbol.lastIndexOf(':');
+  return (i < 0 ? symbol : symbol.slice(i + 1)).trim().toUpperCase();
+}
+
+/** A price at the symbol's tick precision (grouped thousands, like the chart's axis). */
+export function formatPrice(price: number, decimals: number | undefined): string {
+  if (!Number.isFinite(price)) return '–';
+  const d = decimals ?? (price >= 100 ? 2 : price >= 1 ? 4 : 6);
+  return price.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+/** 24h change in percent with a sign, two decimals: `+1.25%`, `−0.40%`. */
+export function formatChange(last: number, open: number): { text: string; dir: 'up' | 'down' | 'flat' } {
+  if (!(open > 0) || !Number.isFinite(last)) return { text: '–', dir: 'flat' };
+  const pct = ((last - open) / open) * 100;
+  const rounded = Math.round(pct * 100) / 100;
+  if (rounded === 0) return { text: '0.00%', dir: 'flat' };
+  return { text: `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(2)}%`, dir: rounded > 0 ? 'up' : 'down' };
+}
+
+/**
+ * Symbols matching a search query, best first: exact ticker, then base-asset prefix,
+ * then ticker prefix, then anywhere; the input order (most traded first) breaks ties.
+ */
+export function matchSymbols(
+  query: string,
+  symbols: readonly { readonly symbol: string; readonly base: string }[],
+  limit = 8,
+  exclude: ReadonlySet<string> = new Set(),
+): string[] {
+  const q = query.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (q.length === 0) return [];
+  const buckets: string[][] = [[], [], [], []];
+  for (const s of symbols) {
+    if (exclude.has(s.symbol)) continue;
+    const rank = s.symbol === q ? 0 : s.base.startsWith(q) ? 1 : s.symbol.startsWith(q) ? 2 : s.symbol.includes(q) ? 3 : -1;
+    if (rank >= 0) buckets[rank]!.push(s.symbol);
+  }
+  return buckets.flat().slice(0, limit);
+}

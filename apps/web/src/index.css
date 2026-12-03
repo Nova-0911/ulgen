@@ -21,3 +21,38 @@ body { background: #0e1116; color: #d6dbe3; }
 .fitil-conn[data-state='live'] { color: #34d399; }
 .fitil-attribution { margin-right: auto; color: inherit; text-decoration: none; }
 .fitil-attribution:hover { color: #fff; text-decoration: underline; }
+
+/* Watchlist panel (panels/watchlist). Colours follow Vela's theme tokens. */
+.fitil-wl { display: flex; flex-direction: column; height: 100%; font-size: 12px; color: var(--vela-fg); }
+.fitil-wl-add { position: relative; padding: 8px; border-bottom: 1px solid var(--vela-border); }
+.fitil-wl-add input {
+  width: 100%; box-sizing: border-box; padding: 5px 8px; border-radius: 4px;
+  background: var(--vela-surface); color: var(--vela-fg-bright);
+  border: 1px solid var(--vela-border); outline: none; font: inherit;
+}
+.fitil-wl-add input:focus { border-color: var(--vela-accent); }
+.fitil-wl-matches {
+  position: absolute; left: 8px; right: 8px; top: 100%; z-index: 5; margin: 2px 0 0; padding: 4px 0;
+  list-style: none; background: var(--vela-surface); border: 1px solid var(--vela-border-strong);
+  border-radius: 4px; box-shadow: var(--vela-shadow);
+}
+.fitil-wl-matches li { padding: 4px 10px; cursor: pointer; }
+.fitil-wl-matches li:hover, .fitil-wl-matches li:first-child { background: var(--vela-hover); }
+.fitil-wl-head, .fitil-wl-row {
+  display: grid; grid-template-columns: 1fr auto 64px 18px; gap: 8px; align-items: center; padding: 0 8px;
+}
+.fitil-wl-head { height: 26px; color: var(--vela-fg-muted); font-size: 11px; border-bottom: 1px solid var(--vela-border); }
+.fitil-wl-head span:nth-child(n + 2) { text-align: right; }
+.fitil-wl-rows { overflow-y: auto; flex: 1; }
+.fitil-wl-row { height: 30px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.fitil-wl-row:hover { background: var(--vela-hover); }
+.fitil-wl-row[data-active] { background: color-mix(in srgb, var(--vela-accent) 14%, transparent); box-shadow: inset 2px 0 var(--vela-accent); }
+.fitil-wl-sym { font-weight: 600; color: var(--vela-fg-bright); overflow: hidden; text-overflow: ellipsis; }
+.fitil-wl-last, .fitil-wl-chg { text-align: right; }
+.fitil-wl-last[data-dir='up'], .fitil-wl-chg[data-dir='up'] { color: var(--vela-up); }
+.fitil-wl-last[data-dir='down'], .fitil-wl-chg[data-dir='down'] { color: var(--vela-down); }
+.fitil-wl-remove {
+  visibility: hidden; border: 0; background: none; color: var(--vela-fg-muted); cursor: pointer; font-size: 14px; padding: 0;
+}
+.fitil-wl-row:hover .fitil-wl-remove { visibility: visible; }
+.fitil-wl-remove:hover { color: var(--vela-danger); }

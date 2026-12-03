@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BRAND, type Bar, type Timeframe } from '@fitil/core';
+import type { Bar, Timeframe } from '@fitil/core';
+import type { SymbolMeta } from '@fitil/exchanges';
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import type { FrameBatcher } from '../feed/frame-batcher.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
@@ -15,13 +16,24 @@ import { fromVelaTimeframe } from '../timeframes.ts';
 export class WorkerProvider implements DataProvider {
   private readonly client: WorkerClient;
   private readonly batcher: FrameBatcher;
-  private readonly symbols: readonly string[];
+  private list: Promise<ReadonlyMap<string, SymbolMeta>> | undefined;
 
-  constructor(client: WorkerClient, batcher: FrameBatcher, symbols: readonly string[]) {
+  constructor(client: WorkerClient, batcher: FrameBatcher) {
     this.client = client;
     this.batcher = batcher;
-    this.symbols = symbols;
     client.on('bars', (subId, bars) => batcher.push(subId, bars));
+  }
+
+  /** Symbol metadata by ticker. Retried on the next call after a failure. */
+  symbolMap(): Promise<ReadonlyMap<string, SymbolMeta>> {
+    this.list ??= this.client.symbols().then(
+      (l) => new Map(l.map((m) => [m.symbol, m])),
+      (err: unknown) => {
+        this.list = undefined;
+        throw err;
+      },
+    );
+    return this.list;
   }
 
   info(): ProviderInfo {
@@ -32,19 +44,29 @@ export class WorkerProvider implements DataProvider {
     };
   }
 
-  /** Phase 1 step 2 replaces this with the full exchangeInfo list. */
+  /**
+   * Every symbol in scope, most traded first. Vela builds its search index from this;
+   * our charts load with an explicit `binance:` prefix, so the first load never waits
+   * for the index (bare tickers would).
+   */
   async listSymbols(): Promise<SymbolDescriptor[]> {
-    return this.symbols.map((ticker) => ({ ticker, type: 'crypto', description: `${ticker} perpetual` }));
+    const map = await this.symbolMap();
+    return [...map.values()].map((m) => ({ ticker: m.symbol, type: m.kind, description: describe(m) }));
   }
 
   async getSymbolInfo(ticker: string): Promise<SymbolInfo | undefined> {
+    const meta = await this.symbolMap().then(
+      (map) => map.get(ticker.toUpperCase()),
+      () => undefined,
+    );
     return {
       ticker,
-      description: `${ticker} perpetual · ${BRAND.name}`,
-      type: 'crypto',
+      description: meta ? describe(meta) : `${ticker} perpetual`,
+      type: meta?.kind ?? 'crypto',
       timezone: 'Etc/UTC',
       session: '24x7',
       timeframes: { finest: '1S', default: '1S' },
+      ...(meta ? { mintick: meta.tickSize } : {}),
     };
   }
 
@@ -96,6 +118,10 @@ export class WorkerProvider implements DataProvider {
       this.client.send({ type: 'unsubscribe', subId });
     };
   }
+}
+
+function describe(m: SymbolMeta): string {
+  return m.kind === 'commodity' ? `${m.base} / ${m.quote} perpetual (TradFi)` : `${m.base} / ${m.quote} perpetual`;
 }
 
 function parseTf(timeframe: string): Timeframe {

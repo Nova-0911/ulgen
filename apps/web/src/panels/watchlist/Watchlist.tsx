@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import type { SymbolMeta, Ticker } from '@fitil/exchanges';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { TickerBoard } from '../../feed/tickers.ts';
+import { formatChange, formatPrice, matchSymbols } from './format.ts';
+import { useWatchlist } from './store.ts';
+
+interface Cells {
+  readonly last: HTMLSpanElement;
+  readonly chg: HTMLSpanElement;
+}
+
+export interface WatchlistProps {
+  readonly tickers: TickerBoard;
+  readonly symbols: () => Promise<ReadonlyMap<string, SymbolMeta>>;
+  /** The symbol the active chart shows (bare ticker). */
+  readonly active: string;
+  readonly onPick: (symbol: string) => void;
+}
+
+/**
+ * The watchlist. React owns the rows (which symbols, the add box); prices go straight
+ * from the ticker board into the row cells through refs, so a tick never re-renders
+ * React (ARCHITECTURE.md: market data never enters React state).
+ */
+export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) {
+  const list = useWatchlist((s) => s.symbols);
+  const add = useWatchlist((s) => s.add);
+  const remove = useWatchlist((s) => s.remove);
+  const [all, setAll] = useState<readonly SymbolMeta[]>([]);
+  const [query, setQuery] = useState('');
+  const cells = useRef(new Map<string, Cells>());
+  const meta = useRef<ReadonlyMap<string, SymbolMeta>>(new Map());
+  const lastPrice = useRef(new Map<string, number>());
+
+  // Symbol metadata (tick sizes for formatting, the add box's candidates).
+  useEffect(() => {
+    let live = true;
+    void symbols().then(
+      (m) => {
+        if (!live) return;
+        meta.current = m;
+        setAll([...m.values()]);
+        for (const s of cells.current.keys()) paint(s);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [symbols]);
+
+  // Writes one row's cells from the board; colours the last price by its move.
+  const paint = (symbol: string, t: Ticker | undefined = tickers.get(symbol)): void => {
+    const c = cells.current.get(symbol);
+    if (!c || !t) return;
+    const prev = lastPrice.current.get(symbol);
+    lastPrice.current.set(symbol, t.last);
+    c.last.textContent = formatPrice(t.last, meta.current.get(symbol)?.priceDecimals);
+    if (prev !== undefined && prev !== t.last) c.last.dataset.dir = t.last > prev ? 'up' : 'down';
+    const chg = formatChange(t.last, t.open);
+    c.chg.textContent = chg.text;
+    c.chg.dataset.dir = chg.dir;
+  };
+
+  useEffect(() => tickers.want(list), [tickers, list]);
+  useEffect(
+    () =>
+      tickers.onUpdate((rows) => {
+        for (const t of rows) paint(t.symbol, t);
+      }),
+    [tickers],
+  );
+
+  const listed = useMemo(() => new Set(list), [list]);
+  const matches = useMemo(() => matchSymbols(query, all, 8, listed), [query, all, listed]);
+  const commit = (symbol: string | undefined): void => {
+    if (!symbol) return;
+    add(symbol);
+    setQuery('');
+  };
+
+  return (
+    <div className="fitil-wl">
+      <div className="fitil-wl-add">
+        <input
+          value={query}
+          placeholder="Add symbol"
+          spellCheck={false}
+          aria-label="Add symbol to watchlist"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit(matches[0]);
+            if (e.key === 'Escape') setQuery('');
+          }}
+        />
+        {matches.length > 0 && (
+          <ul className="fitil-wl-matches" role="listbox">
+            {matches.map((s) => (
+              <li key={s} role="option" aria-selected={false} onMouseDown={(e) => (e.preventDefault(), commit(s))}>
+                {s}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="fitil-wl-head">
+        <span>Symbol</span>
+        <span>Last</span>
+        <span>Chg%</span>
+      </div>
+      <div className="fitil-wl-rows">
+        {list.map((s) => (
+          <div
+            key={s}
+            className="fitil-wl-row"
+            data-active={s === active || undefined}
+            onClick={() => onPick(s)}
+            title={meta.current.get(s) ? `${s} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : s}
+          >
+            <span className="fitil-wl-sym">{s}</span>
+            <span
+              className="fitil-wl-last"
+              ref={(el) => {
+                const chg = el?.nextElementSibling;
+                if (el && chg instanceof HTMLSpanElement) {
+                  cells.current.set(s, { last: el, chg });
+                  paint(s);
+                } else cells.current.delete(s);
+              }}
+            >
+              –
+            </span>
+            <span className="fitil-wl-chg">–</span>
+            <button
+              type="button"
+              className="fitil-wl-remove"
+              aria-label={`Remove ${s}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                remove(s);
+              }}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

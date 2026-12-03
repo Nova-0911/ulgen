@@ -4,6 +4,7 @@ import { LatencyMeter } from '../latency/meter.ts';
 import { FrameBatcher } from './frame-batcher.ts';
 import { WorkerClient } from './worker-client.ts';
 import { WorkerProvider } from '../provider/worker-provider.ts';
+import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
 
@@ -30,8 +31,8 @@ if (reuse) client.replay(early.drain());
 else client.send({ type: 'start', symbol: DEFAULT_SYMBOL });
 
 export const batcher = new FrameBatcher();
-/** Phase 1 step 2 replaces this short list with the exchange's full symbol list. */
-export const provider = new WorkerProvider(client, batcher, [...new Set([DEFAULT_SYMBOL, 'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSDT', 'XAGUSDT'])]);
+export const provider = new WorkerProvider(client, batcher);
+export const tickers = new TickerBoard(client);
 export const latency = new LatencyMeter(client, batcher);
 
 // Console helpers: fitil.latency() everywhere; fitil.dropSocket() in dev builds only.

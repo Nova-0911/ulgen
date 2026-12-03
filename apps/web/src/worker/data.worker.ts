@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference lib="webworker" />
 
-import { BinanceFuturesAdapter, type Logger, type Runtime, type SocketFactory } from '@fitil/exchanges';
+import { BinanceFuturesAdapter, type LiveTickers, type Logger, type Runtime, type SocketFactory, type Ticker } from '@fitil/exchanges';
 import type { MainToWorker, WorkerToMain } from '../protocol.ts';
+import { idb } from '../storage/idb.ts';
 import { SymbolSession } from './session.ts';
+import { SymbolDirectory } from './symbols.ts';
 
 /**
  * Data Worker: WebSockets, JSON parsing, tick→bar aggregation, clock sync.
@@ -16,7 +18,21 @@ interface WorkerScope {
 }
 const scope = self as unknown as WorkerScope;
 
-const post = (msg: WorkerToMain, transfer: ArrayBuffer[] = []): void => scope.postMessage(msg, transfer);
+/**
+ * Startup gate: background downloads (the symbol list) wait until the first chart has
+ * its answer, or a few seconds, so they never compete with the first paint.
+ */
+const STARTUP_GATE_MS = 3_000;
+let openGate: () => void = () => {};
+const startupGate = new Promise<void>((resolve) => {
+  openGate = resolve;
+  setTimeout(resolve, STARTUP_GATE_MS);
+});
+
+const post = (msg: WorkerToMain, transfer: ArrayBuffer[] = []): void => {
+  scope.postMessage(msg, transfer);
+  if (msg.type === 'loaded') openGate();
+};
 
 const logger: Logger = {
   debug: () => {},
@@ -51,11 +67,74 @@ const adapter = new BinanceFuturesAdapter({
   ...(env.VITE_BINANCE_WS ? { wsBase: env.VITE_BINANCE_WS } : {}),
 });
 
+const symbols = new SymbolDirectory({
+  fetch: () => adapter.listSymbols(),
+  cache: idb,
+  gate: startupGate,
+  now: () => Date.now(),
+  logger,
+});
+
+// ---- 24h tickers (watchlist) ---------------------------------------------------------
+
+/** Ticker rows are coalesced per symbol and posted at most this often. */
+const TICKER_FLUSH_MS = 100;
+let tickers: LiveTickers | undefined;
+const pendingTickers = new Map<string, Ticker>();
+let tickerFlush: ReturnType<typeof setTimeout> | undefined;
+/** Event time of the newest ticker seen per watched symbol: an older one (a slow REST snapshot) is dropped. */
+const tickerTime = new Map<string, number>();
+
+let watchedTickers = new Set<string>();
+
+function emitTicker(t: Ticker): void {
+  if (!watchedTickers.has(t.symbol)) return; // unwatched meanwhile
+  const seen = tickerTime.get(t.symbol);
+  if (seen !== undefined && t.eventTime < seen) return; // older than what is shown
+  tickerTime.set(t.symbol, t.eventTime);
+  pendingTickers.set(t.symbol, t);
+  tickerFlush ??= setTimeout(() => {
+    tickerFlush = undefined;
+    post({ type: 'tickers', rows: [...pendingTickers.values()] });
+    pendingTickers.clear();
+  }, TICKER_FLUSH_MS);
+}
+
+function watchTickers(list: readonly string[]): void {
+  const next = new Set(list.map((s) => s.toUpperCase()));
+  const added = [...next].filter((s) => !watchedTickers.has(s));
+  for (const s of watchedTickers) if (!next.has(s)) tickerTime.delete(s);
+  watchedTickers = next;
+  tickers ??= adapter.streamTickers({ onTicker: emitTicker });
+  tickers.watch([...next]);
+  // The stream's first message comes 1-2 s after subscribing; a REST snapshot shows the
+  // row within a round trip. After startup, so the first chart keeps the network.
+  if (added.length > 0) {
+    void startupGate.then(() => {
+      for (const s of added) {
+        if (!watchedTickers.has(s) || tickerTime.has(s)) continue;
+        adapter.tickerSnapshot(s).then(emitTicker, (err: unknown) => logger.warn(`ticker snapshot ${s} failed`, String(err)));
+      }
+    });
+  }
+}
+
+// ---- symbol sessions -----------------------------------------------------------------
+
+/** A symbol no chart shows any more keeps its data this long (quick switches back are instant). */
+const IDLE_SESSION_MS = 60_000;
+const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 const sessions = new Map<string, SymbolSession>();
 /** Which session serves a subscription id. */
 const owners = new Map<number, SymbolSession>();
 
 function session(symbol: string): SymbolSession {
+  const idle = idleTimers.get(symbol);
+  if (idle !== undefined) {
+    clearTimeout(idle);
+    idleTimers.delete(symbol);
+  }
   let s = sessions.get(symbol);
   if (!s) {
     s = new SymbolSession({ symbol, adapter, runtime, logger, post, schedule: (fn) => queueMicrotask(fn) });
@@ -86,9 +165,38 @@ scope.addEventListener('message', (e) => {
     case 'dropSocket':
       sessions.get(m.symbol)?.dropSocket();
       break;
-    case 'unsubscribe':
-      owners.get(m.subId)?.unsubscribe(m.subId);
+    case 'unsubscribe': {
+      const s = owners.get(m.subId);
       owners.delete(m.subId);
+      if (!s) break;
+      s.unsubscribe(m.subId);
+      if (s.subscriberCount === 0) releaseLater(s);
+      break;
+    }
+    case 'symbols':
+      symbols.list().then(
+        (list) => post({ type: 'symbolList', reqId: m.reqId, list }),
+        (err: unknown) => post({ type: 'failed', reqId: m.reqId, message: String(err) }),
+      );
+      break;
+    case 'watchTickers':
+      watchTickers(m.symbols);
       break;
   }
 });
+
+/** Stops a session nobody watches after {@link IDLE_SESSION_MS}: its sockets and memory are released. */
+function releaseLater(s: SymbolSession): void {
+  const symbol = [...sessions].find(([, v]) => v === s)?.[0];
+  if (symbol === undefined || idleTimers.has(symbol)) return;
+  idleTimers.set(
+    symbol,
+    setTimeout(() => {
+      idleTimers.delete(symbol);
+      if (s.subscriberCount > 0) return;
+      s.stop();
+      sessions.delete(symbol);
+      logger.info(`released ${symbol} (no chart for ${IDLE_SESSION_MS / 1000} s)`);
+    }, IDLE_SESSION_MS),
+  );
+}

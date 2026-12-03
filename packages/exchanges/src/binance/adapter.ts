@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type Bar, type Timeframe, isSecondTimeframe } from '@fitil/core';
-import type { ClockSample, ExchangeAdapter, LiveTradeHandlers, LiveTrades, TradeBatch } from '../adapter.ts';
+import type {
+  ClockSample,
+  ExchangeAdapter,
+  LiveTickers,
+  LiveTradeHandlers,
+  LiveTrades,
+  SymbolMeta,
+  Ticker,
+  TickerHandlers,
+  TradeBatch,
+} from '../adapter.ts';
 import { type HttpGet, type Logger, type Runtime, type SocketFactory, silentLogger } from '../transport.ts';
 import {
   AGG_TRADES_LIMIT,
@@ -12,6 +22,8 @@ import {
   seedTrades,
 } from './rest.ts';
 import { BINANCE_FSTREAM, BinanceTradeStream } from './stream.ts';
+import { parseSymbols } from './symbols.ts';
+import { BinanceTickerStream } from './ticker-stream.ts';
 
 export interface BinanceFuturesConfig {
   readonly http: HttpGet;
@@ -91,5 +103,32 @@ export class BinanceFuturesAdapter implements ExchangeAdapter {
     );
     stream.start();
     return stream;
+  }
+
+  /**
+   * The symbols in scope, ranked by 24h quote volume. The ranking request is optional:
+   * if it fails, the list still comes back (alphabetical).
+   */
+  async listSymbols(): Promise<SymbolMeta[]> {
+    const [info, volumes] = await Promise.all([
+      this.rest.exchangeInfo(),
+      this.rest.quoteVolumes().catch((err: unknown) => {
+        this.logger.warn('24h volumes unavailable; symbol list left unranked', { err: String(err) });
+        return new Map<string, number>();
+      }),
+    ]);
+    return parseSymbols(info, volumes);
+  }
+
+  tickerSnapshot(symbol: string): Promise<Ticker> {
+    return this.rest.ticker24h(symbol);
+  }
+
+  streamTickers(handlers: TickerHandlers): LiveTickers {
+    return new BinanceTickerStream(
+      { socket: this.cfg.socket, runtime: this.cfg.runtime, logger: this.logger },
+      { wsBase: this.cfg.wsBase ?? BINANCE_FSTREAM },
+      handlers,
+    );
   }
 }

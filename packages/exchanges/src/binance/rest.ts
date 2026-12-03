@@ -2,14 +2,18 @@
 
 import { type Bar, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@fitil/core';
 import type { z } from 'zod';
-import type { ClockSample } from '../adapter.ts';
+import type { ClockSample, Ticker } from '../adapter.ts';
 import type { HttpGet, Runtime } from '../transport.ts';
 import {
   type RestAggTrade,
+  type ExchangeInfo,
   errorBodySchema,
+  exchangeInfoSchema,
   klinesSchema,
   restAggTradesSchema,
   serverTimeSchema,
+  ticker24hSchema,
+  tickers24hSchema,
 } from './schemas.ts';
 
 export const BINANCE_FAPI = 'https://fapi.binance.com';
@@ -150,6 +154,32 @@ export class BinanceRest {
         trades: k[8],
       };
     });
+  }
+
+  /** Every instrument with its filters (weight 1, ~1.2 MB / ~55 kB gzipped). */
+  exchangeInfo(): Promise<ExchangeInfo> {
+    return this.get('/fapi/v1/exchangeInfo', exchangeInfoSchema);
+  }
+
+  /** 24h quote volume of every symbol (weight 40), used to rank the symbol list. */
+  async quoteVolumes(): Promise<Map<string, number>> {
+    const rows = await this.get('/fapi/v1/ticker/24hr', tickers24hSchema);
+    return new Map(rows.map((r) => [r.symbol, Number(r.quoteVolume)]));
+  }
+
+  /** One symbol's rolling 24h ticker (weight 1). */
+  async ticker24h(symbol: string): Promise<Ticker> {
+    const t = await this.get(`/fapi/v1/ticker/24hr${query({ symbol })}`, ticker24hSchema);
+    return {
+      symbol: t.symbol,
+      last: Number(t.lastPrice),
+      open: Number(t.openPrice),
+      high: Number(t.highPrice),
+      low: Number(t.lowPrice),
+      volume: Number(t.volume),
+      quoteVolume: Number(t.quoteVolume),
+      eventTime: t.closeTime,
+    };
   }
 
   private async get<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Bar, Timeframe, Trade } from '@fitil/core';
-import type { ExchangeAdapter, LiveTradeHandlers, Runtime, TradeBatch } from '@fitil/exchanges';
+import type { ExchangeAdapter, LiveTickers, LiveTradeHandlers, Runtime, SymbolMeta, TradeBatch } from '@fitil/exchanges';
 import { silentLogger } from '@fitil/exchanges';
 import { describe, expect, it } from 'vitest';
 import type { BarColumns, WorkerToMain } from '../src/protocol.ts';
@@ -55,6 +55,15 @@ class FakeAdapter implements ExchangeAdapter {
   }
   async tradeRange(_s: string, from: number, to: number): Promise<TradeBatch> {
     return { trades: this.all.slice(from, to + 1), qtyDecimals: 1, complete: true };
+  }
+  async listSymbols(): Promise<SymbolMeta[]> {
+    return [];
+  }
+  tickerSnapshot(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  streamTickers(): LiveTickers {
+    return { watch: () => {}, stop: () => {} };
   }
   async fetchKlines(_s: string, tf: Timeframe): Promise<Bar[]> {
     return this.klinesByTf[tf] ?? this.klines;

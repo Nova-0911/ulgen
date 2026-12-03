@@ -6,6 +6,7 @@ import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
+import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
 import { fitilTheme } from './theme.ts';
@@ -22,6 +23,7 @@ function registerContributions(): void {
   // Never remove both.
   registerRendererDefaults({ attribution: false });
   registerIcon('fitil-logo', LOGO_ICON_SVG);
+  registerWatchlist();
   registerWidgetAction({
     id: 'fitil.about',
     target: 'topbar',
@@ -59,13 +61,26 @@ function registerContributions(): void {
         status.dataset.state = s.state;
       });
       const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
+      // The watchlist opens by default, as traders expect, but only once the first
+      // candles are painted and the main thread is idle: it never delays first paint.
+      const offOpen = ctx.chart.on('load:end', ({ bars }) => {
+        if (bars === 0) return;
+        offOpen();
+        whenIdle(() => ctx.togglePanel(WATCHLIST_PANEL, true));
+      });
       return () => {
+        offOpen();
         unmountMeter();
         offStatus();
         undock();
       };
     },
   });
+}
+
+function whenIdle(fn: () => void): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 1_000 });
+  else setTimeout(fn, 200);
 }
 
 /** Bars shown after a load once its history has landed, when the first paint framed too few. */
@@ -92,7 +107,8 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const t = performance.now();
   const ws = new VelaWorkspace(container, {
     layout: false,
-    symbol: DEFAULT_SYMBOL,
+    // Prefixed, so the first load resolves at once instead of waiting for the symbol index.
+    symbol: chartSymbol(DEFAULT_SYMBOL),
     timeframe: '1S',
     timeframes: [...VELA_TIMEFRAMES],
     live: true,
