@@ -62,6 +62,22 @@ export function toTrade(r: RestAggTrade): Trade {
   return { id: r.a, price: Number(r.p), qty: Number(r.q), time: r.T, isBuyerMaker: r.m };
 }
 
+function toTradePage(rows: readonly RestAggTrade[]): TradePage {
+  let qtyDecimals = 0;
+  for (const r of rows) qtyDecimals = Math.max(qtyDecimals, decimalsOf(r.q));
+  return { trades: rows.map(toTrade), qtyDecimals };
+}
+
+/** URL of the most recent aggTrades page: lets a page prefetch it before any app code runs. */
+export function recentAggTradesUrl(symbol: string, base: string = BINANCE_FAPI): string {
+  return `${base}/fapi/v1/aggTrades${query({ symbol, limit: AGG_TRADES_LIMIT })}`;
+}
+
+/** Validates and parses an aggTrades response body fetched elsewhere (e.g. prefetched by the page). */
+export function parseAggTrades(body: unknown): TradePage {
+  return toTradePage(restAggTradesSchema.parse(body));
+}
+
 /**
  * Builds a query string. Numbers are floored to integers: Binance silently ignores a
  * fractional startTime (e.g. now + a fractional clock offset) and returns the most
@@ -116,10 +132,9 @@ export class BinanceRest {
       })}`,
       restAggTradesSchema,
     );
-    let qtyDecimals = 0;
-    for (const r of rows) qtyDecimals = Math.max(qtyDecimals, decimalsOf(r.q));
-    return { trades: rows.map(toTrade), qtyDecimals };
+    return toTradePage(rows);
   }
+
 
   /** Exchange klines (1m and above). Volumes are split into taker buy and sell exactly. */
   async klines(symbol: string, interval: KlineInterval, q: KlinesQuery = {}): Promise<Bar[]> {

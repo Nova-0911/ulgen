@@ -114,6 +114,13 @@ export class BinanceTradeStream {
     this.gaps.length = 0;
   }
 
+  forceReconnect(reason: string): void {
+    if (this.stopped) return;
+    const conn = this.conn;
+    this.handleClose(4001, reason);
+    conn?.close(4001, reason);
+  }
+
   /** Reconnect delay for an attempt: exponential, capped, with jitter in [d/2, d). */
   backoffDelay(attempt: number): number {
     const d = Math.min(this.o.backoffMaxMs, this.o.backoffBaseMs * 2 ** attempt);

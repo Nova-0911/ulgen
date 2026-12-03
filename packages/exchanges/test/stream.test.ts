@@ -148,6 +148,23 @@ describe('BinanceTradeStream', () => {
     expect(reseeds).toHaveLength(1);
   });
 
+  it('forceReconnect drops the socket, reconnects and gap-fills', async () => {
+    const rest = Array.from({ length: 100 }, (_, i) => restRow(1 + i, 10_000 + i));
+    const { rt, sockets, stream, filled } = setup({}, rest);
+    stream.start();
+    sockets[0]!.open();
+    sockets[0]!.send(wsMsg(1, 10_000));
+    stream.forceReconnect('test');
+    expect(sockets[0]!.closed?.code).toBe(4001);
+    sockets[0]!.serverClose(4001); // the late close event is ignored
+    rt.advance(1_000);
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.open();
+    sockets[1]!.send(wsMsg(20, 10_019));
+    await flush();
+    expect(filled[0]!.map((t) => t.id)).toEqual(Array.from({ length: 18 }, (_, i) => 2 + i));
+  });
+
   it('stops cleanly: no reconnects, no timers', () => {
     const { rt, sockets, stream, statuses } = setup();
     stream.start();

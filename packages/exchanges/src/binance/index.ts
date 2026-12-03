@@ -7,6 +7,8 @@ export {
   BinanceHttpError,
   BinanceRest,
   fillGap,
+  parseAggTrades,
+  recentAggTradesUrl,
   seedTrades,
   toTrade,
   type KlineInterval,

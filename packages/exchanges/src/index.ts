@@ -3,3 +3,4 @@
 export * from './adapter.ts';
 export * from './transport.ts';
 export * from './binance/index.ts';
+export * from './backfill.ts';

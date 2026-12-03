@@ -33,11 +33,25 @@ export interface LiveTradeHandlers {
 export interface LiveTrades {
   stop(): void;
   resetLastId(lastId: number | undefined): void;
+  /** Drops the current connection and reconnects (with gap-fill), as after a network failure. */
+  forceReconnect(reason: string): void;
 }
 
 export interface ExchangeAdapter {
   readonly id: string;
   syncClock(): Promise<ClockSample>;
+  /** The most recent page of trades (one request, no clock needed). */
+  recentTrades(symbol: string): Promise<TradeBatch>;
+  /** URL of `recentTrades`, so the page can start that request before any app code loads. */
+  recentTradesUrl(symbol: string): string;
+  /** Parses a `recentTrades` response body fetched elsewhere. */
+  parseRecentTrades(body: unknown): TradeBatch;
+  /** One page of trades starting at `fromId`, ascending. */
+  tradesFromId(symbol: string, fromId: number): Promise<TradeBatch>;
+  /** Trades with ids in [fromId, toId]; `complete: false` when the range was too large. */
+  tradeRange(symbol: string, fromId: number, toId: number): Promise<TradeBatch>;
+  /** Trades per page for `tradesFromId`. */
+  readonly tradePageSize: number;
   /** Every trade from `sinceMs` (exchange clock) to now. */
   seedTrades(symbol: string, sinceMs: number): Promise<TradeBatch>;
   /** Exchange-native bars; only for timeframes of one minute and above. */

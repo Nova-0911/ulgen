@@ -3,7 +3,16 @@
 import { type Bar, type Timeframe, isSecondTimeframe } from '@fitil/core';
 import type { ClockSample, ExchangeAdapter, LiveTradeHandlers, LiveTrades, TradeBatch } from '../adapter.ts';
 import { type HttpGet, type Logger, type Runtime, type SocketFactory, silentLogger } from '../transport.ts';
-import { BINANCE_FAPI, BinanceRest, type KlineInterval, seedTrades } from './rest.ts';
+import {
+  AGG_TRADES_LIMIT,
+  BINANCE_FAPI,
+  BinanceRest,
+  type KlineInterval,
+  fillGap,
+  parseAggTrades,
+  recentAggTradesUrl,
+  seedTrades,
+} from './rest.ts';
 import { BINANCE_FSTREAM, BinanceTradeStream } from './stream.ts';
 
 export interface BinanceFuturesConfig {
@@ -48,6 +57,30 @@ export class BinanceFuturesAdapter implements ExchangeAdapter {
   seedTrades(symbol: string, sinceMs: number): Promise<TradeBatch> {
     const maxPages = this.cfg.maxSeedPages;
     return seedTrades(this.rest, symbol, maxPages === undefined ? { sinceMs } : { sinceMs, maxPages });
+  }
+
+  readonly tradePageSize = AGG_TRADES_LIMIT;
+
+  async recentTrades(symbol: string): Promise<TradeBatch> {
+    const page = await this.rest.aggTrades(symbol, {});
+    return { ...page, complete: true };
+  }
+
+  recentTradesUrl(symbol: string): string {
+    return recentAggTradesUrl(symbol, this.cfg.restBase ?? BINANCE_FAPI);
+  }
+
+  parseRecentTrades(body: unknown): TradeBatch {
+    return { ...parseAggTrades(body), complete: true };
+  }
+
+  async tradesFromId(symbol: string, fromId: number): Promise<TradeBatch> {
+    const page = await this.rest.aggTrades(symbol, { fromId });
+    return { ...page, complete: true };
+  }
+
+  tradeRange(symbol: string, fromId: number, toId: number): Promise<TradeBatch> {
+    return fillGap(this.rest, symbol, fromId, toId);
   }
 
   fetchKlines(symbol: string, tf: Timeframe, q: { endTime?: number; limit?: number }): Promise<Bar[]> {
