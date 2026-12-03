@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { LatencyMeter } from '../latency/meter.ts';
 import { FrameBatcher } from './frame-batcher.ts';
 import { WorkerClient } from './worker-client.ts';
 import { WorkerFeed } from './worker-feed.ts';
@@ -20,12 +21,14 @@ if (prefetch && usePrefetch) {
   void prefetch.body.then((body) => client.transfer({ type: 'prefetched', symbol: DEFAULT_SYMBOL, body }, body ? [body] : []));
 }
 
-if (import.meta.env.DEV) {
-  // Dev aids for manual checks in the browser console.
-  (globalThis as { fitil?: unknown }).fitil = {
-    dropSocket: (symbol = DEFAULT_SYMBOL) => client.send({ type: 'dropSocket', symbol: symbol.toUpperCase() }),
-  };
-}
-
 export const batcher = new FrameBatcher();
 export const feed = new WorkerFeed(client, batcher, DEFAULT_SYMBOL);
+export const latency = new LatencyMeter(client, batcher);
+
+// Console helpers: fitil.latency() everywhere; fitil.dropSocket() in dev builds only.
+(globalThis as { fitil?: unknown }).fitil = {
+  latency: () => latency.stats(),
+  ...(import.meta.env.DEV
+    ? { dropSocket: (symbol = DEFAULT_SYMBOL) => client.send({ type: 'dropSocket', symbol: symbol.toUpperCase() }) }
+    : {}),
+};

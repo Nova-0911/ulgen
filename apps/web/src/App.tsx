@@ -2,7 +2,7 @@
 import { BRAND } from '@fitil/core';
 import type { Vela } from '@luxalgo/vela';
 import { useEffect, useRef, useState } from 'react';
-import { client } from './feed/boot.ts';
+import { client, latency } from './feed/boot.ts';
 import { PHASE0_TIMEFRAMES } from './timeframes.ts';
 
 type TfEntry = (typeof PHASE0_TIMEFRAMES)[number];
@@ -10,6 +10,7 @@ type TfEntry = (typeof PHASE0_TIMEFRAMES)[number];
 export function App() {
   const chartEl = useRef<HTMLDivElement>(null);
   const statusEl = useRef<HTMLSpanElement>(null);
+  const latencyEl = useRef<HTMLSpanElement>(null);
   const chartRef = useRef<Vela | null>(null);
   // UI state only: which button is active. Market data never enters React state.
   const [active, setActive] = useState<TfEntry['tf']>('1s');
@@ -17,6 +18,7 @@ export function App() {
   useEffect(() => {
     const el = chartEl.current;
     if (!el) return;
+    const unmountMeter = latencyEl.current ? latency.mount(latencyEl.current) : () => {};
     let disposed = false;
     // Vela is a separate chunk: the entry stays small, so the Data Worker starts
     // fetching market data while the chart engine is still downloading.
@@ -31,6 +33,7 @@ export function App() {
     return () => {
       offReload();
       offStatus();
+      unmountMeter();
       disposed = true;
       chartRef.current?.destroy();
       chartRef.current = null;
@@ -56,7 +59,12 @@ export function App() {
             {t.label}
           </button>
         ))}
-        <span ref={statusEl} className="ml-auto text-white/50" />
+        <span
+          ref={latencyEl}
+          title="Rolling median / p95 over 30 s, in ms. app = our worker receiving the message → pixels (local clock, exact; target < 50). E = Binance event time, T = trade time (both include the network and depend on the Binance clock offset, whose error is ± half the round trip). paint = after the next frame rendered."
+          className="ml-auto font-mono tabular-nums text-white/50 data-[level=good]:text-emerald-400 data-[level=ok]:text-amber-300 data-[level=slow]:text-rose-400"
+        />
+        <span ref={statusEl} className="ml-3 text-white/50" />
       </div>
       <div ref={chartEl} className="relative min-h-0 flex-1" />
     </div>

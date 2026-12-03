@@ -53,7 +53,10 @@ export type WorkerToMain =
   | {
       readonly type: 'bars';
       readonly updates: readonly BarUpdate[];
-      /** Latency samples of live trades in this batch, flattened [E0, T0, E1, T1, ...] (exchange clock). */
+      /**
+       * Latency samples of live trades in this batch, flattened [E0, T0, R0, E1, T1, R1, ...]:
+       * E = exchange event time, T = trade time (exchange clock), R = when the worker received it (local clock).
+       */
       readonly lat: Float64Array;
     }
   | { readonly type: 'clock'; readonly offsetMs: number; readonly rttMs: number }

@@ -173,7 +173,10 @@ describe('SymbolSession: live emission', () => {
     expect(batches).toHaveLength(1);
     expect(batches[0]!.updates[0]).toMatchObject({ subId: 7 });
     expect(batches[0]!.updates[0]!.bars.map((b) => b.time)).toEqual([T0 + 100_000]);
-    expect(Array.from(batches[0]!.lat)).toEqual([all[1_000]!.time + 5, all[1_000]!.time, all[1_001]!.time + 5, all[1_001]!.time]);
+    expect(Array.from(batches[0]!.lat)).toEqual([
+      all[1_000]!.time + 5, all[1_000]!.time, T0,
+      all[1_001]!.time + 5, all[1_001]!.time, T0,
+    ]);
   });
 
   it('holds emission while gap-filling and releases in time order', async () => {

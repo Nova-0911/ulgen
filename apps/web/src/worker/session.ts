@@ -322,7 +322,7 @@ export class SymbolSession {
 
   private onLiveTrade(t: Trade, eventTime: number): void {
     if (this.maxLiveId === undefined || t.id > this.maxLiveId) this.maxLiveId = t.id;
-    this.lat.push(eventTime, t.time);
+    this.lat.push(eventTime, t.time, this.d.runtime.now());
     this.addTrades([t], 'live');
   }
 
