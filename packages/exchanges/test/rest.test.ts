@@ -64,6 +64,23 @@ describe('BinanceRest.aggTrades', () => {
     expect((err as BinanceHttpError).retryAfter).toBe(7);
     expect((err as BinanceHttpError).code).toBe(-1003);
   });
+
+  it('sends nothing more until Retry-After has passed (an IP that keeps calling gets banned)', async () => {
+    let status = 429;
+    const { http, calls } = fakeHttp({
+      '/fapi/v1/aggTrades': () => (status === 200 ? { body: [] } : { status, body: { code: -1003, msg: 'Too many requests' }, headers: { 'retry-after': '7' } }),
+    });
+    const rt = new FakeRuntime();
+    const rest = new BinanceRest(http, rt);
+    await expect(rest.aggTrades('BTCUSDT', {})).rejects.toThrow('HTTP 429');
+    status = 200;
+    rt.advance(6_999);
+    await expect(rest.aggTrades('BTCUSDT', {})).rejects.toThrow('backing off 1 s');
+    expect(calls).toHaveLength(1);
+    rt.advance(1);
+    await expect(rest.aggTrades('BTCUSDT', {})).resolves.toMatchObject({ trades: [] });
+    expect(calls).toHaveLength(2);
+  });
 });
 
 describe('BinanceRest.klines', () => {

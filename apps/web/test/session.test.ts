@@ -4,7 +4,8 @@ import type { ExchangeAdapter, LiveTickers, LiveTradeHandlers, Runtime, SymbolMe
 import { silentLogger } from '@fitil/exchanges';
 import { describe, expect, it } from 'vitest';
 import type { BarColumns, WorkerToMain } from '../src/protocol.ts';
-import { SymbolSession } from '../src/worker/session.ts';
+import { type SessionConfig, SymbolSession } from '../src/worker/session.ts';
+import { type KvStore, memoryKv } from '../src/storage/idb.ts';
 
 const T0 = 1_800_000_000_000; // minute-aligned
 const PAGE = 100;
@@ -81,18 +82,19 @@ class FakeAdapter implements ExchangeAdapter {
 
 const runtime: Runtime = { now: () => T0, setTimeout: () => 0, clearTimeout: () => {}, random: () => 0.5 };
 
-function setup(all: Trade[], seedMs = 60_000) {
+function setup(all: Trade[], seedMs = 60_000, opts: { cache?: KvStore; now?: () => number; config?: Partial<SessionConfig> } = {}) {
   const adapter = new FakeAdapter(all);
   const out: WorkerToMain[] = [];
   const queued: Array<() => void> = [];
   const s = new SymbolSession({
     symbol: 'BTCUSDT',
     adapter,
-    runtime,
+    runtime: opts.now ? { ...runtime, now: opts.now } : runtime,
     logger: silentLogger,
     post: (m) => out.push(m),
     schedule: (fn) => queued.push(fn),
-    config: { seedMs, backfillConcurrency: 3 },
+    config: { seedMs, backfillConcurrency: 3, ...opts.config },
+    ...(opts.cache ? { cache: opts.cache } : {}),
   });
   const runQueued = () => {
     while (queued.length) queued.shift()!();
@@ -255,5 +257,85 @@ describe('SymbolSession: timeframes whose bar opened before our trades', () => {
     runQueued();
     const sent = ofType(out, 'bars').flatMap((m) => m.updates.filter((u) => u.subId === 7).flatMap((u) => u.bars));
     expect(sent.at(-1)).toMatchObject({ time: T0, volume: 80.5, close: all[1_001]!.price });
+  });
+});
+
+describe('SymbolSession: reload cache', () => {
+  const all = market(6_000); // 600 s, 10 trades/s
+  const clock = { now: T0 + 100_000 };
+  const now = () => clock.now;
+
+  /** A first visit that ran until trade 999 and saved its cache. */
+  async function firstVisit() {
+    const cache = memoryKv();
+    clock.now = T0 + 100_000;
+    const a = setup(all.slice(0, 1_000), 60_000, { cache, now, config: { cacheMs: 60_000 } });
+    a.s.start();
+    await a.s.load(1, '1s', false);
+    a.adapter.handlers!.onStatus({ state: 'live', attempt: 0 });
+    await a.s.persist();
+    a.s.stop();
+    return cache;
+  }
+
+  it('answers the first load from the cache before the network, then releases the hole in time order', async () => {
+    const cache = await firstVisit();
+    expect(cache.data.has('trades:v1:BTCUSDT')).toBe(true);
+
+    clock.now = T0 + 130_000; // reloaded 30 s later: trades 1000..1299 happened meanwhile
+    const b = setup(all.slice(0, 1_300), 60_000, { cache, now, config: { cacheMs: 60_000 } });
+    b.adapter.holdHead();
+    b.s.start();
+    await b.s.load(1, '1s', true);
+    const first = times(ofType(b.out, 'loaded').find((m) => m.reqId === 1)!.bars);
+    expect(first.at(-1)).toBe(T0 + 99_000); // the cache's end; nothing from the network yet
+    expect(first[0]).toBeLessThanOrEqual(T0 + 41_000);
+
+    b.s.subscribe(7, '1s');
+    b.adapter.handlers!.onStatus({ state: 'live', attempt: 0 });
+    b.adapter.handlers!.onTrade(all[1_300]!, all[1_300]!.time, 0); // a live trade past the hole: held
+    b.runQueued();
+    expect(ofType(b.out, 'bars').filter((m) => m.updates.length > 0)).toHaveLength(0);
+
+    b.adapter.releaseHead(); // head = 1200..1299; the hole 1000..1199 is fetched by id
+    await settle();
+    b.runQueued();
+    const sent = ofType(b.out, 'bars').flatMap((m) => m.updates.flatMap((u) => u.bars.map((x) => x.time)));
+    // The hole and the live bar, oldest first, right after the cache's last bucket (complete here).
+    expect(sent.slice(0, 31)).toEqual(Array.from({ length: 31 }, (_, i) => T0 + 100_000 + i * 1_000));
+    const full = ofType(b.out, 'bars').flatMap((m) => m.updates.flatMap((u) => u.bars)).find((x) => x.time === T0 + 110_000)!;
+    expect(full.trades).toBe(10);
+    // The trades held while catching up are recovery samples, not live ones.
+    expect(ofType(b.out, 'bars').every((m) => m.lat.length === 0)).toBe(true);
+    // Only the hole was fetched: no 60 s backfill (the cache already covers it).
+    await b.s.load(2, '1s', false);
+    expect(times(ofType(b.out, 'loaded').find((m) => m.reqId === 2)!.bars).at(-1)).toBe(T0 + 130_000);
+  });
+
+  it('ignores a cache older than the limit', async () => {
+    const cache = await firstVisit();
+    clock.now = T0 + 100_000 + 11 * 60_000;
+    const b = setup(all.slice(0, 1_300), 60_000, { cache, now, config: { cacheMs: 60_000 } });
+    b.adapter.holdHead();
+    b.s.start();
+    const load = b.s.load(1, '1s', true);
+    await settle();
+    expect(ofType(b.out, 'loaded')).toHaveLength(0); // waits for the network
+    b.adapter.releaseHead();
+    await load;
+    expect(times(ofType(b.out, 'loaded')[0]!.bars)[0]).toBe(T0 + 121_000);
+  });
+
+  it('re-seeds and reloads the chart when the hole turns out too large', async () => {
+    const cache = await firstVisit();
+    clock.now = T0 + 130_000; // looks recent, but the market was far busier meanwhile
+    const b = setup(all.slice(0, 5_000), 60_000, { cache, now, config: { cacheMs: 60_000 } });
+    b.adapter.holdHead();
+    b.s.start();
+    await b.s.load(1, '1s', true);
+    b.adapter.releaseHead();
+    await settle();
+    expect(ofType(b.out, 'reload')).toHaveLength(1);
+    expect(b.adapter.recentCalls).toBe(2);
   });
 });

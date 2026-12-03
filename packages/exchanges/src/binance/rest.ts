@@ -18,6 +18,9 @@ import {
 
 export const BINANCE_FAPI = 'https://fapi.binance.com';
 
+/** Back-off after a 429/418 that carries no Retry-After (Binance's limits are per minute). */
+const DEFAULT_BACKOFF_S = 60;
+
 /** Max rows per aggTrades request (weight 20 regardless of limit). */
 export const AGG_TRADES_LIMIT = 1000;
 
@@ -93,6 +96,12 @@ export class BinanceRest {
   private readonly http: HttpGet;
   private readonly runtime: Runtime;
   private readonly base: string;
+  /**
+   * After a 429/418 every request fails locally until this time (local clock). Binance
+   * bans an IP (418, escalating from minutes to days) that keeps calling after a 429, so
+   * once told to back off we send nothing at all until Retry-After has passed.
+   */
+  private blockedUntil = 0;
 
   constructor(http: HttpGet, runtime: Runtime, base: string = BINANCE_FAPI) {
     this.http = http;
@@ -182,17 +191,30 @@ export class BinanceRest {
     };
   }
 
+  /** Milliseconds until requests are allowed again after a rate-limit answer (0 = now). */
+  get backoffMs(): number {
+    return Math.max(0, this.blockedUntil - this.runtime.now());
+  }
+
   private async get<S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> {
+    const wait = this.backoffMs;
+    if (wait > 0) {
+      throw new BinanceHttpError(429, undefined, `Binance ${path.split('?')[0]} not sent: backing off ${Math.ceil(wait / 1000)} s after a rate limit`, Math.ceil(wait / 1000));
+    }
     const res = await this.http(`${this.base}${path}`);
     const body: unknown = await res.json().catch(() => undefined);
     if (res.status !== 200) {
       const err = errorBodySchema.safeParse(body);
       const retry = res.headers.get('retry-after');
+      const retryAfter = retry !== null && Number.isFinite(Number(retry)) ? Number(retry) : undefined;
+      if (res.status === 429 || res.status === 418) {
+        this.blockedUntil = Math.max(this.blockedUntil, this.runtime.now() + (retryAfter ?? DEFAULT_BACKOFF_S) * 1000);
+      }
       throw new BinanceHttpError(
         res.status,
         err.success ? err.data.code : undefined,
         `Binance ${path.split('?')[0]} → HTTP ${res.status}${err.success ? `: ${err.data.msg}` : ''}`,
-        retry !== null && Number.isFinite(Number(retry)) ? Number(retry) : undefined,
+        retryAfter,
       );
     }
     return schema.parse(body);

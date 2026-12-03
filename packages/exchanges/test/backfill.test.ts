@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Trade } from '@fitil/core';
 import { describe, expect, it } from 'vitest';
-import { backfillById } from '../src/index.ts';
+import { backfillById, fetchIdRange } from '../src/index.ts';
 
 /** ids 0..n-1, one trade every `stepMs`. */
 function history(n: number, stepMs: number): Trade[] {
@@ -112,5 +112,36 @@ describe('backfillById', () => {
         fetchPage: () => Promise.reject(new Error('HTTP 429')), onPage: () => {},
       }),
     ).rejects.toThrow('HTTP 429');
+  });
+});
+
+describe('fetchIdRange', () => {
+  const trade = (id: number) => ({ id, time: id * 10, price: 1, qty: 1, isBuyerMaker: false });
+  const pageOf = (size: number) => async (fromId: number) => Array.from({ length: size }, (_, i) => trade(fromId + i));
+
+  it('fetches known pages concurrently and keeps exactly the range, ascending', async () => {
+    const calls: number[] = [];
+    let inFlight = 0;
+    let peak = 0;
+    const trades = await fetchIdRange({
+      fromId: 101,
+      toId: 345,
+      pageSize: 100,
+      concurrency: 6,
+      fetchPage: async (fromId) => {
+        calls.push(fromId);
+        peak = Math.max(peak, ++inFlight);
+        await Promise.resolve();
+        inFlight--;
+        return pageOf(100)(fromId);
+      },
+    });
+    expect(calls).toEqual([101, 201, 301]);
+    expect(peak).toBe(3);
+    expect(trades.map((t) => t.id)).toEqual(Array.from({ length: 245 }, (_, i) => 101 + i));
+  });
+
+  it('returns nothing for an empty range', async () => {
+    expect(await fetchIdRange({ fromId: 5, toId: 4, pageSize: 10, concurrency: 2, fetchPage: pageOf(10) })).toEqual([]);
   });
 });

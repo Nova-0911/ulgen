@@ -30,6 +30,13 @@ export const client = new WorkerClient(
 if (reuse) client.replay(early.drain());
 else client.send({ type: 'start', symbol: DEFAULT_SYMBOL });
 
+// Save the reload cache when the page goes away (it is also saved every few seconds while it runs).
+const persist = (): void => client.send({ type: 'persist' });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') persist();
+});
+addEventListener('pagehide', persist);
+
 export const batcher = new FrameBatcher();
 export const provider = new WorkerProvider(client, batcher);
 export const tickers = new TickerBoard(client);

@@ -34,6 +34,8 @@ export type MainToWorker =
   | { readonly type: 'unsubscribe'; readonly subId: number }
   /** Dev aid: drop the live socket as if the network failed. */
   | { readonly type: 'dropSocket'; readonly symbol: string }
+  /** Save the reload caches now (the page is being hidden or closed). */
+  | { readonly type: 'persist' }
   /** The symbol list (answered with `symbolList`). */
   | { readonly type: 'symbols'; readonly reqId: number }
   /** Stream 24h tickers for exactly these symbols (replaces the set; empty = none). */

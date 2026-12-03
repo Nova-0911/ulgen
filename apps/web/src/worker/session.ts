@@ -9,9 +9,20 @@ import {
   type Logger,
   type Runtime,
   backfillById,
+  fetchIdRange,
 } from '@fitil/exchanges';
 import { type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
+import type { KvStore } from '../storage/idb.ts';
 import { FormingMerge } from './forming-merge.ts';
+import {
+  type CachedKlines,
+  contiguousTail,
+  decodeKlines,
+  decodeTrades,
+  encodeTrades,
+  klinesKey,
+  tradesKey,
+} from './trade-cache.ts';
 
 /**
  * One symbol inside the Data Worker: owns the trade store, the per-timeframe
@@ -28,6 +39,14 @@ import { FormingMerge } from './forming-merge.ts';
  * Live emission is held while the stream is not `live` (reconnecting or
  * gap-filling) and released in time order afterwards, so the chart only ever
  * sees appends and same-time replacements.
+ *
+ * Reload: the trades of the last few minutes are saved to IndexedDB while the
+ * session runs. On the next start, if that cache wins the race against the head
+ * page and is recent enough, the first load is answered from it before the
+ * network says anything. The hole between the cache's last trade and the head
+ * page is then fetched by id in parallel (its size is exact: ids are contiguous)
+ * while emission is held, and released in time order like any recovery: the
+ * chart sees appends, never a rewrite.
  */
 
 export interface SessionConfig {
@@ -44,6 +63,13 @@ export interface SessionConfig {
   /** Kline timeframes fetched in the background once the seed is done. */
   readonly prefetchTimeframes: readonly Timeframe[];
   readonly pruneEveryMs: number;
+  /** Trades saved for the next start (should cover `seedMs`). */
+  readonly cacheMs: number;
+  readonly persistEveryMs: number;
+  /** A saved cache older than this is not used. */
+  readonly cacheMaxAgeMs: number;
+  /** A cache whose hole to the present needs more pages than this is not used. */
+  readonly maxCatchUpPages: number;
 }
 
 export const DEFAULT_SESSION_CONFIG: SessionConfig = {
@@ -56,6 +82,10 @@ export const DEFAULT_SESSION_CONFIG: SessionConfig = {
   clockResyncMs: 5 * 60_000,
   prefetchTimeframes: ['5m', '15m', '1h', '4h', '1d'],
   pruneEveryMs: 10_000,
+  cacheMs: 3 * 60_000 + 30_000,
+  persistEveryMs: 5_000,
+  cacheMaxAgeMs: 10 * 60_000,
+  maxCatchUpPages: 12,
 };
 
 export interface SessionDeps {
@@ -67,7 +97,11 @@ export interface SessionDeps {
   /** Runs `fn` soon, after the current task (queueMicrotask in the worker). */
   schedule(fn: () => void): void;
   readonly config?: Partial<SessionConfig>;
+  /** Where the session saves its trades and klines for the next start (absent ⇒ no cache). */
+  readonly cache?: KvStore;
 }
+
+type Restored = NonNullable<ReturnType<typeof decodeTrades>>;
 
 interface Deferred {
   readonly promise: Promise<void>;
@@ -99,6 +133,8 @@ export class SymbolSession {
   /** Oldest trade of the contiguous history that runs up to the newest trade. */
   private oldest: Trade | undefined;
   private newestTime = 0;
+  /** Highest trade id held. */
+  private maxId: number | undefined;
   private maxLiveId: number | undefined;
   private readonly aggs = new Map<Timeframe, BarAggregator>();
   private readonly subs = new Map<number, Timeframe>();
@@ -118,8 +154,21 @@ export class SymbolSession {
   private live: LiveTrades | undefined;
   /** Bumped on re-seed; async work from an older epoch is discarded. */
   private epoch = 0;
+  /** Loads may be answered: the store holds a confirmed run of trades. */
   private headReady = deferred();
+  /** The store is contiguous up to the live stream (after a cache catch-up, later than headReady). */
+  private caughtUp = deferred();
   private backfillDone = deferred();
+  /** True from a cache restore until its hole to the present is filled: emission is held. */
+  private catchingUp = false;
+  /** While catching up: the newest trade time the store is confirmed to. */
+  private confirmedTo = Number.POSITIVE_INFINITY;
+  /** The cache read started with the session; consumed by the first seed. */
+  private cacheRead: Promise<Restored | undefined> | undefined;
+  private persistedMaxId: number | undefined;
+  private klinesPersistQueued = false;
+  /** Time of the newest bar each timeframe's load answered with (see subscribe). */
+  private readonly answeredTo = new Map<Timeframe, number>();
   private timers: unknown[] = [];
   private stopped = false;
 
@@ -130,6 +179,7 @@ export class SymbolSession {
   }
 
   start(): void {
+    this.cacheRead = this.readCache();
     this.live = this.d.adapter.streamTrades(this.symbol, undefined, {
       onTrade: (t, E, l) => this.onLiveTrade(t, E, l),
       onKline: (u) => this.onKline(u),
@@ -138,10 +188,12 @@ export class SymbolSession {
       onReseedRequired: (reason) => this.reseed(reason),
     });
     void this.seed();
-    // Everything else waits for the head page, so the first paint has the connection to itself.
-    void this.headReady.promise.then(() => this.refreshKlines('1m'));
-    void this.headReady.promise.then(() => this.syncClockLoop());
+    // Everything else waits until the store reaches the present, so the first paint
+    // (and a cache catch-up) has the connection to itself.
+    void this.caughtUp.promise.then(() => this.refreshKlines('1m'));
+    void this.caughtUp.promise.then(() => this.syncClockLoop());
     this.every(this.cfg.pruneEveryMs, () => this.prune());
+    if (this.d.cache) this.every(this.cfg.persistEveryMs, () => void this.persist());
   }
 
   stop(): void {
@@ -167,7 +219,10 @@ export class SymbolSession {
     }
     if (!isSecondTimeframe(tf)) await this.ensureKlinesCover(tf);
     if (epoch !== this.epoch) return this.fail(reqId, 'reseeded');
-    this.sendBars('loaded', reqId, this.barsFor(tf));
+    const bars = this.barsFor(tf);
+    const last = bars.at(-1);
+    if (last) this.answeredTo.set(tf, last.time);
+    this.sendBars('loaded', reqId, bars);
   }
 
   async loadRange(reqId: number, tf: Timeframe, to: number | undefined, limit: number | undefined): Promise<void> {
@@ -194,15 +249,15 @@ export class SymbolSession {
 
   subscribe(subId: number, tf: Timeframe): void {
     this.subs.set(subId, tf);
-    void this.headReady.promise.then(() => {
+    void this.caughtUp.promise.then(() => {
       if (!this.subs.has(subId)) return;
       this.refreshHybrid();
-      // Re-send the newest bars: anything that changed between the load answer and now.
+      // Re-send everything from the load answer's newest bar on, in time order: what
+      // changed between that answer and now (after a cache catch-up, the whole hole).
       const cut = this.confirmedFrom(tf);
-      const recent = this.agg(tf)
-        .bars()
-        .slice(-3)
-        .filter((b) => b.time >= cut);
+      const from = this.answeredTo.get(tf);
+      const all = this.agg(tf).bars();
+      const recent = (from === undefined ? all.slice(-3) : all.filter((b) => b.time >= from)).filter((b) => b.time >= cut);
       if (recent.length > 0) this.d.post({ type: 'bars', updates: [{ subId, bars: recent }], lat: new Float64Array(0), latHeld: new Float64Array(0) });
     });
   }
@@ -226,30 +281,41 @@ export class SymbolSession {
 
   private async seed(): Promise<void> {
     const epoch = this.epoch;
+    const cacheRead = this.cacheRead;
+    this.cacheRead = undefined; // a cache is used by the first seed only
+    const headP = this.d.adapter.recentTrades(this.symbol);
+    headP.catch(() => {}); // awaited below; this only marks it handled while the cache races it
+    let restored: Restored | undefined;
     try {
-      const head = await this.d.adapter.recentTrades(this.symbol);
+      if (cacheRead) {
+        // The cache must beat the network to be worth anything; it never makes the start slower.
+        const first = await Promise.race([cacheRead, headP.then(() => undefined, () => undefined)]);
+        if (epoch !== this.epoch) return;
+        if (first && this.cacheUsable(first)) {
+          restored = first;
+          this.restore(first);
+        }
+      }
+      const head = await headP;
       if (epoch !== this.epoch) return;
-      const first = head.trades[0];
-      const last = head.trades.at(-1);
-      if (head.qtyDecimals > 0) this.qtyDecimals = head.qtyDecimals;
-      this.addTrades(head.trades, 'history');
-      this.oldest = first;
-      // Live trades may have started before or after the head page: let the stream
-      // gap-fill anything between the head's last id and the next live trade.
-      if (last && (this.maxLiveId === undefined || this.maxLiveId > last.id + 1)) this.live?.resetLastId(last.id);
-      this.headReady.resolve();
-      this.d.logger.info('seed head ready', { trades: head.trades.length });
-
-      if (!first || !last) {
+      if (restored) {
+        if (!(await this.catchUp(restored, head, epoch))) return;
+      } else {
+        this.applyHead(head);
+      }
+      const newest = this.trades.get(this.maxId ?? -1);
+      const oldest = this.oldest;
+      if (!newest || !oldest) {
         this.finishBackfill(epoch);
         return;
       }
-      const spanS = Math.max(0.001, (last.time - first.time) / 1000);
+      const sample = restored?.trades ?? head.trades;
+      const spanS = Math.max(0.001, (sample.at(-1)!.time - sample[0]!.time) / 1000);
       const res = await backfillById({
-        headFirstId: first.id,
-        headFirstTime: first.time,
-        tradesPerSecond: head.trades.length / spanS,
-        targetTime: last.time - this.cfg.seedMs,
+        headFirstId: oldest.id,
+        headFirstTime: oldest.time,
+        tradesPerSecond: sample.length / spanS,
+        targetTime: newest.time - this.cfg.seedMs,
         pageSize: this.d.adapter.tradePageSize,
         concurrency: this.cfg.backfillConcurrency,
         maxPages: this.cfg.maxBackfillPages,
@@ -264,17 +330,140 @@ export class SymbolSession {
       this.d.logger.info('seed backfill done', { pages: res.pages, reachedTarget: res.reachedTarget, trades: this.trades.size });
     } catch (err) {
       if (epoch !== this.epoch) return;
+      if (restored && this.catchingUp) {
+        // The cache was shown but its hole could not be filled: start over from the network.
+        this.reseed(`cache catch-up failed: ${String(err)}`);
+        return;
+      }
       this.d.logger.warn('seed failed; continuing with what is loaded', String(err));
       this.headReady.resolve();
+      this.caughtUp.resolve();
     }
     this.finishBackfill(epoch);
+  }
+
+  private applyHead(head: { trades: readonly Trade[]; qtyDecimals: number }): void {
+    const first = head.trades[0];
+    const last = head.trades.at(-1);
+    if (head.qtyDecimals > 0) this.qtyDecimals = head.qtyDecimals;
+    this.addTrades(head.trades, 'history');
+    this.oldest = first;
+    // Live trades may have started before or after the head page: let the stream
+    // gap-fill anything between the head's last id and the next live trade.
+    if (last && (this.maxLiveId === undefined || this.maxLiveId > last.id + 1)) this.live?.resetLastId(last.id);
+    this.headReady.resolve();
+    this.caughtUp.resolve();
+    this.d.logger.info('seed head ready', { trades: head.trades.length });
+  }
+
+  // ---- reload cache -----------------------------------------------------------------
+
+  private async readCache(): Promise<Restored | undefined> {
+    const cache = this.d.cache;
+    if (!cache) return undefined;
+    try {
+      const [rawTrades, rawKlines] = await Promise.all([cache.get<unknown>(tradesKey(this.symbol)), cache.get<unknown>(klinesKey(this.symbol))]);
+      const k = decodeKlines(rawKlines, this.symbol);
+      for (const [tf, entry] of Object.entries(k?.byTf ?? {}) as Array<[Timeframe, { fetchedAt: number; bars: Bar[] }]>) {
+        // Restored like a fetch made at `fetchedAt`: the staleness rule decides whether to refetch.
+        if (this.klines.has(tf) || !Array.isArray(entry.bars)) continue;
+        this.klines.set(tf, [...entry.bars]);
+        this.klinesFetchedAt.set(tf, entry.fetchedAt);
+      }
+      return decodeTrades(rawTrades, this.symbol);
+    } catch (err) {
+      this.d.logger.warn('cache read failed', String(err));
+      return undefined;
+    }
+  }
+
+  /** Recent enough that the hole to the present is a couple of parallel rounds of pages. */
+  private cacheUsable(r: Restored): boolean {
+    const age = this.d.runtime.now() - r.cached.savedAt;
+    if (age < 0 || age > this.cfg.cacheMaxAgeMs) return false;
+    const first = r.trades[0]!;
+    const last = r.trades.at(-1)!;
+    const rate = r.trades.length / Math.max(1, (last.time - first.time) / 1000);
+    const expectedMissing = (rate * age) / 1000;
+    return expectedMissing <= 0.75 * this.d.adapter.tradePageSize * this.cfg.maxCatchUpPages;
+  }
+
+  private restore(r: Restored): void {
+    if (r.cached.qtyDecimals > 0) this.qtyDecimals = r.cached.qtyDecimals;
+    this.addTrades(r.trades, 'history');
+    this.oldest = r.trades[0];
+    this.catchingUp = true;
+    this.confirmedTo = r.trades.at(-1)!.time;
+    this.headReady.resolve(); // loads answer from the cache now
+    this.d.logger.info('restored from cache', { trades: r.trades.length, ageMs: this.d.runtime.now() - r.cached.savedAt });
+  }
+
+  /** Fills the hole between the cache and the head page. False when the session re-seeded instead. */
+  private async catchUp(r: Restored, head: { trades: readonly Trade[] }, epoch: number): Promise<boolean> {
+    const cachedLastId = r.cached.firstId + r.trades.length - 1;
+    const hf = head.trades[0];
+    const hl = head.trades.at(-1);
+    if (hf && hl) {
+      const missing = hf.id - cachedLastId - 1;
+      if (missing > this.d.adapter.tradePageSize * this.cfg.maxCatchUpPages) {
+        this.reseed(`cache too old to catch up (${missing} trades missing)`);
+        return false;
+      }
+      if (missing > 0) {
+        const gap = await fetchIdRange({
+          fromId: cachedLastId + 1,
+          toId: hf.id - 1,
+          pageSize: this.d.adapter.tradePageSize,
+          concurrency: this.cfg.backfillConcurrency,
+          fetchPage: async (fromId) => (await this.d.adapter.tradesFromId(this.symbol, fromId)).trades,
+        });
+        if (epoch !== this.epoch) return false;
+        this.addTrades(gap, 'gapfill');
+      }
+      this.addTrades(head.trades, 'gapfill');
+      if (this.maxLiveId === undefined || this.maxLiveId > hl.id + 1) this.live?.resetLastId(hl.id);
+      this.d.logger.info('caught up from cache', { gapTrades: Math.max(0, missing), headTrades: head.trades.length });
+    }
+    this.catchingUp = false;
+    this.confirmedTo = Number.POSITIVE_INFINITY;
+    this.flush(); // the hole, in time order, before anything else is sent
+    this.caughtUp.resolve();
+    this.refreshHybrid();
+    return true;
+  }
+
+  /** Saves the newest contiguous minutes of trades (only while the store is whole and live). */
+  async persist(): Promise<void> {
+    const cache = this.d.cache;
+    if (!cache || this.stopped || this.catchingUp || !this.caughtUp.done || this.streamState !== 'live') return;
+    if (this.maxId === undefined || this.maxId === this.persistedMaxId || !this.oldest) return;
+    const minTime = this.newestTime - this.cfg.cacheMs;
+    const run = contiguousTail(this.trades, this.maxId, minTime);
+    const first = run[0];
+    // A hole being gap-filled cuts the run short: keep the previous save rather than a stub.
+    if (!first || (first.id > this.oldest.id && first.time > minTime + this.cfg.persistEveryMs)) return;
+    const record = encodeTrades(this.symbol, run, this.qtyDecimals, this.d.runtime.now());
+    if (!record) return;
+    this.persistedMaxId = this.maxId;
+    await cache.set(tradesKey(this.symbol), record).catch(() => {});
+  }
+
+  private queuePersistKlines(): void {
+    if (!this.d.cache || this.klinesPersistQueued) return;
+    this.klinesPersistQueued = true;
+    this.d.runtime.setTimeout(() => {
+      this.klinesPersistQueued = false;
+      const byTf: CachedKlines['byTf'] = {};
+      for (const [tf, bars] of this.klines) byTf[tf] = { fetchedAt: this.klinesFetchedAt.get(tf) ?? 0, bars };
+      void this.d.cache?.set(klinesKey(this.symbol), { v: 1, symbol: this.symbol, byTf } satisfies CachedKlines).catch(() => {});
+    }, 2_000);
   }
 
   private finishBackfill(epoch: number): void {
     if (epoch !== this.epoch) return;
     this.backfillDone.resolve();
     this.refreshHybrid();
-    void this.prefetchKlines(epoch);
+    void this.caughtUp.promise.then(() => this.prefetchKlines(epoch));
   }
 
   private reseed(reason: string): void {
@@ -284,8 +473,14 @@ export class SymbolSession {
     this.aggs.clear();
     this.pending.clear();
     this.oldest = undefined;
+    this.maxId = undefined;
     this.maxLiveId = undefined;
+    this.persistedMaxId = undefined;
+    this.answeredTo.clear();
+    this.catchingUp = false;
+    this.confirmedTo = Number.POSITIVE_INFINITY;
     this.headReady = deferred();
+    this.caughtUp = deferred();
     const waiting = this.backfillDone;
     this.backfillDone = deferred();
     waiting.resolve(); // loadRange calls waiting on the old epoch see it changed and fail
@@ -307,6 +502,7 @@ export class SymbolSession {
         const fetchedAt = this.d.runtime.now();
         this.klines.set(tf, await this.d.adapter.fetchKlines(this.symbol, tf, { limit: this.cfg.klinesLimit }));
         this.klinesFetchedAt.set(tf, fetchedAt);
+        this.queuePersistKlines();
       } catch (err) {
         this.d.logger.warn('klines fetch failed', { tf, err: String(err) });
       }
@@ -378,7 +574,7 @@ export class SymbolSession {
 
   private onLiveTrade(t: Trade, eventTime: number, lastRawId: number): void {
     if (this.maxLiveId === undefined || t.id > this.maxLiveId) this.maxLiveId = t.id;
-    (this.streamState === 'live' ? this.lat : this.latHeld).push(eventTime, t.time, this.d.runtime.now());
+    (this.streamState === 'live' && !this.catchingUp ? this.lat : this.latHeld).push(eventTime, t.time, this.d.runtime.now());
     for (const [tf, m] of this.hybrid) {
       const bar = m.onTrade(t, lastRawId);
       if (bar) this.queueHybrid(tf, bar);
@@ -392,6 +588,7 @@ export class SymbolSession {
       if (this.trades.has(t.id)) continue;
       this.trades.set(t.id, t);
       if (t.time > this.newestTime) this.newestTime = t.time;
+      if (this.maxId === undefined || t.id > this.maxId) this.maxId = t.id;
       for (const [tf, agg] of this.aggs) {
         const r = agg.ingest(t);
         if (emit && 'bar' in r) {
@@ -428,10 +625,13 @@ export class SymbolSession {
 
   private barsFor(tf: Timeframe): Bar[] {
     const cut = this.confirmedFrom(tf);
+    // While catching up, live trades past the cache's hole are held: answer up to the cache's end.
+    const until = this.catchingUp ? bucketStart(this.confirmedTo, tfToMs(tf)) : Number.POSITIVE_INFINITY;
     const fromTrades = this.agg(tf)
       .bars()
-      .filter((b) => b.time >= cut);
+      .filter((b) => b.time >= cut && b.time <= until);
     if (isSecondTimeframe(tf)) return fromTrades;
+    if (this.catchingUp) return [...(this.klines.get(tf) ?? []).filter((b) => b.time < cut), ...fromTrades];
     const older = (this.klines.get(tf) ?? []).filter((b) => b.time < cut);
     const bars = [...older, ...fromTrades];
     // A forming bar that opened before our trades: the venue candle + our newer trades.
@@ -464,7 +664,8 @@ export class SymbolSession {
 
   private flush(): void {
     this.flushQueued = false;
-    if (this.streamState !== 'live') return; // held; released when the stream is live again
+    // Held while reconnecting, gap-filling or catching up from the cache; released in time order.
+    if (this.streamState !== 'live' || this.catchingUp) return;
     const updates: Array<{ subId: number; bars: Bar[] }> = [];
     for (const [subId, tf] of this.subs) {
       const cut = this.confirmedFrom(tf);

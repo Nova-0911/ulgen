@@ -116,6 +116,8 @@ In production builds `index.html` starts the Data Worker from an inline script b
 
 Charts always use the prefixed symbol (`binance:BTCUSDT`): Vela resolves a bare ticker only after `listSymbols()` has built its index, and the symbol list (exchangeInfo, cached in IndexedDB by the worker) downloads only after the first chart has its data. Background downloads in the worker wait for that startup gate.
 
+Reload cache: each symbol session saves its newest ~3.5 min of trades (columnar, one contiguous id run) and its klines to IndexedDB every 5 s and when the page hides. On the next start, a cache that beats the head page and is recent enough answers the first load before the network. The hole up to the head page is fetched by id in parallel while emission is held, then released in time order, so the chart only sees appends. A cache that is too old is ignored, and a hole that turns out too large re-seeds. `pnpm perf:seam` checks the seam against REST trades.
+
 The first load answers from the newest trade page at once (a final answer, so Vela paints it); Vela then pages back through `getBars({ to })`, which is answered once the parallel backfill is done (one history merge on the main thread, so live ticks never wait behind many).
 
 
@@ -147,6 +149,8 @@ REST (`https://fapi.binance.com`):
 
 
 Connection handling: exponential backoff on reconnect, REST gap-fill after reconnect, and treat Binance's 24h connection rotation as normal, not as an error.
+
+Rate limits: 2400 request weight per minute per IP (`/aggTrades` costs 20). After a 429/418, `BinanceRest` sends nothing until Retry-After has passed, because an IP that keeps calling gets banned. Tools that drive the app (`pnpm perf`) wait on the `x-mbx-used-weight-1m` header between runs.
 
 
 

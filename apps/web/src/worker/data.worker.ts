@@ -137,7 +137,7 @@ function session(symbol: string): SymbolSession {
   }
   let s = sessions.get(symbol);
   if (!s) {
-    s = new SymbolSession({ symbol, adapter, runtime, logger, post, schedule: (fn) => queueMicrotask(fn) });
+    s = new SymbolSession({ symbol, adapter, runtime, logger, post, schedule: (fn) => queueMicrotask(fn), cache: idb });
     sessions.set(symbol, s);
     s.start();
   }
@@ -178,6 +178,9 @@ scope.addEventListener('message', (e) => {
         (list) => post({ type: 'symbolList', reqId: m.reqId, list }),
         (err: unknown) => post({ type: 'failed', reqId: m.reqId, message: String(err) }),
       );
+      break;
+    case 'persist':
+      for (const s of sessions.values()) void s.persist();
       break;
     case 'watchTickers':
       watchTickers(m.symbols);

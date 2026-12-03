@@ -94,3 +94,36 @@ export async function backfillById(o: BackfillOptions): Promise<BackfillResult> 
   await Promise.all(Array.from({ length: o.concurrency }, worker));
   return { pages: nextToDeliver - 1, reachedTarget: reached };
 }
+
+export interface IdRangeOptions {
+  /** First and last trade id wanted (inclusive). */
+  readonly fromId: number;
+  readonly toId: number;
+  readonly pageSize: number;
+  readonly concurrency: number;
+  /** Fetches up to `pageSize` trades starting at `fromId`, ascending. */
+  fetchPage(fromId: number): Promise<readonly Trade[]>;
+}
+
+/**
+ * Every trade with an id in [fromId, toId], ascending. Ids are contiguous, so the
+ * pages are known up front and fetched concurrently: a hole of n trades costs
+ * ⌈n / pageSize / concurrency⌉ round trips instead of ⌈n / pageSize⌉.
+ */
+export async function fetchIdRange(o: IdRangeOptions): Promise<Trade[]> {
+  if (o.toId < o.fromId) return [];
+  const starts: number[] = [];
+  for (let id = o.fromId; id <= o.toId; id += o.pageSize) starts.push(id);
+  const pages: Array<readonly Trade[]> = new Array(starts.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < starts.length) {
+      const k = next++;
+      pages[k] = await o.fetchPage(starts[k]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(o.concurrency, starts.length) }, worker));
+  const out: Trade[] = [];
+  for (const page of pages) for (const t of page ?? []) if (t.id >= o.fromId && t.id <= o.toId) out.push(t);
+  return out;
+}

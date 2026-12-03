@@ -6,6 +6,10 @@
  *
  *   pnpm perf            # after `pnpm --filter @fitil/web build`
  *   pnpm perf -- --runs 5 --live 30
+ *
+ * Two first-paint scenarios: a COLD visit (fresh profile: no HTTP cache, no
+ * IndexedDB) and a RELOAD (same profile, after the app ran long enough to save
+ * its caches) — the "< 1 s after reload" target in ARCHITECTURE.md.
  */
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -47,6 +51,54 @@ async function launch() {
   throw new Error('no Edge or Chrome installed');
 }
 
+/** First-paint marks of the page just navigated, plus when the worker's first history response landed. */
+async function measure(page) {
+  await page.waitForFunction(
+    () => ['fitil:first-bars', 'fitil:first-paint', 'fitil:chart-ready'].every((n) => performance.getEntriesByName(n).length > 0),
+    null,
+    { timeout: 15_000 },
+  );
+  const r = await page.evaluate(() => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const mark = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? NaN);
+    return {
+      htmlFirstByte: Math.round(nav.responseStart),
+      firstBars: mark('fitil:first-bars'),
+      firstPaint: mark('fitil:first-paint'),
+      chartReady: mark('fitil:chart-ready'),
+    };
+  });
+  // The first history request runs in the Data Worker: read its timing there, on the page's clock.
+  const worker = page.workers().at(-1);
+  const w = worker
+    ? await worker
+        .evaluate(() => {
+          const r = performance.getEntriesByType('resource').find((x) => x.name.includes('aggTrades'));
+          return { origin: performance.timeOrigin, end: r?.responseEnd ?? NaN };
+        })
+        .catch(() => ({ origin: NaN, end: NaN }))
+    : { origin: NaN, end: NaN };
+  const pageOrigin = await page.evaluate(() => performance.timeOrigin);
+  r.dataArrived = Math.round(w.origin - pageOrigin + w.end);
+  return r;
+}
+
+/**
+ * Every cold run downloads ~3 min of trades (~40 requests of weight 20). Binance allows
+ * 2400 weight per minute per IP and bans IPs that keep going after a 429, so wait
+ * until the used weight (header on any response) leaves room for one more run.
+ */
+async function waitForWeight(maxUsed = 1_000) {
+  for (;;) {
+    const res = await fetch('https://fapi.binance.com/fapi/v1/time').catch(() => undefined);
+    const used = Number(res?.headers.get('x-mbx-used-weight-1m') ?? 0);
+    if (res?.status === 200 && used <= maxUsed) return;
+    const wait = res && (res.status === 429 || res.status === 418) ? Number(res.headers.get('retry-after') ?? 60) * 1000 : 5_000;
+    console.log(`  waiting for Binance weight (used ${used}, status ${res?.status ?? 'n/a'})…`);
+    await sleep(wait);
+  }
+}
+
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 try {
@@ -56,39 +108,32 @@ try {
   // 1) Cold first paint, fresh context each run.
   const firstPaint = [];
   for (let i = 0; i < runs; i++) {
+    await waitForWeight();
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.goto(url);
-    await page.waitForFunction(
-      () => ['fitil:first-bars', 'fitil:first-paint', 'fitil:chart-ready'].every((n) => performance.getEntriesByName(n).length > 0),
-      null,
-      { timeout: 15_000 },
-    );
-    const r = await page.evaluate(() => {
-      const nav = performance.getEntriesByType('navigation')[0];
-      const mark = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? NaN);
-      return {
-        htmlFirstByte: Math.round(nav.responseStart),
-        firstBars: mark('fitil:first-bars'),
-        firstPaint: mark('fitil:first-paint'),
-        chartReady: mark('fitil:chart-ready'),
-      };
-    });
-    // The first history request runs in the Data Worker: read its timing there, on the page's clock.
-    const worker = page.workers()[0];
-    const w = worker
-      ? await worker.evaluate(() => {
-          const r = performance.getEntriesByType('resource').find((x) => x.name.includes('aggTrades'));
-          return { origin: performance.timeOrigin, end: r?.responseEnd ?? NaN };
-        })
-      : { origin: NaN, end: NaN };
-    const pageOrigin = await page.evaluate(() => performance.timeOrigin);
-    r.dataArrived = Math.round(w.origin - pageOrigin + w.end);
-    firstPaint.push(r);
+    firstPaint.push(await measure(page));
+    await ctx.close();
+  }
+
+  // 1b) Reload: one profile, first visit warms the caches, then measured reloads.
+  const reload = [];
+  {
+    await waitForWeight();
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(url);
+    await measure(page);
+    for (let i = 0; i < runs; i++) {
+      await sleep(Number(args.dwell ?? 8) * 1000); // the app saves its caches while it runs
+      await page.reload();
+      reload.push(await measure(page));
+    }
     await ctx.close();
   }
 
   // 2) Live: app latency + frame times on one page.
+  await waitForWeight();
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(url);
@@ -117,6 +162,10 @@ try {
   console.log(`first paint (median): ${median(firstPaint.map((r) => r.firstPaint))} ms, chart ready ${median(firstPaint.map((r) => r.chartReady))} ms`);
   console.log(
     `ours (data arrived → first paint, median): ${median(firstPaint.map((r) => r.firstPaint - r.dataArrived))} ms; network (navigation → data): ${median(firstPaint.map((r) => r.dataArrived))} ms`,
+  );
+  console.log('reload runs:', JSON.stringify(reload));
+  console.log(
+    `RELOAD first paint (median): ${median(reload.map((r) => r.firstPaint))} ms (html first byte ${median(reload.map((r) => r.htmlFirstByte))} ms, network data ${median(reload.map((r) => r.dataArrived))} ms)`,
   );
   console.log(`app receive→paint: ${fmt(live.latency?.receiveToPaint)}  recovery: ${fmt(live.latency?.recoveryToPaint)}`);
   console.log(`E→paint: ${fmt(live.latency?.eventToPaint)}  T→paint: ${fmt(live.latency?.tradeToPaint)}  clock ±${Math.round(live.latency?.clockErrorMs ?? NaN)}`);
