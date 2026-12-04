@@ -81,3 +81,29 @@ body { background: #0e1116; color: #d6dbe3; }
 .fitil-of-head span:nth-child(1) { left: 8px; }
 .fitil-of-head span:nth-child(2) { right: 36%; }
 .fitil-of-head span:nth-child(3) { right: 8px; }
+
+/* Pine editor strip under the charts (editor/). */
+.fitil-pe { display: flex; flex-direction: column; position: relative; min-height: 140px; border-top: 1px solid var(--vela-border); background: var(--vela-bg); color: var(--vela-fg); }
+.fitil-pe-resize { position: absolute; left: 0; right: 0; top: -3px; height: 6px; cursor: ns-resize; z-index: 2; }
+.fitil-pe-resize:hover { background: color-mix(in srgb, var(--vela-accent) 40%, transparent); }
+.fitil-pe-bar { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-bottom: 1px solid var(--vela-border); font-size: 12px; }
+.fitil-pe-picker, .fitil-pe-name {
+  padding: 3px 6px; border-radius: 4px; font: inherit; background: var(--vela-surface); color: var(--vela-fg-bright);
+  border: 1px solid var(--vela-border); outline: none;
+}
+.fitil-pe-picker { max-width: 200px; }
+.fitil-pe-name { width: 180px; }
+.fitil-pe-picker:focus, .fitil-pe-name:focus { border-color: var(--vela-accent); }
+.fitil-pe-btn, .fitil-pe-apply {
+  padding: 3px 10px; border-radius: 4px; font: inherit; cursor: pointer;
+  background: var(--vela-surface); color: var(--vela-fg-bright); border: 1px solid var(--vela-border);
+}
+.fitil-pe-btn:hover { background: var(--vela-hover); }
+.fitil-pe-quiet { color: var(--vela-fg-muted); }
+.fitil-pe-apply { background: var(--vela-accent); border-color: var(--vela-accent); color: var(--vela-fg-on-fill, #fff); font-weight: 600; }
+.fitil-pe-apply:hover { filter: brightness(1.1); }
+.fitil-pe-close { border: 0; background: none; font-size: 16px; padding: 0 6px; color: var(--vela-fg-muted); }
+.fitil-pe-status { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vela-fg-muted); }
+.fitil-pe-status[data-kind='ok'] { color: var(--vela-up); }
+.fitil-pe-status[data-kind='error'] { color: var(--vela-danger, #f87171); }
+.fitil-pe-body { flex: 1; min-height: 0; overflow: hidden; }

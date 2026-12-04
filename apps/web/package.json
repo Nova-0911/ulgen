@@ -11,13 +11,22 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@fitil/core": "workspace:*",
     "@fitil/exchanges": "workspace:*",
+    "@lezer/highlight": "^1.2.5",
     "@luxalgo/vela": "^0.11.0",
     "@luxalgo/vela-pinets": "0.3.6",
     "pinets": "0.13.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "zod": "^4.6.7",
     "zustand": "^5.0.0"
   },
   "devDependencies": {

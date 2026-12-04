@@ -7,6 +7,7 @@ import { registerIcon, registerRendererDefaults, registerWidgetAction, registerW
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
 import { registerOrderFlow } from '../panels/orderflow/register.ts';
+import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
@@ -26,6 +27,7 @@ function registerContributions(): void {
   registerRendererDefaults({ attribution: false });
   registerIcon('fitil-logo', LOGO_ICON_SVG);
   registerPine();
+  registerPineEditor();
   registerWatchlist();
   registerOrderFlow();
   registerWidgetAction({
@@ -122,7 +124,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     watermark: false,
     animations: { intro: false },
     providers: { binance: () => provider },
-    topbar: { left: ['fitil.about', 'symbol', 'compare', 'timeframes', 'style', 'indicators', 'undo-redo', 'actions'] },
+    topbar: { left: ['fitil.about', 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, 'undo-redo', 'actions'] },
   });
 
   (globalThis as { fitil?: Record<string, unknown> }).fitil!.workspace = ws; // console/perf access
