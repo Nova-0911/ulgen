@@ -13,7 +13,9 @@
     "dev": "pnpm --filter @fitil/web dev",
     "smoke": "pnpm --filter @fitil/exchanges smoke",
     "perf": "node tools/perf/run.mjs",
-    "perf:seam": "node tools/perf/seam-check.mjs"
+    "perf:seam": "node tools/perf/seam-check.mjs",
+    "notices": "node tools/notices/generate.mjs",
+    "notices:check": "node tools/notices/generate.mjs --check"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

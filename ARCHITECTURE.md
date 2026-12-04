@@ -36,7 +36,7 @@ The value proposition, in priority order:
 
 \- \*\*Market data never enters React state.\*\* Ticks flow from the Data Worker straight into the chart; our panels draw market data on canvas or through refs.
 
-\- \*\*Vela attribution must stay visible.\*\* Vela's NOTICE requires "Vela" plus a link to its project page on every screen that shows a chart. We turn the in-chart mark off (`registerRendererDefaults({ attribution: false })`) only because our status strip always shows "Charts by Vela". Never remove both. Ship `THIRD_PARTY_NOTICES.txt` with the app.
+\- \*\*Vela attribution must stay visible.\*\* Vela's NOTICE requires "Vela" plus a link to its project page on every screen that shows a chart. We turn the in-chart mark off (`registerRendererDefaults({ attribution: false })`) only because our status strip always shows "Charts by Vela". Never remove both. Ship `THIRD_PARTY_NOTICES.txt` with the app: it is generated (`pnpm notices`) from the web app's production dependencies, and the web build fails while it is out of date.
 
 \- `packages/core` and `packages/exchanges` must be \*\*pure TypeScript\*\*: no DOM APIs, no Node APIs. They run in the browser worker and in Node.
 
