@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { BarColumns, WorkerToMain } from '../src/protocol.ts';
 import { type SessionConfig, SymbolSession } from '../src/worker/session.ts';
 import { type KvStore, memoryKv } from '../src/storage/idb.ts';
+import { klinesKey } from '../src/worker/trade-cache.ts';
 
 const T0 = 1_800_000_000_000; // minute-aligned
 const PAGE = 100;
@@ -69,7 +70,15 @@ class FakeAdapter implements ExchangeAdapter {
   streamBook(): never {
     throw new Error('not used');
   }
+  readonly klineCalls: Timeframe[] = [];
+  private klinesGate: Promise<void> = Promise.resolve();
+  releaseKlines: () => void = () => {};
+  holdKlines(): void {
+    this.klinesGate = new Promise((r) => (this.releaseKlines = r));
+  }
   async fetchKlines(_s: string, tf: Timeframe): Promise<Bar[]> {
+    this.klineCalls.push(tf);
+    await this.klinesGate;
     return this.klinesByTf[tf] ?? this.klines;
   }
   streamTrades(_s: string, _l: number | undefined, h: LiveTradeHandlers) {
@@ -268,6 +277,29 @@ describe('SymbolSession: 1m', () => {
   });
 });
 
+describe('SymbolSession: a minute chart first', () => {
+  it('fetches the warmed klines at start and answers the first load without waiting for the backfill', async () => {
+    const all = market(3_000); // 300 s
+    const { out, s, adapter } = setup(all, 180_000);
+    const kl = (t: number): Bar => ({ time: t, open: 1, high: 1, low: 1, close: 1, volume: 999, buyVolume: 0, sellVolume: 999, trades: 1 });
+    adapter.klines = [T0 + 120_000, T0 + 180_000, T0 + 240_000].map(kl);
+    adapter.holdPages(); // the trade backfill never finishes during this test
+    s.start();
+    s.warm('1m'); // the worker's order: the session starts, then the boot script's timeframe warms it
+    expect(adapter.klineCalls).toEqual(['1m']); // before the chart asks
+    await s.load(1, '1m', true);
+    const loaded = ofType(out, 'loaded').find((m) => m.reqId === 1)!.bars;
+    // The head page covers 290–299.9 s only, so every minute (the forming one too) is the venue's.
+    expect(times(loaded)).toEqual([T0 + 120_000, T0 + 180_000, T0 + 240_000]);
+    adapter.releasePages();
+    await settle(); // caught up: the warm fetch is fresh, so no second 1m request
+    expect(adapter.klineCalls.filter((t) => t === '1m')).toEqual(['1m']);
+    s.warm('1s'); // second timeframes have no klines
+    s.warm('1m'); // already fetched
+    expect(adapter.klineCalls.filter((t) => t === '1m')).toEqual(['1m']);
+  });
+});
+
 describe('SymbolSession: timeframes whose bar opened before our trades', () => {
   it('serves 1h from venue klines and keeps the forming bar live via the kline stream + newer trades', async () => {
     const H = 3_600_000;
@@ -311,6 +343,36 @@ describe('SymbolSession: reload cache', () => {
     a.s.stop();
     return cache;
   }
+
+  it('answers a 1m reload from the cached klines and trades, without waiting for the klines request', async () => {
+    const cache = memoryKv();
+    clock.now = T0 + 100_000;
+    const kl = (t: number): Bar => ({ time: t, open: 1, high: 1, low: 1, close: 1, volume: 999, buyVolume: 0, sellVolume: 999, trades: 1 });
+    const a = setup(all.slice(0, 1_000), 60_000, { cache, now, config: { cacheMs: 60_000 } });
+    a.s.start();
+    await a.s.load(1, '1s', false);
+    a.adapter.handlers!.onStatus({ state: 'live', attempt: 0 });
+    await a.s.persist();
+    a.s.stop();
+    // The klines the first visit saved (the app writes them 2 s after a fetch; this runtime has no timers).
+    const bars = [T0 - 120_000, T0 - 60_000, T0, T0 + 60_000].map(kl);
+    await cache.set(klinesKey('BTCUSDT'), { v: 1, symbol: 'BTCUSDT', byTf: { '1m': { fetchedAt: T0 + 100_000, bars } } });
+
+    clock.now = T0 + 110_000; // same minute as the cached klines' fetch: they are current
+    const b = setup(all.slice(0, 1_100), 60_000, { cache, now, config: { cacheMs: 60_000 } });
+    b.adapter.holdHead();
+    b.adapter.holdKlines(); // the network is slow
+    b.s.start();
+    b.s.warm('1m');
+    await b.s.load(1, '1m', true);
+    const loaded = ofType(b.out, 'loaded').find((m) => m.reqId === 1)!.bars;
+    // Cached trades cover 40–100 s: minutes from 60 s on are ours, older ones the cached klines.
+    expect(times(loaded)).toEqual([T0 - 120_000, T0 - 60_000, T0, T0 + 60_000]);
+    expect(Array.from(loaded.volume).slice(0, 3)).toEqual([999, 999, 999]);
+    expect(loaded.volume[3]).not.toBe(999);
+    b.adapter.releaseKlines();
+    b.adapter.releaseHead();
+  });
 
   it('answers the first load from the cache before the network, then releases the hole in time order', async () => {
     const cache = await firstVisit();

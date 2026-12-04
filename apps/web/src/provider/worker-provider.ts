@@ -6,7 +6,8 @@ import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, Sym
 import type { FrameBatcher } from '../feed/frame-batcher.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
 import type { BarColumns } from '../protocol.ts';
-import { fromVelaTimeframe } from '../timeframes.ts';
+import { savedTimeframe } from '../prefs.ts';
+import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 
 /**
  * Vela DataProvider backed by the Data Worker. The workspace's registry and
@@ -65,7 +66,7 @@ export class WorkerProvider implements DataProvider {
       type: meta?.kind ?? 'crypto',
       timezone: 'Etc/UTC',
       session: '24x7',
-      timeframes: { finest: '1S', default: '1S' },
+      timeframes: { finest: '1S', default: toVelaTimeframe(savedTimeframe()) },
       ...(meta ? { mintick: meta.tickSize } : {}),
     };
   }

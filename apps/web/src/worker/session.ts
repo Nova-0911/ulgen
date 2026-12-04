@@ -79,6 +79,9 @@ export interface SessionConfig {
   readonly maxCatchUpPages: number;
 }
 
+/** Klines fetched this recently are not fetched again when the store catches up. */
+const FRESH_KLINES_MS = 30_000;
+
 export const DEFAULT_SESSION_CONFIG: SessionConfig = {
   seedMs: 3 * 60_000,
   retentionMs: 30 * 60_000,
@@ -200,7 +203,12 @@ export class SymbolSession {
     void this.seed();
     // Everything else waits until the store reaches the present, so the first paint
     // (and a cache catch-up) has the connection to itself.
-    void this.caughtUp.promise.then(() => this.refreshKlines('1m'));
+    // 1m history behind the trades, fresh (a cache's may be old), unless warm() just fetched it.
+    void this.caughtUp.promise.then(() => {
+      const at = this.klinesFetchedAt.get('1m');
+      if (this.klinesPromises.has('1m') && at !== undefined && this.d.runtime.now() - at < FRESH_KLINES_MS) return;
+      void this.refreshKlines('1m');
+    });
     void this.caughtUp.promise.then(() => this.syncClockLoop());
     this.every(this.cfg.pruneEveryMs, () => this.prune());
     if (this.d.cache) this.every(this.cfg.persistEveryMs, () => void this.persist());
@@ -224,7 +232,7 @@ export class SymbolSession {
     await this.headReady.promise;
     if (epoch !== this.epoch || this.stopped) return this.fail(reqId, 'reseeded');
 
-    if (!(immediate && isSecondTimeframe(tf)) && !this.backfillDone.done) {
+    if (!immediate && !this.backfillDone.done) {
       await this.waitFor(this.backfillDone.promise, this.cfg.loadWaitMs);
     }
     if (!isSecondTimeframe(tf)) await this.ensureKlinesCover(tf);
@@ -519,6 +527,15 @@ export class SymbolSession {
     void this.seed();
   }
 
+  /**
+   * The first chart's timeframe, known before it asks (the boot script reads it): its
+   * klines are fetched now, beside the head trade page, instead of after the app loads.
+   */
+  warm(tf: Timeframe): void {
+    if (isSecondTimeframe(tf) || this.klinesPromises.has(tf)) return;
+    void this.refreshKlines(tf);
+  }
+
   /** Warm the larger timeframes in the background so switching to them is instant (weight ~5 each). */
   private async prefetchKlines(epoch: number): Promise<void> {
     for (const tf of this.cfg.prefetchTimeframes) {
@@ -544,7 +561,14 @@ export class SymbolSession {
 
   /** Klines must reach the trade-confirmed range, or a stretch of bars would be missing. */
   private async ensureKlinesCover(tf: Timeframe): Promise<void> {
+    // Klines already held (a reload's cache) answer at once; a fetch in flight is awaited
+    // only when they do not cover, so a reload never waits on the network for them.
+    if (this.klinesCover(tf)) return;
     await this.klinesPromises.get(tf);
+    if (!this.klinesCover(tf)) await this.refreshKlines(tf);
+  }
+
+  private klinesCover(tf: Timeframe): boolean {
     const tfMs = tfToMs(tf);
     const last = this.klines.get(tf)?.at(-1);
     const fetchedAt = this.klinesFetchedAt.get(tf) ?? 0;
@@ -553,7 +577,7 @@ export class SymbolSession {
     // from klines (older than our trade coverage): its cached values are the forming ones.
     const formingAtFetch = bucketStart(fetchedAt, tfMs);
     const stale = formingAtFetch < bucketStart(this.d.runtime.now(), tfMs) && formingAtFetch < cut;
-    if (!last || stale || last.time < cut - tfMs) await this.refreshKlines(tf);
+    return last !== undefined && !stale && last.time >= cut - tfMs;
   }
 
   /**

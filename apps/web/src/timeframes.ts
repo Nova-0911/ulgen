@@ -23,6 +23,21 @@ export function fromVelaTimeframe(vela: string | undefined): Timeframe | undefin
   return undefined;
 }
 
+/** Ours in Vela notation: '1s' → '1S', '15m' → '15', '4h' → '240', '1d' → '1D'. */
+export function toVelaTimeframe(tf: Timeframe): string {
+  const n = Number.parseInt(tf, 10);
+  switch (tf.at(-1)) {
+    case 's':
+      return `${n}S`;
+    case 'm':
+      return String(n);
+    case 'h':
+      return String(n * 60);
+    default:
+      return `${n}D`;
+  }
+}
+
 function pick(s: string): Timeframe | undefined {
   return isTimeframe(s) ? s : undefined;
 }

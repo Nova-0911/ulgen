@@ -7,6 +7,7 @@ import { WorkerProvider } from '../provider/worker-provider.ts';
 import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
+import { savedTimeframe } from '../prefs.ts';
 
 export const DEFAULT_SYMBOL = (import.meta.env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
 
@@ -28,7 +29,7 @@ export const client = new WorkerClient(
   reuse ? early.worker : new Worker(new URL('../worker/data.worker.ts', import.meta.url), { type: 'module' }),
 );
 if (reuse) client.replay(early.drain());
-else client.send({ type: 'start', symbol: DEFAULT_SYMBOL });
+else client.send({ type: 'start', symbol: DEFAULT_SYMBOL, tf: savedTimeframe() });
 
 // Save the reload cache when the page goes away (it is also saved every few seconds while it runs).
 const persist = (): void => client.send({ type: 'persist' });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference lib="webworker" />
 
+import { isTimeframe } from '@fitil/core';
 import { BinanceFuturesAdapter, type LiveTickers, type Logger, type Runtime, type SocketFactory, type Ticker } from '@fitil/exchanges';
 import type { MainToWorker, WorkerToMain } from '../protocol.ts';
 import { idb } from '../storage/idb.ts';
@@ -165,9 +166,11 @@ function session(symbol: string): SymbolSession {
 scope.addEventListener('message', (e) => {
   const m = e.data;
   switch (m.type) {
-    case 'start':
-      session(m.symbol);
+    case 'start': {
+      const s = session(m.symbol);
+      if (m.tf !== undefined && isTimeframe(m.tf)) s.warm(m.tf);
       break;
+    }
     case 'load':
       void session(m.symbol).load(m.reqId, m.tf, m.immediate);
       break;

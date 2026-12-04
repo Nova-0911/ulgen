@@ -10,7 +10,8 @@ import { registerOrderFlow } from '../panels/orderflow/register.ts';
 import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
-import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
+import { savedTimeframe, saveTimeframe } from '../prefs.ts';
+import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
 import { fitilTheme } from './theme.ts';
 
@@ -115,7 +116,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     layout: false,
     // Prefixed, so the first load resolves at once instead of waiting for the symbol index.
     symbol: chartSymbol(DEFAULT_SYMBOL),
-    timeframe: '1S',
+    timeframe: toVelaTimeframe(savedTimeframe()),
     timeframes: [...VELA_TIMEFRAMES],
     live: true,
     theme: fitilTheme,
@@ -141,6 +142,11 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     console.info(`[fitil] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
   });
   const offFraming = frameAfterHistory(ws.active.chart);
+  // The next visit opens on the timeframe the user left.
+  const offRemember = ws.active.chart.on('market:changed', ({ timeframe }) => {
+    const tf = fromVelaTimeframe(timeframe);
+    if (tf) saveTimeframe(tf);
+  });
   const offReload = client.on('reload', () => void ws.active.chart.setMarket({ force: true }));
   // Vela's bar-close countdown and bottom-bar clock read one page clock: feed it our Binance offset.
   const offClock = client.on('clock', (offsetMs, rttMs) => {
@@ -151,6 +157,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     offReload();
     offClock();
     offFraming();
+    offRemember();
     destroy();
   };
   return ws;

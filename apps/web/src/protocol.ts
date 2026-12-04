@@ -19,7 +19,8 @@ export interface BarColumns {
 
 /** Main thread → Data Worker. */
 export type MainToWorker =
-  | { readonly type: 'start'; readonly symbol: string }
+  /** `tf`: the timeframe the first chart will ask for (from localStorage: validate it). */
+  | { readonly type: 'start'; readonly symbol: string; readonly tf?: string }
   /** `immediate`: answer from what is confirmed now (second timeframes); older bars come via `loadRange`. */
   | { readonly type: 'load'; readonly reqId: number; readonly symbol: string; readonly tf: Timeframe; readonly immediate: boolean }
   | {
