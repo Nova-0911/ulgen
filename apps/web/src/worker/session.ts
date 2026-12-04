@@ -109,6 +109,8 @@ export interface SessionDeps {
   readonly config?: Partial<SessionConfig>;
   /** Where the session saves its trades and klines for the next start (absent ⇒ no cache). */
   readonly cache?: KvStore;
+  /** Every live trade as it arrives (price alerts); not called for history or gap-fill. */
+  onLiveTrade?(price: number, time: number): void;
 }
 
 type Restored = NonNullable<ReturnType<typeof decodeTrades>>;
@@ -636,6 +638,7 @@ export class SymbolSession {
       if (bar) this.queueHybrid(tf, bar);
     }
     this.addTrades([t], 'live');
+    this.d.onLiveTrade?.(t.price, t.time);
   }
 
   private addTrades(trades: readonly Trade[], kind: 'live' | 'gapfill' | 'history'): void {

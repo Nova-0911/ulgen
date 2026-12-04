@@ -59,6 +59,9 @@ importers:
       '@luxalgo/vela-pinets':
         specifier: 0.3.6
         version: 0.3.6(@luxalgo/vela@0.11.0)(pinets@0.13.1)
+      '@ulgen/alerts':
+        specifier: workspace:*
+        version: link:../../packages/alerts
       '@ulgen/core':
         specifier: workspace:*
         version: link:../../packages/core

@@ -4,6 +4,7 @@
 import { isTimeframe } from '@ulgen/core';
 import { BinanceFuturesAdapter, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@ulgen/exchanges';
 import type { MainToWorker, WorkerToMain } from '../protocol.ts';
+import { AlertEngine } from './alerts.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
@@ -77,6 +78,14 @@ const symbols = new SymbolDirectory({
   logger,
 });
 
+// ---- price alerts ----------------------------------------------------------------------
+
+/**
+ * The user's price alerts. Symbols with a session are evaluated on every live trade;
+ * the others on their 1 s ticker, which the main thread streams for every alert symbol.
+ */
+const alerts = new AlertEngine({ post, now: () => Date.now() });
+
 // ---- 24h tickers (watchlist) ---------------------------------------------------------
 
 /** Ticker rows are coalesced per symbol and posted at most this often. */
@@ -94,6 +103,7 @@ function emitTicker(t: Ticker): void {
   const seen = tickerTime.get(t.symbol);
   if (seen !== undefined && t.eventTime < seen) return; // older than what is shown
   tickerTime.set(t.symbol, t.eventTime);
+  alerts.onTicker(t.symbol, t.last, t.eventTime);
   pendingTickers.set(t.symbol, t);
   tickerFlush ??= setTimeout(() => {
     tickerFlush = undefined;
@@ -194,7 +204,16 @@ function session(symbol: string): SymbolSession {
   }
   let s = sessions.get(symbol);
   if (!s) {
-    s = new SymbolSession({ symbol, adapter, runtime, logger, post, schedule: (fn) => queueMicrotask(fn), cache: idb });
+    s = new SymbolSession({
+      symbol,
+      adapter,
+      runtime,
+      logger,
+      post,
+      schedule: (fn) => queueMicrotask(fn),
+      cache: idb,
+      onLiveTrade: (price, time) => alerts.onTrade(symbol, price, time),
+    });
     sessions.set(symbol, s);
     s.start();
     if (symbol === tapeSymbol) s.setTape(true);
@@ -244,6 +263,9 @@ scope.addEventListener('message', (e) => {
       break;
     case 'watchTickers':
       watchTickers(m.symbols);
+      break;
+    case 'setAlerts':
+      alerts.set(m.alerts);
       break;
     case 'watchDetails':
       watchDetails(m.symbol);

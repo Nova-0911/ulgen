@@ -15,6 +15,7 @@ export type BarsListener = (subId: number, bars: readonly Bar[]) => void;
 export type LatencyListener = (samples: Float64Array, held: Float64Array) => void;
 export type BookMessage = Extract<WorkerToMain, { type: 'book' }>;
 export type TapeMessage = Extract<WorkerToMain, { type: 'tape' }>;
+export type AlertFiredMessage = Extract<WorkerToMain, { type: 'alertFired' }>;
 
 export class WorkerClient {
   private readonly worker: Worker;
@@ -32,6 +33,8 @@ export class WorkerClient {
     tape: new Set<(m: TapeMessage) => void>(),
     mark: new Set<(m: MarkPrice) => void>(),
     openInterest: new Set<(oi: OpenInterest) => void>(),
+    alertFired: new Set<(m: AlertFiredMessage) => void>(),
+    alertExpired: new Set<(id: string) => void>(),
   };
   /** The latest Binance clock offset (exchange time − local time), 0 until measured. */
   clockOffsetMs = 0;
@@ -109,6 +112,12 @@ export class WorkerClient {
       case 'bars':
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);
         if (m.lat.length > 0 || m.latHeld.length > 0) for (const fn of this.listeners.latency) fn(m.lat, m.latHeld);
+        break;
+      case 'alertFired':
+        for (const fn of this.listeners.alertFired) fn(m);
+        break;
+      case 'alertExpired':
+        for (const fn of this.listeners.alertExpired) fn(m.id);
         break;
       case 'mark':
         for (const fn of this.listeners.mark) fn(m.mark);

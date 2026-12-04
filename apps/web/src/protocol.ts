@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { PriceAlert } from '@ulgen/alerts';
 import type { Bar, Timeframe } from '@ulgen/core';
 import type { FeedState, MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 
@@ -41,6 +42,8 @@ export type MainToWorker =
   | { readonly type: 'symbols'; readonly reqId: number }
   /** Stream 24h tickers for exactly these symbols (replaces the set; empty = none). */
   | { readonly type: 'watchTickers'; readonly symbols: readonly string[] }
+  /** The user's price alerts (replaces the list); the worker evaluates the active ones. */
+  | { readonly type: 'setAlerts'; readonly alerts: readonly PriceAlert[] }
   /** Stream this symbol's mark price and funding, and poll its open interest (null = none). */
   | { readonly type: 'watchDetails'; readonly symbol: string | null }
   /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
@@ -79,6 +82,10 @@ export type WorkerToMain =
   | { readonly type: 'symbolList'; readonly reqId: number; readonly list: readonly SymbolMeta[] }
   /** Latest 24h tickers of watched symbols, coalesced (one row per symbol). */
   | { readonly type: 'tickers'; readonly rows: readonly Ticker[] }
+  /** A price alert fired at `price` (venue time `time`); `done`: it will not fire again (`once`). */
+  | { readonly type: 'alertFired'; readonly id: string; readonly symbol: string; readonly price: number; readonly time: number; readonly done: boolean }
+  /** A price alert reached its expiry without firing again. */
+  | { readonly type: 'alertExpired'; readonly id: string }
   /** Mark price and funding of the detailed symbol (about once a second). */
   | { readonly type: 'mark'; readonly mark: MarkPrice }
   /** Open interest of the detailed symbol (polled). */
