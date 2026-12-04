@@ -4,9 +4,14 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": { "@ulgen/core": "workspace:*" }
+  "dependencies": {
+    "@ulgen/core": "workspace:*",
+    "zod": "^4.6.7"
+  }
 }
