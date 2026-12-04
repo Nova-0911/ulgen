@@ -49,3 +49,32 @@ export function matchSymbols(
   }
   return buckets.flat().slice(0, limit);
 }
+
+/** A watchlist section: a heading and its symbols, in watchlist order. */
+export interface WatchlistSection<K extends string> {
+  readonly kind: K;
+  readonly symbols: readonly string[];
+}
+
+/**
+ * Splits the watchlist into sections by asset class, in `order`; each section keeps
+ * the user's order. Empty sections are left out; a class missing from `order` goes last.
+ */
+export function groupSections<K extends string>(
+  list: readonly string[],
+  kindOf: (symbol: string) => K,
+  order: readonly K[],
+): WatchlistSection<K>[] {
+  const by = new Map<K, string[]>();
+  for (const s of list) {
+    const k = kindOf(s);
+    let bucket = by.get(k);
+    if (!bucket) by.set(k, (bucket = []));
+    bucket.push(s);
+  }
+  const rank = (k: K) => {
+    const i = order.indexOf(k);
+    return i < 0 ? order.length : i;
+  };
+  return [...by.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([kind, symbols]) => ({ kind, symbols }));
+}

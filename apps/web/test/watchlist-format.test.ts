@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { bareTicker, formatChange, formatPrice, matchSymbols } from '../src/panels/watchlist/format.ts';
+import { bareTicker, formatChange, formatPrice, groupSections, matchSymbols } from '../src/panels/watchlist/format.ts';
 
 describe('watchlist format', () => {
   it('strips the provider prefix', () => {
@@ -44,5 +44,21 @@ describe('formatPrice matches toLocaleString exactly', () => {
         expect(formatPrice(p, d), `${p} @ ${d}`).toBe(p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
       }
     }
+  });
+
+  it('groups the watchlist into sections, keeping the user order within each', () => {
+    const kind = (s: string) => (s.startsWith('XA') ? 'commodity' : 'crypto');
+    const order = ['crypto', 'commodity'] as const;
+    expect(groupSections(['XAUUSDT', 'ETHUSDT', 'XAGUSDT', 'BTCUSDT'], kind, order)).toEqual([
+      { kind: 'crypto', symbols: ['ETHUSDT', 'BTCUSDT'] },
+      { kind: 'commodity', symbols: ['XAUUSDT', 'XAGUSDT'] },
+    ]);
+    expect(groupSections(['BTCUSDT'], kind, order)).toEqual([{ kind: 'crypto', symbols: ['BTCUSDT'] }]);
+    expect(groupSections([], kind, order)).toEqual([]);
+  });
+
+  it('puts a class missing from the order last', () => {
+    const kind = (s: string): string => (s === 'SPX' ? 'index' : 'crypto');
+    expect(groupSections(['SPX', 'BTCUSDT'], kind, ['crypto']).map((g) => g.kind)).toEqual(['crypto', 'index']);
   });
 });

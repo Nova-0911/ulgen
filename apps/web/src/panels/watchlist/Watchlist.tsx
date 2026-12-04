@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { SymbolMeta, Ticker } from '@fitil/exchanges';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { symbolKind, type SymbolMeta, type Ticker } from '@fitil/exchanges';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { TickerBoard } from '../../feed/tickers.ts';
-import { formatChange, formatPrice, matchSymbols } from './format.ts';
+import { formatChange, formatPrice, groupSections, matchSymbols } from './format.ts';
 import { useWatchlist } from './store.ts';
+
+type Kind = SymbolMeta['kind'];
+const SECTION_ORDER: readonly Kind[] = ['crypto', 'commodity'];
+/** Section headings. Commodities are gold and silver only for now (see the adapter's TRADFI). */
+const SECTION_LABEL: Readonly<Record<Kind, string>> = { crypto: 'Crypto', commodity: 'Metals' };
 
 interface Cells {
   readonly last: HTMLSpanElement;
@@ -28,6 +33,8 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   const list = useWatchlist((s) => s.symbols);
   const add = useWatchlist((s) => s.add);
   const remove = useWatchlist((s) => s.remove);
+  const collapsed = useWatchlist((s) => s.collapsed);
+  const toggleSection = useWatchlist((s) => s.toggleSection);
   const [all, setAll] = useState<readonly SymbolMeta[]>([]);
   const [query, setQuery] = useState('');
   const cells = useRef(new Map<string, Cells>());
@@ -74,6 +81,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   );
 
   const listed = useMemo(() => new Set(list), [list]);
+  const sections = useMemo(() => groupSections(list, symbolKind, SECTION_ORDER), [list]);
   const matches = useMemo(() => matchSymbols(query, all, 8, listed), [query, all, listed]);
   const commit = (symbol: string | undefined): void => {
     if (!symbol) return;
@@ -111,41 +119,61 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
         <span>Chg%</span>
       </div>
       <div className="fitil-wl-rows">
-        {list.map((s) => (
-          <div
-            key={s}
-            className="fitil-wl-row"
-            data-active={s === active || undefined}
-            onClick={() => onPick(s)}
-            title={meta.current.get(s) ? `${s} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : s}
-          >
-            <span className="fitil-wl-sym">{s}</span>
-            <span
-              className="fitil-wl-last"
-              ref={(el) => {
-                const chg = el?.nextElementSibling;
-                if (el && chg instanceof HTMLSpanElement) {
-                  cells.current.set(s, { last: el, chg });
-                  paint(s);
-                } else cells.current.delete(s);
-              }}
-            >
-              –
-            </span>
-            <span className="fitil-wl-chg">–</span>
-            <button
-              type="button"
-              className="fitil-wl-remove"
-              aria-label={`Remove ${s}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                remove(s);
-              }}
-            >
-              ×
-            </button>
-          </div>
-        ))}
+        {sections.map(({ kind, symbols }) => {
+          const folded = collapsed.includes(kind);
+          return (
+            <Fragment key={kind}>
+              <button
+                type="button"
+                className="fitil-wl-section"
+                aria-expanded={!folded}
+                onClick={() => toggleSection(kind)}
+              >
+                <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+                  <path d="M2.5 3.5 5 6l2.5-2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {SECTION_LABEL[kind]}
+                <span className="fitil-wl-count">{symbols.length}</span>
+              </button>
+              {!folded &&
+                symbols.map((s) => (
+              <div
+                key={s}
+                className="fitil-wl-row"
+                data-active={s === active || undefined}
+                onClick={() => onPick(s)}
+                title={meta.current.get(s) ? `${s} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : s}
+              >
+                <span className="fitil-wl-sym">{s}</span>
+                <span
+                  className="fitil-wl-last"
+                  ref={(el) => {
+                    const chg = el?.nextElementSibling;
+                    if (el && chg instanceof HTMLSpanElement) {
+                      cells.current.set(s, { last: el, chg });
+                      paint(s);
+                    } else cells.current.delete(s);
+                  }}
+                >
+                  –
+                </span>
+                <span className="fitil-wl-chg">–</span>
+                <button
+                  type="button"
+                  className="fitil-wl-remove"
+                  aria-label={`Remove ${s}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    remove(s);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+                ))}
+            </Fragment>
+          );
+        })}
       </div>
     </div>
   );

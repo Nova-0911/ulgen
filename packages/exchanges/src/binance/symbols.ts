@@ -9,6 +9,11 @@ import type { ExchangeInfo } from './schemas.ts';
  */
 const TRADFI = new Set(['XAUUSDT', 'XAGUSDT']);
 
+/** A ticker's asset class, known from the ticker alone (no symbol list needed). */
+export function symbolKind(symbol: string): SymbolMeta['kind'] {
+  return TRADFI.has(symbol) ? 'commodity' : 'crypto';
+}
+
 /** Crypto underlyings: single coins and Binance's crypto index perps. */
 const CRYPTO_UNDERLYING = new Set(['COIN', 'INDEX']);
 
@@ -45,7 +50,7 @@ export function parseSymbols(info: ExchangeInfo, quoteVolume: ReadonlyMap<string
       symbol: s.symbol,
       base: s.baseAsset,
       quote: s.quoteAsset,
-      kind: tradfi ? 'commodity' : 'crypto',
+      kind: symbolKind(s.symbol),
       tickSize: Number(tick),
       stepSize: Number(step),
       priceDecimals: significantDecimals(tick),
