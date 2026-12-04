@@ -52,11 +52,16 @@ function earlyWorker(symbol: string, restBase: string, wsBase: string): Plugin {
   };
 }
 
+const API_PROXY = { target: process.env.ULGEN_API ?? 'http://127.0.0.1:8080', changeOrigin: false };
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const symbol = (env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
   return {
     plugins: [react(), tailwindcss(), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
     worker: { format: 'es' },
+    // The API server (apps/server) in development; in production Caddy serves both on one origin.
+    server: { proxy: { '/api': API_PROXY } },
+    preview: { proxy: { '/api': API_PROXY } },
   };
 });

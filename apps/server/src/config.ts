@@ -24,7 +24,11 @@ const schema = z
     /** The site's own origin (https://example.com): cookies and the login widget are bound to it. */
     PUBLIC_ORIGIN: optional(z.url()),
     TELEGRAM_BOT_TOKEN: optional(z.string().regex(/^\d+:[A-Za-z0-9_-]{30,}$/, 'not a Telegram bot token')),
-    /** The bot's username without @ (the login widget names it). */
+    /** The bot's Client ID for Telegram login (@BotFather → Bot Settings → Login Widget). */
+    TELEGRAM_CLIENT_ID: optional(z.string().regex(/^\d{3,20}$/, 'not a Telegram client id')),
+    /** Its Client Secret: a secret, like the bot token. */
+    TELEGRAM_CLIENT_SECRET: optional(z.string().min(8).max(256)),
+    /** The bot's username without @ (users open it once so it may message them). */
     TELEGRAM_BOT_NAME: optional(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'not a bot username')),
     /** Development only: log in without Telegram (no domain needed). Refused in production. */
     DEV_LOGIN: flag,

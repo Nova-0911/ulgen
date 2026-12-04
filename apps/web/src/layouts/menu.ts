@@ -13,6 +13,7 @@ import { type Layout, type LayoutState } from '../shell/layout-storage.ts';
 import { layouts } from '../shell/layouts.ts';
 import { idb } from '../storage/idb.ts';
 import { afterFirstPaint } from '../startup.ts';
+import { askText } from '../ui/ask-text.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { LayoutLibrary, MAX_LAYOUT_FILE_BYTES, layoutFile, layoutMarket, parseLayoutFile } from './library.ts';
 
@@ -110,59 +111,8 @@ function blankState(): LayoutState {
 }
 
 /** Asks for a name. Resolves with it, or undefined when cancelled. */
-function askName(host: HTMLElement, title: string, initial: string, action: string): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const form = document.createElement('form');
-    form.className = 'ulgen-af';
-    const input = document.createElement('input');
-    input.value = initial;
-    input.maxLength = 100;
-    input.spellcheck = false;
-    input.setAttribute('aria-label', 'Layout name');
-    const actions = document.createElement('div');
-    actions.className = 'ulgen-af-actions';
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.textContent = 'Cancel';
-    const ok = document.createElement('button');
-    ok.type = 'submit';
-    ok.className = 'ulgen-af-primary';
-    ok.textContent = action;
-    actions.append(cancel, ok);
-    form.append(input, actions);
-    let result: string | undefined;
-    let done = false;
-    const finish = (): void => {
-      if (done) return;
-      done = true;
-      dialog.destroy();
-      resolve(result);
-    };
-    const dialog = new Dialog({
-      host,
-      title,
-      align: 'center',
-      content: form,
-      initialFocusEl: () => input,
-      onOpenChange: (open) => {
-        if (!open) finish();
-      },
-    });
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const name = input.value.trim();
-      if (!name) return;
-      result = name;
-      finish();
-    };
-    cancel.onclick = finish;
-    dialog.show();
-    input.select();
-  });
-}
-
 async function rename(ctx: WidgetContext): Promise<void> {
-  const name = await askName(ctx.host, 'Rename layout', layouts.current().name, 'Rename');
+  const name = await askText(ctx.host, 'Rename layout', layouts.current().name, 'Rename', 'Layout name');
   if (!name) return;
   layouts.rename(name);
   await library.put(layouts.current());
@@ -171,7 +121,7 @@ async function rename(ctx: WidgetContext): Promise<void> {
 
 async function copy(ctx: WidgetContext): Promise<void> {
   await saveNow();
-  const name = await askName(ctx.host, 'Make a copy', await library.freeName(`${layouts.current().name} copy`), 'Copy');
+  const name = await askText(ctx.host, 'Make a copy', await library.freeName(`${layouts.current().name} copy`), 'Copy', 'Layout name');
   if (!name) return;
   const cur = layouts.current();
   // The chart stays as it is; from now on it saves into the copy.
@@ -182,7 +132,7 @@ async function copy(ctx: WidgetContext): Promise<void> {
 }
 
 async function create(ctx: WidgetContext): Promise<void> {
-  const name = await askName(ctx.host, 'New layout', await library.freeName('Unnamed'), 'Create');
+  const name = await askText(ctx.host, 'New layout', await library.freeName('Unnamed'), 'Create', 'Layout name');
   if (!name) return;
   await switchTo({ ...layouts.blank(name), state: blankState() });
 }

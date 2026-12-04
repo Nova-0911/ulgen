@@ -1,23 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { BRAND } from '@ulgen/core';
+import { registerAuth, sameOriginOnly } from './auth/routes.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 
 export interface AppDeps {
   readonly config: Config;
   readonly db: Db;
+  /** Test seams for the Telegram login. */
+  readonly auth?: Pick<Parameters<typeof registerAuth>[1], 'telegramKeys' | 'fetchImpl'>;
 }
 
 /** The HTTP API. Every route lives under /api (Caddy serves the web app beside it). */
-export function buildApp({ config, db }: AppDeps): FastifyInstance {
+export function buildApp({ config, db, auth }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     // Behind Caddy: the client address comes from X-Forwarded-For.
     trustProxy: config.NODE_ENV === 'production',
     bodyLimit: 1_100_000,
   });
+
+  void app.register(cookie);
+  app.addHook('onRequest', sameOriginOnly(config));
+  registerAuth(app, { config, db, ...auth });
 
   app.get('/api/health', async (_req, reply) => {
     try {
