@@ -7,10 +7,12 @@ import { WorkerProvider } from '../provider/worker-provider.ts';
 import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
-import { savedTimeframe } from '../prefs.ts';
+import { savedSymbol, savedTimeframe } from '../prefs.ts';
 import { migrateLegacyStorage } from '../boot-keys.ts';
 
 export const DEFAULT_SYMBOL = (import.meta.env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
+/** The symbol this visit opens on: the last one shown, else the default. */
+export const START_SYMBOL = savedSymbol(DEFAULT_SYMBOL);
 
 /**
  * The Data Worker. In production builds index.html starts it from an inline
@@ -24,7 +26,7 @@ interface EarlyBoot {
   drain(): WorkerToMain[];
 }
 const early = (globalThis as { __ulgenBoot?: EarlyBoot }).__ulgenBoot;
-const reuse = early !== undefined && early.symbol === DEFAULT_SYMBOL;
+const reuse = early !== undefined && early.symbol === START_SYMBOL;
 
 export const client = new WorkerClient(
   reuse ? early.worker : new Worker(new URL('../worker/data.worker.ts', import.meta.url), { type: 'module' }),
@@ -38,7 +40,7 @@ if (!reuse) {
   }
 }
 if (reuse) client.replay(early.drain());
-else client.send({ type: 'start', symbol: DEFAULT_SYMBOL, tf: savedTimeframe() });
+else client.send({ type: 'start', symbol: START_SYMBOL, tf: savedTimeframe() });
 
 // Save the reload cache when the page goes away (it is also saved every few seconds while it runs).
 const persist = (): void => client.send({ type: 'persist' });
@@ -56,6 +58,6 @@ export const latency = new LatencyMeter(client, batcher);
 (globalThis as { ulgen?: unknown }).ulgen = {
   latency: () => latency.stats(),
   ...(import.meta.env.DEV
-    ? { dropSocket: (symbol = DEFAULT_SYMBOL) => client.send({ type: 'dropSocket', symbol: symbol.toUpperCase() }) }
+    ? { dropSocket: (symbol = START_SYMBOL) => client.send({ type: 'dropSocket', symbol: symbol.toUpperCase() }) }
     : {}),
 };

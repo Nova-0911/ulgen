@@ -3,7 +3,7 @@ import { BINANCE_FAPI, BINANCE_FSTREAM } from '@ulgen/exchanges';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { type Plugin, defineConfig, loadEnv } from 'vite';
-import { DEFAULT_TIMEFRAME, TIMEFRAME_KEY, migrateLegacyStorage } from './src/boot-keys.ts';
+import { DEFAULT_TIMEFRAME, SYMBOL_KEY, SYMBOL_PATTERN, TIMEFRAME_KEY, migrateLegacyStorage } from './src/boot-keys.ts';
 
 /**
  * Starts the Data Worker from an inline script at the top of <head>, before the
@@ -36,9 +36,10 @@ function earlyWorker(symbol: string, restBase: string, wsBase: string): Plugin {
         const url = JSON.stringify(base + workerFile.fileName);
         const script =
           `(function(){var w=new Worker(${url},{type:'module'}),q=[],h=function(e){q.push(e.data)};` +
-          `w.addEventListener('message',h);var tf;try{(${migrateLegacyStorage.toString()})(localStorage);tf=localStorage.getItem(${JSON.stringify(TIMEFRAME_KEY)})}catch(e){}` +
-          `w.postMessage({type:'start',symbol:${JSON.stringify(symbol)},tf:tf||${JSON.stringify(DEFAULT_TIMEFRAME)}});` +
-          `window.__ulgenBoot={worker:w,symbol:${JSON.stringify(symbol)},` +
+          `w.addEventListener('message',h);var tf,s;try{(${migrateLegacyStorage.toString()})(localStorage);tf=localStorage.getItem(${JSON.stringify(TIMEFRAME_KEY)});s=localStorage.getItem(${JSON.stringify(SYMBOL_KEY)})}catch(e){}` +
+          `if(!s||!${SYMBOL_PATTERN.toString()}.test(s))s=${JSON.stringify(symbol)};` +
+          `w.postMessage({type:'start',symbol:s,tf:tf||${JSON.stringify(DEFAULT_TIMEFRAME)}});` +
+          `window.__ulgenBoot={worker:w,symbol:s,` +
           `drain:function(){w.removeEventListener('message',h);var r=q;q=[];return r}}})();`;
         // The chart engine is a lazy chunk; start downloading it during HTML parse, not after the entry runs.
         const shell = Object.values(ctx.bundle ?? {}).find((f) => /(^|\/)workspace-[^/]+\.js$/.test(f.fileName));

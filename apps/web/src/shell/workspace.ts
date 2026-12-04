@@ -5,19 +5,19 @@ import type { Vela } from '@luxalgo/vela';
 import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
-import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
+import { START_SYMBOL, client, latency, provider } from '../feed/boot.ts';
 import { ORDERFLOW_PANEL, registerOrderFlow } from '../panels/orderflow/register.ts';
 import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
-import { savedTimeframe, saveTimeframe } from '../prefs.ts';
+import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
-import { formatPrice } from '../panels/watchlist/format.ts';
+import { bareTicker, formatPrice } from '../panels/watchlist/format.ts';
 import { ulgenTheme } from './theme.ts';
-import { VELA_PREFS_KEY, velaPrefsStorage } from './vela-prefs.ts';
+import { layouts } from './layouts.ts';
 
 let registered = false;
 
@@ -112,7 +112,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const ws = new VelaWorkspace(container, {
     layout: false,
     // Prefixed, so the first load resolves at once instead of waiting for the symbol index.
-    symbol: chartSymbol(DEFAULT_SYMBOL),
+    symbol: chartSymbol(START_SYMBOL),
     timeframe: toVelaTimeframe(savedTimeframe()),
     timeframes: [...VELA_TIMEFRAMES],
     live: true,
@@ -133,10 +133,10 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
       // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.
       right: ['actions', 'screenshot', SETTINGS_ACTION, 'fullscreen'],
     },
-    // Only the shared preferences (timeframe chips, starred drawing tools) persist for
-    // now, through our own adapter; full layouts come with Phase 1 step 7.
-    persist: VELA_PREFS_KEY,
-    storage: velaPrefsStorage(),
+    // The open layout (charts, drawings, indicators, settings) and the preferences all
+    // layouts share. Synchronous, so it is restored before the first paint.
+    persist: 'ulgen-layout',
+    storage: layouts.adapter(),
   });
 
   (globalThis as { ulgen?: Record<string, unknown> }).ulgen!.workspace = ws; // console/perf access
@@ -155,10 +155,11 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     console.info(`[ulgen] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
   });
   const offFraming = frameAfterHistory(ws.active.chart);
-  // The next visit opens on the timeframe the user left.
-  const offRemember = ws.active.chart.on('market:changed', ({ timeframe }) => {
+  // The next visit's boot script starts on the market the user left (symbol and timeframe).
+  const offRemember = ws.active.chart.on('market:changed', ({ symbol, timeframe }) => {
     const tf = fromVelaTimeframe(timeframe);
     if (tf) saveTimeframe(tf);
+    saveSymbol(bareTicker(symbol));
   });
   const offReload = client.on('reload', () => void ws.active.chart.setMarket({ force: true }));
   // Vela's bar-close countdown and bottom-bar clock read one page clock: feed it our Binance offset.

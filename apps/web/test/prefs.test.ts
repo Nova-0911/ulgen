@@ -32,3 +32,19 @@ describe('toVelaTimeframe', () => {
     expect(['1s', '1m', '4h', '1d'].map((t) => toVelaTimeframe(t as never))).toEqual(['1S', '1', '240', '1D']);
   });
 });
+
+describe('saved symbol', () => {
+  const mem = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  it('remembers a valid ticker and falls back otherwise', async () => {
+    const { savedSymbol, saveSymbol } = await import('../src/prefs.ts');
+    const s = mem();
+    expect(savedSymbol('BTCUSDT', s)).toBe('BTCUSDT');
+    saveSymbol('ETHUSDT', s);
+    expect(savedSymbol('BTCUSDT', s)).toBe('ETHUSDT');
+    saveSymbol('bad symbol!', s);
+    expect(savedSymbol('BTCUSDT', s)).toBe('ETHUSDT');
+  });
+});
