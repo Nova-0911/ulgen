@@ -86,15 +86,18 @@ export class LatencyMeter {
     };
   }
 
-  /** Renders into `el` a few times per second, straight to the DOM (no React state). */
-  mount(el: HTMLElement, everyMs = 250): () => void {
+  /**
+   * Renders into `el` a few times per second, straight to the DOM (no React state):
+   * the app latency median as a compact badge, every figure in its tooltip (`help`
+   * explains them).
+   */
+  mount(el: HTMLElement, help = '', everyMs = 250): () => void {
     const render = (): void => {
       const s = this.stats();
-      const fmt = (x: LatencyStats | undefined) => (x ? `${Math.round(x.median)} / ${Math.round(x.p95)}` : '–');
-      el.textContent =
-        `app ${fmt(s.receiveToPaint)} · E→paint ${fmt(s.eventToPaint)} · T→paint ${fmt(s.tradeToPaint)} ms` +
-        (s.recoveryToPaint ? ` · recovery ${fmt(s.recoveryToPaint)} (n=${s.recoveryToPaint.count})` : '') +
-        (s.clockErrorMs !== undefined ? ` · clock ±${Math.round(s.clockErrorMs)}` : '');
+      el.textContent = s.receiveToPaint ? `${Math.round(s.receiveToPaint.median)} ms` : '– ms';
+      el.title = `${detailLine(s)}${help ? `
+
+${help}` : ''}`;
       el.dataset.level = level(s.receiveToPaint?.p95);
     };
     render();
@@ -117,6 +120,16 @@ export class LatencyMeter {
 }
 
 /** Colour by our own cost (app p95) against the < 50 ms target. */
+/** Every figure, median / p95 in ms. */
+export function detailLine(s: MeterStats): string {
+  const fmt = (x: LatencyStats | undefined) => (x ? `${Math.round(x.median)} / ${Math.round(x.p95)}` : '–');
+  return (
+    `app ${fmt(s.receiveToPaint)} · E→paint ${fmt(s.eventToPaint)} · T→paint ${fmt(s.tradeToPaint)} ms` +
+    (s.recoveryToPaint ? ` · recovery ${fmt(s.recoveryToPaint)} (n=${s.recoveryToPaint.count})` : '') +
+    (s.clockErrorMs !== undefined ? ` · clock ±${Math.round(s.clockErrorMs)}` : '')
+  );
+}
+
 function level(ms: number | undefined): 'none' | 'good' | 'ok' | 'slow' {
   if (ms === undefined) return 'none';
   if (ms < 50) return 'good';

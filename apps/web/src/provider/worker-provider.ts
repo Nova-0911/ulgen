@@ -7,6 +7,7 @@ import type { FrameBatcher } from '../feed/frame-batcher.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
 import type { BarColumns } from '../protocol.ts';
 import { savedTimeframe } from '../prefs.ts';
+import { assetName } from './asset-names.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 
 /**
@@ -122,7 +123,8 @@ export class WorkerProvider implements DataProvider {
 }
 
 function describe(m: SymbolMeta): string {
-  return m.kind === 'commodity' ? `${m.base} / ${m.quote} perpetual (TradFi)` : `${m.base} / ${m.quote} perpetual`;
+  const pair = `${assetName(m.base)} / ${assetName(m.quote)} perpetual`;
+  return m.kind === 'commodity' ? `${pair} (TradFi)` : pair;
 }
 
 function parseTf(timeframe: string): Timeframe {

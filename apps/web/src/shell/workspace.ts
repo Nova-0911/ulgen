@@ -13,6 +13,7 @@ import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watch
 import { savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
+import { formatPrice } from '../panels/watchlist/format.ts';
 import { fitilTheme } from './theme.ts';
 
 let registered = false;
@@ -48,7 +49,7 @@ function registerContributions(): void {
       strip.className = 'fitil-status';
       const meter = document.createElement('span');
       meter.className = 'fitil-latency';
-      meter.title =
+      const help =
         'Rolling median / p95 over 30 s, in ms. app = our worker receiving the message → pixels (local clock, exact; target < 50). ' +
         'E = Binance event time, T = trade time (both include the network and depend on the Binance clock offset, whose error is ± half the round trip). ' +
         'paint = after the next frame rendered. recovery = trades held while reconnecting or gap-filling (REST round trip), shown apart from the live pipeline.';
@@ -62,9 +63,9 @@ function registerContributions(): void {
       attribution.rel = 'noopener';
       attribution.textContent = 'Charts by Vela';
       strip.append(attribution, meter, status);
-      const unmountMeter = latency.mount(meter);
+      const unmountMeter = latency.mount(meter, help);
       const offStatus = client.on('status', (s) => {
-        status.textContent = s.state === 'live' ? '● live' : `○ ${s.state}`;
+        status.textContent = s.state === 'live' ? 'Live' : s.state.charAt(0).toUpperCase() + s.state.slice(1);
         status.dataset.state = s.state;
       });
       const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
@@ -123,6 +124,9 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     upColor: BRAND.colors.up,
     downColor: BRAND.colors.down,
     watermark: false,
+    // Prices with thousands separators everywhere (axis, labels, legend), like other
+    // trading terminals; Vela's own axis labels are ungrouped.
+    formatters: { price: (value, ctx) => (ctx.mode === 'price' ? formatPrice(value, ctx.decimals) : ctx.fallback()) },
     animations: { intro: false },
     providers: { binance: () => provider },
     topbar: { left: ['fitil.about', 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, 'undo-redo', 'actions'] },

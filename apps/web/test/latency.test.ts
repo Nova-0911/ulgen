@@ -40,3 +40,16 @@ describe('RollingLatency', () => {
     expect(r.stats(0)).toBeUndefined();
   });
 });
+
+describe('detailLine', () => {
+  it('lists every figure as median / p95, with recovery and clock only when known', async () => {
+    const { detailLine } = await import('../src/latency/meter.ts');
+    const st = (median: number, p95: number, count = 10) => ({ median, p95, count });
+    expect(detailLine({ receiveToPaint: st(10.4, 14.6), eventToPaint: st(150, 400), tradeToPaint: st(160, 410) })).toBe(
+      'app 10 / 15 · E→paint 150 / 400 · T→paint 160 / 410 ms',
+    );
+    expect(detailLine({ recoveryToPaint: st(300, 700, 5), clockErrorMs: 120.4 })).toBe(
+      'app – · E→paint – · T→paint – ms · recovery 300 / 700 (n=5) · clock ±120',
+    );
+  });
+});
