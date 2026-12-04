@@ -50,7 +50,7 @@ function openAbout(ctx: WidgetContext): void {
         body.append(el);
       };
       p(`<strong>${BRAND.name}</strong> is a free, open source charting terminal for crypto traders. Market data goes straight from Binance to your browser.`);
-      p('Licensed under the GNU Affero General Public License v3.0 or later.');
+      p(`Licensed under the GNU Affero General Public License v3.0 or later. Source code: <a href="${BRAND.repository}" target="_blank" rel="noopener">${BRAND.repository.replace('https://', '')}</a>.`);
       p('Charts by <a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a> (Apache-2.0). ' +
         'Other components and their licenses: <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">third-party notices</a>.');
       p('Not investment advice. Trading derivatives carries a high risk of loss.');

@@ -4,6 +4,8 @@
 export const BRAND = {
   name: 'Ülgen',
   slug: 'ulgen',
+  /** Public source code (AGPL-3.0 §13: network users get a link to it). */
+  repository: 'https://github.com/Nova-0911/ulgen',
   colors: {
     /** Sunrise orange: the first light over the horizon. */
     accent: '#ff8a3d',
