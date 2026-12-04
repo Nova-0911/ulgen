@@ -37,6 +37,8 @@ export const EVERY_MIN_INTERVAL_MS = 1_000;
 
 export const priceAlertSchema = z.object({
   id: z.string().min(1).max(64),
+  /** Absent on alerts saved before indicator alerts existed. */
+  kind: z.literal('price').optional(),
   /** Bare venue ticker, e.g. BTCUSDT. */
   symbol: z.string().regex(/^[A-Z0-9]{2,32}$/),
   condition: z.enum(ALERT_CONDITIONS),
