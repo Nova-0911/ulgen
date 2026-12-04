@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import type { EngineCapabilities } from '@luxalgo/vela/plugin';
+import { registerDefaultEngine } from '@luxalgo/vela/plugin';
+import { LazyEngine } from './lazy-engine.ts';
+
+/** What `PineWorkerEngine` declares (vela-pinets 0.3.6); test/pine-engine.test.ts keeps them in step. */
+export const PINE_CAPABILITIES: EngineCapabilities = { streaming: true, visibleRange: true, inputs: true, props: true };
+
+/** Loads the Pine addon (PineTS and its inlined worker): its own chunk, fetched on the first script. */
+export async function loadPineEngine(): Promise<import('@luxalgo/vela/plugin').ScriptingEngine> {
+  const { PineWorkerEngine } = await import('@luxalgo/vela-pinets');
+  return new PineWorkerEngine();
+}
+
+/**
+ * Pine for every chart, scripts computed in a Web Worker (one per chart). The engine
+ * itself loads only when the first script is added, so startup never pays for it.
+ */
+export function registerPine(): void {
+  registerDefaultEngine('pine', () => new LazyEngine('pine', { ...PINE_CAPABILITIES }, loadPineEngine));
+}

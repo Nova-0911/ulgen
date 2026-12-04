@@ -7,6 +7,7 @@ import { registerIcon, registerRendererDefaults, registerWidgetAction, registerW
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
 import { registerOrderFlow } from '../panels/orderflow/register.ts';
+import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
@@ -24,6 +25,7 @@ function registerContributions(): void {
   // Never remove both.
   registerRendererDefaults({ attribution: false });
   registerIcon('fitil-logo', LOGO_ICON_SVG);
+  registerPine();
   registerWatchlist();
   registerOrderFlow();
   registerWidgetAction({

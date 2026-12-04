@@ -14,17 +14,19 @@
     "@fitil/core": "workspace:*",
     "@fitil/exchanges": "workspace:*",
     "@luxalgo/vela": "^0.11.0",
+    "@luxalgo/vela-pinets": "0.3.6",
+    "pinets": "0.13.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.13.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.1",
-    "@types/node": "^22.13.0"
+    "vite": "^8.4.1"
   }
 }

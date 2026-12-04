@@ -112,6 +112,8 @@ Pine Worker   PineTS indicator computation (vela-pinets worker mode)
 
 The Data Worker feeds Vela through a \*\*`DataProvider`\*\* (`apps/web/src/provider/worker-provider.ts`); `VelaWorkspace` takes providers, not a raw `MarketDataFeed`. Messages between worker and main thread are typed, batched per animation frame, and use transferables where it helps.
 
+The Pine addon (PineTS and its inlined worker, ~490 kB gzip) never loads at startup: `registerDefaultEngine` gets a `LazyEngine` (`apps/web/src/pine/`) that imports `@luxalgo/vela-pinets` on the first script's `prepare`. Its `capabilities` are pinned to the real engine's by a test; update both when the addon changes. Vela already ships ~30 native indicators (MA, RSI, MACD, BB, VWAP, ATR, Stoch, Supertrend, Ichimoku…), so Pine is for user scripts and for what the natives lack. `pinets` and the addon are AGPL-3.0-only (see THIRD_PARTY_NOTICES).
+
 In production builds `index.html` starts the Data Worker from an inline script before any app code loads (`apps/web/vite.config.ts`), so its WebSocket and first history request run while the bundles download, and its data never waits on a busy main thread.
 
 Charts always use the prefixed symbol (`binance:BTCUSDT`): Vela resolves a bare ticker only after `listSymbols()` has built its index, and the symbol list (exchangeInfo, cached in IndexedDB by the worker) downloads only after the first chart has its data. Background downloads in the worker wait for that startup gate.

@@ -38,6 +38,12 @@ importers:
       '@luxalgo/vela':
         specifier: ^0.11.0
         version: 0.11.0
+      '@luxalgo/vela-pinets':
+        specifier: 0.3.6
+        version: 0.3.6(@luxalgo/vela@0.11.0)(pinets@0.13.1)
+      pinets:
+        specifier: 0.13.1
+        version: 0.13.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -116,6 +122,12 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@luxalgo/vela-pinets@0.3.6':
+    resolution: {integrity: sha512-5igWB/2XyEroCw0d2/4mTrP3eOE/k9PAIm9Zb3mTKqg8RVjW/dAEHYLzZC6Gj592bgES0NhtD1TIpXOTWYtNug==}
+    peerDependencies:
+      '@luxalgo/vela': ^0.7.7 || ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0
+      pinets: '>=0.13.0'
 
   '@luxalgo/vela-ui@0.4.6':
     resolution: {integrity: sha512-dPBeS89iBiqp+UunBhDLPW4d9yFx7yJv1zgmgHq79uQq89xPxaPd1S+VAsLHKENar0EHUjW25Y2fuGXSAdEcbg==}
@@ -598,9 +610,22 @@ packages:
   '@zag-js/vanilla@1.49.0':
     resolution: {integrity: sha512-vYPrXI/nwTFw48ZBslF/JraPpD2pMFH8tcxLmTw00/ynVn6UJDTvJYCyfizL/2aFQ/FXTiqq+VBG8GcnpwWOeg==}
 
+  acorn-walk@8.3.5:
+    resolution: {integrity: sha512-HEHNfbars9v4pgpW6SO1KSPkfoS0xVOM/9UzkJltjlsHZmJasxg8aXkuZa7SMf8vKGIBhpUsPluQSqhJFCqebw==}
+    engines: {node: '>=0.4.0'}
+
+  acorn@8.19.0:
+    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
+
+  astring@1.9.0:
+    resolution: {integrity: sha512-LElXdjswlqjWrPpJFg1Fx4wpkOCxj1TDHlSV4PlaRxHGWko024xICaa97ZkMfs6DRKlCguiAI+rbXv5GWwXIkg==}
+    hasBin: true
 
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
@@ -749,6 +774,9 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  pinets@0.13.1:
+    resolution: {integrity: sha512-iBIWiuapykqPHHg0EFByRFpuwHX17etDoFN8HNsG7Idqd5fwjawkl7Fxb3Y2dAJSiXniluJHrD+NFLrAdDj2Ow==}
 
   playwright-core@1.65.2:
     resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
@@ -958,6 +986,11 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@luxalgo/vela-pinets@0.3.6(@luxalgo/vela@0.11.0)(pinets@0.13.1)':
+    dependencies:
+      '@luxalgo/vela': 0.11.0
+      pinets: 0.13.1
 
   '@luxalgo/vela-ui@0.4.6':
     dependencies:
@@ -1394,7 +1427,15 @@ snapshots:
       '@zag-js/types': 1.49.0
       '@zag-js/utils': 1.49.0
 
+  acorn-walk@8.3.5:
+    dependencies:
+      acorn: 8.19.0
+
+  acorn@8.19.0: {}
+
   assertion-error@2.0.1: {}
+
+  astring@1.9.0: {}
 
   chai@6.3.0: {}
 
@@ -1491,6 +1532,12 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  pinets@0.13.1:
+    dependencies:
+      acorn: 8.19.0
+      acorn-walk: 8.3.5
+      astring: 1.9.0
 
   playwright-core@1.65.2: {}
 
