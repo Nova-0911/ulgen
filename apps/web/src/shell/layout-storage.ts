@@ -79,6 +79,15 @@ function writeJson(store: Store | undefined, key: string, value: unknown): void 
   }
 }
 
+/** JSON with object keys sorted: equal for equal values, whatever the key order (jsonb reorders). */
+export function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 /** Splits Vela's document into the layout's part and the shared preferences. */
 export function splitState(doc: LayoutState): { state: LayoutState; prefs: Prefs } {
   const state: LayoutState = { ...doc };
@@ -160,6 +169,9 @@ export class LayoutStorage {
         if (!parsed.success) return;
         const { state, prefs } = splitState(parsed.data);
         writeJson(this.store, VELA_PREFS_KEY, prefs);
+        // A write that changes nothing (Vela re-saving an applied document) is not an
+        // edit: the version stays, so synced devices do not bounce it back and forth.
+        if (stableJson(state) === stableJson(this.active.state)) return;
         this.active = { ...this.active, updatedAt: this.now(), state };
         writeJson(this.store, ACTIVE_LAYOUT_KEY, this.active);
         this.emit();

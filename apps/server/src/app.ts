@@ -5,6 +5,8 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { BRAND } from '@ulgen/core';
 import { type AlertRoutesDeps, registerAlertRoutes } from './alerts/routes.ts';
 import { registerAuth, sameOriginOnly } from './auth/routes.ts';
+import { registerLayoutRoutes } from './layouts/routes.ts';
+import { LayoutStore } from './layouts/store.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 
@@ -23,6 +25,7 @@ export function buildApp({ config, db, auth, alerts }: AppDeps): FastifyInstance
     logger: { level: config.LOG_LEVEL },
     // Behind Caddy: the client address comes from X-Forwarded-For.
     trustProxy: config.NODE_ENV === 'production',
+    // A layout may be 1 MB of JSON, plus its envelope.
     bodyLimit: 1_100_000,
   });
 
@@ -30,6 +33,7 @@ export function buildApp({ config, db, auth, alerts }: AppDeps): FastifyInstance
   app.addHook('onRequest', sameOriginOnly(config));
   registerAuth(app, { config, db, ...auth });
   if (alerts) registerAlertRoutes(app, { db, ...alerts });
+  registerLayoutRoutes(app, { db, store: new LayoutStore(db) });
 
   app.get('/api/health', async (_req, reply) => {
     try {

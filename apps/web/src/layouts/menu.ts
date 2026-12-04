@@ -16,6 +16,8 @@ import { afterFirstPaint } from '../startup.ts';
 import { askText } from '../ui/ask-text.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { LayoutLibrary, MAX_LAYOUT_FILE_BYTES, layoutFile, layoutMarket, parseLayoutFile } from './library.ts';
+import { LayoutSync, httpLayoutApi } from './sync.ts';
+import { accountUser, onAccountChange } from '../account/register.ts';
 
 export const LAYOUT_ACTION = 'ulgen.layout';
 
@@ -29,27 +31,30 @@ export const library = new LayoutLibrary(idb);
 type ApplyState = Parameters<VelaWorkspace['applyState']>[0];
 
 let workspace: VelaWorkspace | undefined;
+let sync: LayoutSync | undefined;
 let menu: DropdownMenu | undefined;
 
 /** Mirrors every write of the open layout into the library, a second after the last one. */
 function mirror(): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let next: Layout | undefined;
-  const flush = (): void => {
+  const flush = (): Promise<void> => {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    if (next) void library.put(next);
+    const l = next;
     next = undefined;
+    return l ? library.put(l) : Promise.resolve();
   };
   layouts.onWrite((l) => {
     next = l;
     if (timer !== undefined) clearTimeout(timer);
-    timer = setTimeout(flush, 1_000);
+    timer = setTimeout(() => void flush(), 1_000);
   });
+  // Leaving the page: save, and send what the account server has not seen yet.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') void flush().then(() => sync?.flush());
   });
-  addEventListener('pagehide', flush);
+  addEventListener('pagehide', () => void flush());
 }
 
 /** Writes the shell's current state now (Vela debounces its own writes) and saves it. */
@@ -78,6 +83,20 @@ async function switchTo(layout: Layout): Promise<void> {
   const tf = market?.timeframe ? fromVelaTimeframe(market.timeframe) : undefined;
   if (tf) saveTimeframe(tf);
   await library.put(layouts.current());
+  refreshLabel();
+}
+
+/** Shows a newer version of the open layout (from another device); nothing is saved first. */
+function replaceOpen(layout: Layout): void {
+  const ws = workspace;
+  if (!ws) return;
+  for (const h of ws.active.chart.indicators()) if (h.nativeType === undefined && h.language === 'pine') h.remove();
+  layouts.open(layout);
+  ws.applyState(layouts.document(layout) as unknown as ApplyState);
+  const market = firstChart(layout.state);
+  if (market?.symbol) saveSymbol(bareTicker(market.symbol));
+  const tf = market?.timeframe ? fromVelaTimeframe(market.timeframe) : undefined;
+  if (tf) saveTimeframe(tf);
   refreshLabel();
 }
 
@@ -308,6 +327,23 @@ export function bindLayouts(ws: VelaWorkspace): () => void {
     .then((l) => {
       if (!l) void library.put(layouts.current());
     });
+  sync ??= new LayoutSync({
+    library,
+    api: httpLayoutApi,
+    loggedIn: () => accountUser() != null,
+    current: () => layouts.current(),
+    applyOpen: replaceOpen,
+    adoptOpen: (copy) => {
+      layouts.open(copy);
+      refreshLabel();
+    },
+    notify: (m) => workspace?.toast(m, 'info'),
+  });
+  const offAccount = onAccountChange(() => void sync?.pull());
+  const onVisible = (): void => {
+    if (document.visibilityState === 'visible') void sync?.pull();
+  };
+  document.addEventListener('visibilitychange', onVisible);
   const save = (): void => void saveNow().then(() => ws.toast('Layout saved', 'success'));
   // Vela's keymap sees keys only while the chart has focus; Ctrl+S must work anywhere on
   // the page and never open the browser's "save page" dialog. Caught first (capture on
@@ -322,6 +358,8 @@ export function bindLayouts(ws: VelaWorkspace): () => void {
   const offKey = ws.keymap.register({ id: 'layout.save', keys: 'mod+s', label: 'Save layout', category: 'Layouts', run: save });
   return () => {
     removeEventListener('keydown', onKey, true);
+    document.removeEventListener('visibilitychange', onVisible);
+    offAccount();
     offKey();
   };
 }

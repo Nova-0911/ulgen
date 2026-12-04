@@ -68,6 +68,21 @@ describe('layout storage', () => {
     expect(new LayoutStorage(deps(s)).current()).toMatchObject({ id: 'x', name: 'Swing' });
   });
 
+  it('keeps the version when a write changes nothing, whatever the key order', () => {
+    let t = 1000;
+    const ls = new LayoutStorage({ store: store(), now: () => t, newId: () => 'x' });
+    const writes: number[] = [];
+    ls.onWrite((l) => writes.push(l.updatedAt));
+    ls.adapter().set('k', JSON.stringify({ version: 1, layout: '1', charts: [chart] }));
+    t = 2000;
+    // The same document with its keys in another order (as jsonb returns it).
+    ls.adapter().set('k', JSON.stringify({ charts: [{ timeframe: '5', drawings: chart.drawings, symbol: chart.symbol, id: 'c1' }], layout: '1', version: 1 }));
+    expect(ls.current().updatedAt).toBe(1000);
+    t = 3000;
+    ls.adapter().set('k', JSON.stringify({ version: 1, layout: '1', charts: [{ ...chart, timeframe: '15' }] }));
+    expect(writes).toEqual([1000, 3000]);
+  });
+
   it('ignores malformed or blocked storage', () => {
     const bad = store({ [ACTIVE_LAYOUT_KEY]: '{oops', [VELA_PREFS_KEY]: '[1]' });
     const doc = parse(new LayoutStorage(deps(bad)).adapter().get('k'));

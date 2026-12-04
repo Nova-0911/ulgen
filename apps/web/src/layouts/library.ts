@@ -50,8 +50,11 @@ export function layoutMarket(layout: Layout): string | undefined {
   return `${ticker} · ${fromVelaTimeframe(timeframe) ?? timeframe}`;
 }
 
+export type LibraryChange = { readonly kind: 'put'; readonly layout: Layout } | { readonly kind: 'remove'; readonly id: string };
+
 export class LayoutLibrary {
   private readonly kv: KvStore;
+  private readonly listeners = new Set<(change: LibraryChange) => void>();
   private loaded: Promise<Layout[]> | undefined;
   private writing: Promise<void> = Promise.resolve();
 
@@ -76,6 +79,7 @@ export class LayoutLibrary {
     else all.push(layout);
     if (all.length > MAX_LAYOUTS) all.sort((a, b) => b.updatedAt - a.updatedAt).length = MAX_LAYOUTS;
     await this.save(all);
+    this.emit({ kind: 'put', layout });
   }
 
   async remove(id: string): Promise<void> {
@@ -84,6 +88,17 @@ export class LayoutLibrary {
     if (i < 0) return;
     all.splice(i, 1);
     await this.save(all);
+    this.emit({ kind: 'remove', id });
+  }
+
+  /** Called after every put and remove. */
+  onChange(fn: (change: LibraryChange) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(change: LibraryChange): void {
+    for (const fn of this.listeners) fn(change);
   }
 
   /** A name not yet taken: `base`, else `base 2`, `base 3`… */
