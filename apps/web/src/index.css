@@ -136,3 +136,7 @@ body { background: #0e1116; color: #d6dbe3; }
 .fitil-card-grid dd { margin: 1px 0 0; color: var(--vela-fg-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fitil-card-wide { grid-column: 1 / -1; }
 .fitil-card-muted { color: var(--vela-fg-muted); }
+.fitil-about { max-width: 420px; font-size: 13px; line-height: 1.5; color: var(--vela-fg); }
+.fitil-about p { margin: 0 0 10px; }
+.fitil-about p:last-child { margin-bottom: 0; color: var(--vela-fg-muted); font-size: 12px; }
+.fitil-about a { color: var(--vela-accent); }

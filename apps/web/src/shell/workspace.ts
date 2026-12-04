@@ -3,7 +3,7 @@
 import { BRAND, tfToMs } from '@fitil/core';
 import type { Vela } from '@luxalgo/vela';
 import { clockCorrection } from '@luxalgo/vela';
-import { registerIcon, registerRendererDefaults, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
+import { registerIcon, registerRendererDefaults, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
 import { ORDERFLOW_PANEL, registerOrderFlow } from '../panels/orderflow/register.ts';
@@ -12,9 +12,11 @@ import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
+import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
 import { formatPrice } from '../panels/watchlist/format.ts';
 import { fitilTheme } from './theme.ts';
+import { VELA_PREFS_KEY, velaPrefsStorage } from './vela-prefs.ts';
 
 let registered = false;
 
@@ -32,15 +34,7 @@ function registerContributions(): void {
   registerPineEditor();
   registerWatchlist();
   registerOrderFlow();
-  registerWidgetAction({
-    id: 'fitil.about',
-    target: 'topbar',
-    label: BRAND.name,
-    icon: 'fitil-logo',
-    iconOnly: true,
-    run: (ctx) =>
-      ctx.toast(`${BRAND.name}: open source (AGPL-3.0). Charts by Vela (Apache-2.0); see /THIRD_PARTY_NOTICES.txt.`, 'info'),
-  });
+  registerAppMenu('fitil-logo');
   // Status strip under the bottom bar: latency meter + connection state.
   registerWidgetAttachment({
     id: 'fitil.status',
@@ -132,10 +126,19 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
     // inspection panels (object tree, data window) anchored at the bottom.
     sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
-    topbar: { left: ['fitil.about', 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, 'undo-redo', 'actions'] },
+    topbar: {
+      left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, 'undo-redo', 'actions'],
+      // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.
+      right: ['actions', 'alerts', 'screenshot', SETTINGS_ACTION, 'fullscreen'],
+    },
+    // Only the shared preferences (timeframe chips, starred drawing tools) persist for
+    // now, through our own adapter; full layouts come with Phase 1 step 7.
+    persist: VELA_PREFS_KEY,
+    storage: velaPrefsStorage(),
   });
 
   (globalThis as { fitil?: Record<string, unknown> }).fitil!.workspace = ws; // console/perf access
+  bindAppMenu(ws);
 
   // First pixels of candles: Vela's load:end with bars (ready() may resolve later).
   const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
