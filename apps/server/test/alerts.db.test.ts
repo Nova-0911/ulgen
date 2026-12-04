@@ -14,9 +14,13 @@ import { createDb, type Db, migrate } from '../src/db.ts';
 import type { Message } from '../src/notifier/telegram.ts';
 
 const url = process.env.DATABASE_URL;
+const KLINE_START = Math.floor(Date.now() / 60_000) * 60_000 - 4 * 60_000;
 const ORIGIN = 'https://ulgen.test';
 // Not `test-…`: the auth test, running alongside, deletes those users.
 const NAME = 'alerts-db-test';
+
+let tradeId = 0;
+const trade = (price: number, time: number) => ({ id: ++tradeId, price, qty: 1, time, isBuyerMaker: false });
 
 const alert = (over: Partial<PriceAlert> = {}): PriceAlert & { updatedAt: number } => ({
   id: 'a1',
@@ -47,6 +51,11 @@ describe.skipIf(!url)('server alerts (database)', () => {
     const store = new AlertStore(db);
     service = new AlertService({
       store,
+      // Four closed 1m bars ending below their 3-bar SMA (10, 10, 10, 9).
+      sources: {
+        klines: async () => [10, 10, 10, 9].map((c, i) => ({ time: KLINE_START + i * 60_000, open: c, high: c, low: c, close: c, volume: 1, buyVolume: 1, sellVolume: 0, trades: 1 })),
+        bars1s: async () => [],
+      },
       notify: (m) => {
         sent.push(m);
         m.done?.('sent');
@@ -101,10 +110,10 @@ describe.skipIf(!url)('server alerts (database)', () => {
     await call('PUT', '/api/alerts/b1', alert({ id: 'b1', symbol: 'ETHUSDT', price: 2_000, message: 'take profit', updatedAt: now }));
     expect(symbolSets.at(-1)).toContain('ETHUSDT');
 
-    service.onTrade('ETHUSDT', 1_990, now);
-    service.onTrade('ETHUSDT', 2_001.5, now + 10);
-    service.onTrade('ETHUSDT', 1_990, now + 20);
-    service.onTrade('ETHUSDT', 2_002, now + 30);
+    service.onTrade('ETHUSDT', trade(1_990, now));
+    service.onTrade('ETHUSDT', trade(2_001.5, now + 10));
+    service.onTrade('ETHUSDT', trade(1_990, now + 20));
+    service.onTrade('ETHUSDT', trade(2_002, now + 30));
     await vi.waitFor(async () => {
       const l = (await call('GET', '/api/alerts/log')).json().log;
       expect(l).toHaveLength(1);
@@ -119,5 +128,33 @@ describe.skipIf(!url)('server alerts (database)', () => {
       expect(b1.status).toBe('triggered');
     });
     expect(symbolSets.at(-1)).not.toContain('ETHUSDT');
+  });
+
+  it('fires an indicator alert on the forming bar and says so in words', async () => {
+    const now = Date.now();
+    const res = await call('PUT', '/api/alerts/ind1', {
+      id: 'ind1',
+      kind: 'indicator',
+      symbol: 'SOLUSDT',
+      timeframe: '1m',
+      rule: { type: 'price-ma', ma: { ma: 'sma', length: 3 }, condition: 'crosses-up' },
+      trigger: 'intrabar',
+      frequency: 'once',
+      sound: 'chime',
+      createdAt: now,
+      status: 'active',
+      updatedAt: now,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(symbolSets.at(-1)).toContain('SOLUSDT');
+    await service.idle(); // klines warm-up
+    const before = sent.length;
+    service.onTrade('SOLUSDT', trade(20, Date.now()));
+    await vi.waitFor(() => expect(sent.length).toBe(before + 1));
+    expect(sent.at(-1)!.text).toBe('🔔 SOLUSDT 1m Price crossed up SMA(3)\nPrice: 20.0');
+    await vi.waitFor(async () => {
+      const a = (await call('GET', '/api/alerts')).json().alerts.find((x: { id: string }) => x.id === 'ind1');
+      expect(a.status).toBe('triggered');
+    });
   });
 });

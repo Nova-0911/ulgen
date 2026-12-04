@@ -22,8 +22,8 @@ export interface CollectorDeps {
   readonly store: BarStore;
   readonly logger: Logger;
   readonly now?: () => number;
-  /** Every live trade's price, for the alert engine. */
-  readonly onTrade?: (symbol: string, price: number, time: number) => void;
+  /** Every live trade, for the alert engines. */
+  readonly onTrade?: (symbol: string, trade: Trade) => void;
 }
 
 /** Bar slots back from the newest that still accept late trades and gap fills. */
@@ -178,7 +178,7 @@ export class Collector {
     a.live = this.deps.adapter.streamTrades(symbol, lastId, {
       onTrade: (trade) => {
         this.ingest(a, trade);
-        this.deps.onTrade?.(symbol, trade.price, trade.time);
+        this.deps.onTrade?.(symbol, trade);
       },
       onGapFill: (trades) => {
         for (const t of trades) this.ingest(a, t);

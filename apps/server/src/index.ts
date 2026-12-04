@@ -33,7 +33,13 @@ async function main(): Promise<void> {
 
   // Archived: the default watchlist plus every symbol with an active alert.
   let collector: Collector | undefined;
+  const binance = nodeBinance(logger);
+  const bars = pgBarStore(db);
   const service = new AlertService({
+    sources: {
+      klines: (symbol, tf, limit) => binance.fetchKlines(symbol, tf, { limit }),
+      bars1s: (symbol, from, to) => bars.range(symbol, from, to),
+    },
     store: alertStore,
     ...(notifier ? { notify: (m) => notifier.send(m) } : {}),
     ...(config.DEV_LOGIN && config.DEV_TELEGRAM_CHAT_ID ? { devChatId: config.DEV_TELEGRAM_CHAT_ID } : {}),
@@ -44,10 +50,10 @@ async function main(): Promise<void> {
     logger,
   });
   collector = new Collector({
-    adapter: nodeBinance(logger),
-    store: pgBarStore(db),
+    adapter: binance,
+    store: bars,
     logger,
-    onTrade: (symbol, price, time) => service.onTrade(symbol, price, time),
+    onTrade: (symbol, trade) => service.onTrade(symbol, trade),
   });
 
   app = buildApp({
@@ -72,6 +78,7 @@ async function main(): Promise<void> {
     closing = true;
     app.log.info(`${signal}: shutting down`);
     await app.close();
+    service.stop();
     await collector.stop();
     await notifier?.idle();
     await db.end();

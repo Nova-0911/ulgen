@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { priceAlertSchema } from '@ulgen/alerts';
+import { alertSchema } from '@ulgen/alerts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/routes.ts';
@@ -23,7 +23,7 @@ export interface AlertRoutesDeps {
 const MAX_CLOCK_LEAD_MS = 60_000;
 
 const idParam = z.object({ id: z.string().min(1).max(64) });
-const putBody = priceAlertSchema.extend({ updatedAt: z.number().int().nonnegative() });
+const putBody = alertSchema.and(z.object({ updatedAt: z.number().int().nonnegative() }));
 const deleteQuery = z.object({ at: z.coerce.number().int().nonnegative() });
 
 /** A user's alerts: list, store one, delete one, recent firings. */

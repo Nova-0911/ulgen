@@ -1,18 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { AlertEngine, type AlertEvent, type PriceAlert, describeFiring } from '@ulgen/alerts';
-import { formatPrice } from '@ulgen/core';
+import {
+  type Alert,
+  AlertEngine,
+  type AlertEvent,
+  IndicatorAlertEngine,
+  type IndicatorEvent,
+  MAX_HISTORY_BARS,
+  describeFiring,
+  describeIndicatorFiring,
+  isIndicatorAlert,
+  isPriceAlert,
+} from '@ulgen/alerts';
+import { formatPrice, type Trade } from '@ulgen/core';
 import type { Logger } from '@ulgen/exchanges';
 import type { Message } from '../notifier/telegram.ts';
+import { SeriesFeed, type SeriesSources } from './series.ts';
 import type { AlertStore, Delivery } from './store.ts';
 
 /**
- * Price alerts on the server: the shared engine (packages/alerts, the browser's own)
- * evaluates every user's active alerts on the collector's live trades. A firing is
+ * Alerts on the server. Price alerts: the shared engine (packages/alerts, the
+ * browser's own) on the collector's live trades. Indicator alerts: the indicator
+ * engine on bar series built from klines or the 1 s archive plus the same trades
+ * (series.ts). A firing is
  * logged and sent to the user's Telegram chat; an alert that finished (fired once,
  * expired) is marked so on every device at the next sync.
  *
- * Only price rules run here. User Pine never runs on the server (remote code execution).
+ * Only price rules and our own indicators run here. User Pine never runs on the
+ * server (remote code execution).
  */
 
 export interface AlertServiceDeps {
@@ -22,15 +37,29 @@ export interface AlertServiceDeps {
   /** Development only: where alerts of accounts without Telegram go. */
   readonly devChatId?: string;
   readonly priceDecimals: (symbol: string) => number | undefined;
+  /** History for indicator series. */
+  readonly sources: SeriesSources;
+  /** A firing, for the user's open tabs (the event stream). */
+  readonly onFired?: (userId: string, event: FiredEvent) => void;
   /** The set of symbols with active alerts changed. */
   readonly onSymbols: (symbols: readonly string[]) => void;
   readonly logger: Logger;
   readonly now?: () => number;
 }
 
+/** What an open tab hears about a firing. */
+export interface FiredEvent {
+  readonly alertId: string;
+  readonly kind: 'price' | 'indicator';
+  readonly symbol: string;
+  readonly text: string;
+  readonly price: number;
+  readonly time: number;
+}
+
 interface Owned {
   readonly userId: string;
-  readonly alert: PriceAlert;
+  readonly alert: Alert;
 }
 
 const keyOf = (userId: string, id: string) => `${userId}:${id}`;
@@ -40,12 +69,22 @@ export class AlertService {
   private readonly now: () => number;
   private readonly owned = new Map<string, Owned>();
   private readonly engine: AlertEngine;
+  private readonly indicators: IndicatorAlertEngine;
+  private readonly feed: SeriesFeed;
   private symbolsKey = '';
 
   constructor(deps: AlertServiceDeps) {
     this.deps = deps;
     this.now = deps.now ?? Date.now;
     this.engine = new AlertEngine({ post: (e) => void this.onEvent(e), now: this.now });
+    this.indicators = new IndicatorAlertEngine({ post: (e) => void this.onEvent(e) });
+    this.feed = new SeriesFeed({
+      sources: deps.sources,
+      sink: this.indicators,
+      logger: deps.logger,
+      historyBars: MAX_HISTORY_BARS,
+      now: this.now,
+    });
   }
 
   async load(): Promise<void> {
@@ -54,7 +93,7 @@ export class AlertService {
   }
 
   /** A user's alert changed (or was deleted: `undefined`). */
-  apply(userId: string, id: string, alert: PriceAlert | undefined): void {
+  apply(userId: string, id: string, alert: Alert | undefined): void {
     const key = keyOf(userId, id);
     if (alert && alert.status === 'active') this.owned.set(key, { userId, alert });
     else this.owned.delete(key);
@@ -62,18 +101,32 @@ export class AlertService {
   }
 
   /** Every live trade of the collector. */
-  onTrade(symbol: string, price: number, time: number): void {
-    this.engine.onTrade(symbol, price, time);
+  onTrade(symbol: string, trade: Trade): void {
+    this.engine.onTrade(symbol, trade.price, trade.time);
+    this.feed.onTrade(symbol, trade);
   }
 
+  /** Symbols with active alerts of either kind. */
   symbols(): string[] {
-    return this.engine.symbols();
+    return [...new Set([...this.engine.symbols(), ...this.indicators.series().map((s) => s.symbol)])].sort();
+  }
+
+  /** Waits for indicator warm-ups (tests). */
+  idle(): Promise<void> {
+    return this.feed.idle();
+  }
+
+  stop(): void {
+    this.feed.stop();
   }
 
   private refresh(): void {
-    // The engine's ids must be unique across users: it sees `user:id`.
-    this.engine.set([...this.owned].map(([key, o]) => ({ ...o.alert, id: key })));
-    const symbols = this.engine.symbols().sort();
+    // The engines' ids must be unique across users: they see `user:id`.
+    const all = [...this.owned].map(([key, o]) => ({ ...o.alert, id: key }));
+    this.engine.set(all.filter(isPriceAlert));
+    this.indicators.set(all.filter(isIndicatorAlert));
+    this.feed.set(this.indicators.series());
+    const symbols = this.symbols();
     const k = symbols.join(',');
     if (k !== this.symbolsKey) {
       this.symbolsKey = k;
@@ -81,7 +134,7 @@ export class AlertService {
     }
   }
 
-  private async onEvent(e: AlertEvent): Promise<void> {
+  private async onEvent(e: AlertEvent | IndicatorEvent): Promise<void> {
     const o = this.owned.get(e.id);
     if (!o) return;
     const { userId, alert } = o;
@@ -94,7 +147,17 @@ export class AlertService {
       }
       if (e.done) this.apply(userId, alert.id, undefined);
       const decimals = this.deps.priceDecimals(alert.symbol);
-      const text = describeFiring(alert, decimals);
+      const text = isIndicatorAlert(alert)
+        ? describeIndicatorFiring(alert, 'value' in e ? e.value : undefined)
+        : describeFiring(alert, decimals);
+      this.deps.onFired?.(userId, {
+        alertId: alert.id,
+        kind: isIndicatorAlert(alert) ? 'indicator' : 'price',
+        symbol: alert.symbol,
+        text,
+        price: e.price,
+        time: e.time,
+      });
       const chat = await this.target(userId);
       const delivery: Delivery = !this.deps.notify || !chat ? 'none' : 'pending';
       const logId = await store.log({ userId, alertId: alert.id, symbol: alert.symbol, text, price: e.price, delivery });

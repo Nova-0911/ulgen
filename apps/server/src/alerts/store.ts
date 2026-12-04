@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type AlertStatus, type PriceAlert, priceAlertSchema } from '@ulgen/alerts';
+import { type Alert, type AlertStatus, alertSchema } from '@ulgen/alerts';
 import type { Db } from '../db.ts';
 
 /** A user's alert as stored: the rule plus when it last changed. */
 export interface StoredAlert {
   readonly userId: string;
-  readonly alert: PriceAlert & { readonly updatedAt: number };
+  readonly alert: Alert & { readonly updatedAt: number };
 }
 
 export interface Tombstone {
@@ -17,7 +17,7 @@ export interface Tombstone {
 /** Alerts per user (deleted ones not counted). */
 export const MAX_ALERTS_PER_USER = 500;
 
-export type PutResult = { readonly ok: true } | { readonly ok: false; readonly reason: 'stale'; readonly current: PriceAlert | null } | { readonly ok: false; readonly reason: 'limit' };
+export type PutResult = { readonly ok: true } | { readonly ok: false; readonly reason: 'stale'; readonly current: Alert | null } | { readonly ok: false; readonly reason: 'limit' };
 
 export type Delivery = 'pending' | 'sent' | 'blocked' | 'failed' | 'none';
 
@@ -29,8 +29,8 @@ interface Row {
   deleted: boolean;
 }
 
-function toAlert(r: Row): (PriceAlert & { updatedAt: number }) | undefined {
-  const parsed = priceAlertSchema.safeParse(r.rule);
+function toAlert(r: Row): (Alert & { updatedAt: number }) | undefined {
+  const parsed = alertSchema.safeParse(r.rule);
   return parsed.success ? { ...parsed.data, updatedAt: Number(r.updated_at) } : undefined;
 }
 
@@ -42,9 +42,9 @@ export class AlertStore {
   }
 
   /** A user's alerts and deletions (for a device to merge). */
-  async list(userId: string): Promise<{ alerts: PriceAlert[]; deleted: Tombstone[] }> {
+  async list(userId: string): Promise<{ alerts: Alert[]; deleted: Tombstone[] }> {
     const r = await this.db.query<Row>('SELECT user_id, id, rule, updated_at, deleted FROM alerts WHERE user_id = $1', [userId]);
-    const alerts: PriceAlert[] = [];
+    const alerts: Alert[] = [];
     const deleted: Tombstone[] = [];
     for (const row of r.rows) {
       if (row.deleted) deleted.push({ id: row.id, updatedAt: Number(row.updated_at) });
@@ -71,7 +71,7 @@ export class AlertStore {
    * Stores `alert` unless the stored version is newer (then `stale` with that version).
    * The write and the check are one statement, so concurrent writers cannot interleave.
    */
-  async put(userId: string, alert: PriceAlert & { updatedAt: number }): Promise<PutResult> {
+  async put(userId: string, alert: Alert & { updatedAt: number }): Promise<PutResult> {
     const count = await this.db.query<{ n: string }>(
       'SELECT count(*) AS n FROM alerts WHERE user_id = $1 AND NOT deleted AND id <> $2',
       [userId, alert.id],
@@ -87,7 +87,7 @@ export class AlertStore {
     return { ok: false, reason: 'stale', current: await this.get(userId, alert.id) };
   }
 
-  async get(userId: string, id: string): Promise<PriceAlert | null> {
+  async get(userId: string, id: string): Promise<Alert | null> {
     const r = await this.db.query<Row>('SELECT user_id, id, rule, updated_at, deleted FROM alerts WHERE user_id = $1 AND id = $2', [userId, id]);
     const row = r.rows[0];
     return row && !row.deleted ? (toAlert(row) ?? null) : null;
