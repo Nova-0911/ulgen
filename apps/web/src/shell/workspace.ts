@@ -18,6 +18,8 @@ import { LOGO_ICON_SVG } from './brand.ts';
 import { bareTicker, formatPrice } from '../panels/watchlist/format.ts';
 import { ulgenTheme } from './theme.ts';
 import { layouts } from './layouts.ts';
+import { markFirstPaint } from '../startup.ts';
+import { registerPinePersistence } from '../layouts/pine-persistence.ts';
 
 let registered = false;
 
@@ -32,6 +34,7 @@ function registerContributions(): void {
   registerRendererDefaults({ attribution: false });
   registerIcon('ulgen-logo', LOGO_ICON_SVG);
   registerPine();
+  registerPinePersistence();
   registerPineEditor();
   registerWatchlist();
   registerOrderFlow();
@@ -147,6 +150,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
     if (bars === 0 || performance.getEntriesByName('ulgen:first-paint').length > 0) return;
     performance.mark('ulgen:first-paint');
+    markFirstPaint();
     console.info(`[ulgen] first paint ${Math.round(performance.now())} ms after navigation`);
     offFirstPaint();
   });

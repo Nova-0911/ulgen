@@ -2,13 +2,19 @@
 
 import type { EngineCapabilities } from '@luxalgo/vela/plugin';
 import { registerDefaultEngine } from '@luxalgo/vela/plugin';
+import { afterFirstPaint } from '../startup.ts';
 import { LazyEngine } from './lazy-engine.ts';
 
 /** What `PineWorkerEngine` declares (vela-pinets 0.3.6); test/pine-engine.test.ts keeps them in step. */
 export const PINE_CAPABILITIES: EngineCapabilities = { streaming: true, visibleRange: true, inputs: true, props: true };
 
-/** Loads the Pine addon (PineTS and its inlined worker): its own chunk, fetched on the first script. */
+/**
+ * Loads the Pine addon (PineTS and its inlined worker): its own chunk, fetched on the
+ * first script, and never before the first candles are painted (a saved layout's
+ * scripts are re-added while the chart is still loading).
+ */
 export async function loadPineEngine(): Promise<import('@luxalgo/vela/plugin').ScriptingEngine> {
+  await afterFirstPaint();
   const { PineWorkerEngine } = await import('@luxalgo/vela-pinets');
   return new PineWorkerEngine();
 }

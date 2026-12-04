@@ -275,7 +275,12 @@ export class PineEditor {
   /** The chart indicator this script runs as, if it is still on the chart. */
   private boundHandle(): IndicatorHandle | undefined {
     const id = this.bound.get(this.script.id);
-    return id === undefined ? undefined : this.host.chart.indicators().find((h) => h.id === id);
+    const all = this.host.chart.indicators();
+    if (id !== undefined) return all.find((h) => h.id === id);
+    // A script added in an earlier visit came back with its layout under the id we gave it.
+    const restored = all.find((h) => h.id.startsWith(`ulgen-pine-${this.script.id.slice(0, 8)}-`));
+    if (restored) this.bound.set(this.script.id, restored.id);
+    return restored;
   }
 
   private renderButton(): void {
