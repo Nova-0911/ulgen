@@ -189,3 +189,20 @@ body { background: #0e1116; color: #d6dbe3; }
 .ulgen-al-price { color: var(--vela-fg-bright); }
 .ulgen-al-clear { margin: 10px; padding: 4px 10px; border: 1px solid var(--vela-border); border-radius: 4px; background: none; color: var(--vela-fg-muted); font: inherit; cursor: pointer; }
 .ulgen-al-note { flex: none; margin: 0; padding: 8px 10px; border-top: 1px solid var(--vela-border); color: var(--vela-fg-muted); font-size: 11px; }
+
+/* Open layout dialog */
+.ulgen-ll { display: flex; flex-direction: column; gap: 8px; width: 420px; max-width: 80vw; font-size: 13px; color: var(--vela-fg); }
+.ulgen-ll > input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--vela-border); border-radius: 4px; background: var(--vela-bg); color: var(--vela-fg-bright); font: inherit; outline: none; }
+.ulgen-ll > input:focus { border-color: var(--vela-accent); }
+.ulgen-ll-list { max-height: 50vh; overflow-y: auto; }
+.ulgen-ll-row { display: flex; align-items: center; border-radius: 4px; }
+.ulgen-ll-row:hover { background: var(--vela-hover); }
+.ulgen-ll-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ulgen-ll-name { color: var(--vela-fg-bright); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulgen-ll-row[data-open] .ulgen-ll-name { color: var(--vela-accent); }
+.ulgen-ll-meta { color: var(--vela-fg-muted); font-size: 11px; }
+.ulgen-ll-del { width: 26px; height: 26px; margin-right: 4px; border: 0; border-radius: 3px; background: none; color: var(--vela-fg-muted); cursor: pointer; visibility: hidden; }
+.ulgen-ll-row:hover .ulgen-ll-del, .ulgen-ll-del:focus { visibility: visible; }
+.ulgen-ll-del:hover { color: var(--vela-down); }
+.ulgen-ll-empty { padding: 12px 8px; color: var(--vela-fg-muted); }
+.ulgen-af > input { width: 100%; box-sizing: border-box; }
