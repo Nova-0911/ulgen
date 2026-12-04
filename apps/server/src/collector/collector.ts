@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { type Bar, BarAggregator, type Trade } from '@ulgen/core';
+import type { ExchangeAdapter, LiveTrades, Logger, SymbolMeta } from '@ulgen/exchanges';
+import type { BarStore, SymbolBar } from './bar-store.ts';
+
+/**
+ * Archives 1 s bars of a changing set of symbols. Each symbol's trades go through the
+ * same aggregator the browser uses, so the archive and a chart built from the same
+ * trades agree to the last digit. The trade stream (packages/exchanges) reconnects,
+ * gap-fills by trade id and treats Binance's 24 h rotation as routine.
+ *
+ * Bars are written once a second: every bar that changed since the last write (the
+ * forming one, and any older one a late trade or a gap fill corrected). A write that
+ * fails is retried with the next one; nothing is dropped while the process lives.
+ */
+
+export type CollectorAdapter = Pick<ExchangeAdapter, 'listSymbols' | 'seedTrades' | 'streamTrades'>;
+
+export interface CollectorDeps {
+  readonly adapter: CollectorAdapter;
+  readonly store: BarStore;
+  readonly logger: Logger;
+  readonly now?: () => number;
+  /** Every live trade's price, for the alert engine. */
+  readonly onTrade?: (symbol: string, price: number, time: number) => void;
+}
+
+/** Bar slots back from the newest that still accept late trades and gap fills. */
+const RETAIN_BARS = 300;
+/** After a restart, the archive is rebuilt from trades no older than this. */
+const RESUME_WINDOW_MS = 3 * 60_000;
+const FLUSH_MS = 1_000;
+
+interface Archive {
+  readonly symbol: string;
+  readonly agg: BarAggregator;
+  readonly dirty: Map<number, Bar>;
+  live: LiveTrades | undefined;
+  stopped: boolean;
+}
+
+export class Collector {
+  private readonly deps: CollectorDeps;
+  private readonly now: () => number;
+  private readonly archives = new Map<string, Archive>();
+  private meta: Promise<Map<string, SymbolMeta>> | undefined;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private flushing: Promise<void> = Promise.resolve();
+  /** Symbols start one after another: each start costs REST weight. */
+  private starting: Promise<void> = Promise.resolve();
+
+  constructor(deps: CollectorDeps) {
+    this.deps = deps;
+    this.now = deps.now ?? Date.now;
+  }
+
+  /** The symbols being archived. */
+  symbols(): string[] {
+    return [...this.archives.keys()];
+  }
+
+  /** Archives exactly `symbols` from now on: new ones start, dropped ones stop. */
+  setSymbols(symbols: Iterable<string>): void {
+    const next = new Set(symbols);
+    for (const [s, a] of this.archives) {
+      if (next.has(s)) continue;
+      a.stopped = true;
+      a.live?.stop();
+      this.archives.delete(s);
+      this.deps.logger.info(`collector: stopped ${s}`);
+    }
+    for (const s of next) if (!this.archives.has(s)) this.starting = this.starting.then(() => this.start(s));
+    this.timer ??= setInterval(() => void this.flush(), FLUSH_MS);
+  }
+
+  /** Writes what changed now (also on every tick). Resolves when written. */
+  flush(): Promise<void> {
+    this.flushing = this.flushing.then(async () => {
+      const batch: SymbolBar[] = [];
+      const taken: Array<[Archive, Map<number, Bar>]> = [];
+      for (const a of this.archives.values()) {
+        if (a.dirty.size === 0) continue;
+        const bars = new Map(a.dirty);
+        a.dirty.clear();
+        taken.push([a, bars]);
+        for (const bar of bars.values()) batch.push({ symbol: a.symbol, bar });
+      }
+      if (batch.length === 0) return;
+      try {
+        await this.deps.store.upsert(batch);
+      } catch (err) {
+        // Put them back (newer versions that arrived meanwhile win) and retry next tick.
+        for (const [a, bars] of taken) for (const [t, b] of bars) if (!a.dirty.has(t)) a.dirty.set(t, b);
+        this.deps.logger.warn(`collector: write failed, retrying (${(err as Error).message})`);
+      }
+    });
+    return this.flushing;
+  }
+
+  /** Stops every stream and writes what is left. */
+  async stop(): Promise<void> {
+    if (this.timer !== undefined) clearInterval(this.timer);
+    this.timer = undefined;
+    for (const a of this.archives.values()) {
+      a.stopped = true;
+      a.live?.stop();
+    }
+    await this.flush();
+    this.archives.clear();
+  }
+
+  private symbolMeta(): Promise<Map<string, SymbolMeta>> {
+    this.meta ??= this.deps.adapter.listSymbols().then(
+      (list) => new Map(list.map((m) => [m.symbol, m])),
+      (err: unknown) => {
+        this.meta = undefined; // retried by the next start
+        throw err;
+      },
+    );
+    return this.meta;
+  }
+
+  private ingest(a: Archive, trade: Trade): void {
+    const r = a.agg.ingest(trade);
+    if (!('bar' in r)) return; // duplicate or too late
+    a.dirty.set(r.bar.time, r.bar);
+  }
+
+  private async start(symbol: string): Promise<void> {
+    const { logger } = this.deps;
+    let meta: SymbolMeta | undefined;
+    try {
+      meta = (await this.symbolMeta()).get(symbol);
+    } catch (err) {
+      logger.warn(`collector: symbol list failed, ${symbol} not started (${(err as Error).message})`);
+      return;
+    }
+    if (!meta) {
+      logger.warn(`collector: unknown symbol ${symbol}`);
+      return;
+    }
+    const a: Archive = {
+      symbol,
+      agg: new BarAggregator({ tfMs: 1_000, qtyDecimals: meta.qtyDecimals, retainBars: RETAIN_BARS }),
+      dirty: new Map(),
+      live: undefined,
+      stopped: false,
+    };
+    // Dropped again before it started.
+    if (this.archives.has(symbol)) return;
+    this.archives.set(symbol, a);
+
+    // Resume: rebuild the recent past from trades, from the newest stored bar's open
+    // (that bar is recomputed whole) but no further back than the resume window.
+    let lastId: number | undefined;
+    try {
+      const last = await this.deps.store.lastTime(symbol);
+      // Whole seconds: the first rebuilt bar must hold all of its trades, or it would
+      // overwrite a complete stored bar with part of it.
+      const since = Math.floor(Math.max(last ?? 0, this.now() - RESUME_WINDOW_MS) / 1_000) * 1_000;
+      const seed = await this.deps.adapter.seedTrades(symbol, since);
+      for (const t of seed.trades) this.ingest(a, t);
+      lastId = seed.trades.at(-1)?.id;
+      // A seed cut short is fine: the stream fills on from `lastId` by trade id.
+      if (!seed.complete) logger.info(`collector: ${symbol} seed cut short, the stream fills the rest`);
+    } catch (err) {
+      logger.warn(`collector: ${symbol} resume failed, starting live (${(err as Error).message})`);
+    }
+    if (a.stopped) return;
+
+    a.live = this.deps.adapter.streamTrades(symbol, lastId, {
+      onTrade: (trade) => {
+        this.ingest(a, trade);
+        this.deps.onTrade?.(symbol, trade.price, trade.time);
+      },
+      onGapFill: (trades) => {
+        for (const t of trades) this.ingest(a, t);
+      },
+      onStatus: (s) => {
+        if (s.state !== 'live') logger.info(`collector: ${symbol} ${s.state}${s.detail ? ` (${s.detail})` : ''}`);
+      },
+      onReseedRequired: (reason) => {
+        // The hole is too large to fill by id: the archive keeps a gap there.
+        logger.warn(`collector: ${symbol} gap left unfilled (${reason})`);
+        a.live?.resetLastId(undefined);
+      },
+    });
+    logger.info(`collector: archiving ${symbol}`);
+  }
+}

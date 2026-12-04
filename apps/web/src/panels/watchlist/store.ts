@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { DEFAULT_WATCHLIST } from '@ulgen/core';
 import { create } from 'zustand';
 import { idb } from '../../storage/idb.ts';
 
@@ -15,16 +16,7 @@ interface WatchlistState {
 
 const KEY = 'watchlist:v1';
 const COLLAPSED_KEY = 'watchlist:collapsed:v1';
-export const DEFAULT_WATCHLIST: readonly string[] = [
-  'BTCUSDT',
-  'ETHUSDT',
-  'SOLUSDT',
-  'BNBUSDT',
-  'XRPUSDT',
-  'DOGEUSDT',
-  'XAUUSDT',
-  'XAGUSDT',
-];
+export { DEFAULT_WATCHLIST };
 
 export const useWatchlist = create<WatchlistState>()((set, get) => ({
   symbols: DEFAULT_WATCHLIST,

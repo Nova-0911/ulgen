@@ -28,6 +28,8 @@ const schema = z
     TELEGRAM_BOT_NAME: optional(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'not a bot username')),
     /** Development only: log in without Telegram (no domain needed). Refused in production. */
     DEV_LOGIN: flag,
+    /** Archive 1 s bars (off for a second instance or a test run). */
+    COLLECTOR: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
   })
   .superRefine((c, ctx) => {
     if (c.NODE_ENV !== 'production') return;
