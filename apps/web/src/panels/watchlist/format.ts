@@ -78,3 +78,31 @@ export function groupSections<K extends string>(
   };
   return [...by.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([kind, symbols]) => ({ kind, symbols }));
 }
+
+const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+
+/** A large amount in short form: `12.35B`, `122.48K`, `950`. */
+export function formatCompact(value: number): string {
+  return Number.isFinite(value) ? compactFormat.format(value) : '–';
+}
+
+/** A price move with its sign, at the symbol's precision: `+97.7`, `−3,412.5`. */
+export function formatSignedPrice(delta: number, decimals: number | undefined): string {
+  if (!Number.isFinite(delta)) return '–';
+  const text = formatPrice(Math.abs(delta), decimals);
+  return Number(text.replace(/,/g, '')) === 0 ? text : `${delta > 0 ? '+' : '−'}${text}`;
+}
+
+/** A funding rate (a fraction) in percent, four decimals as exchanges print it: `0.0073%`, `−0.0125%`. */
+export function formatFunding(rate: number): string {
+  if (!Number.isFinite(rate)) return '–';
+  const pct = Math.abs(rate * 100).toFixed(4);
+  return `${rate < 0 && Number(pct) !== 0 ? '−' : ''}${pct}%`;
+}
+
+/** Time left as `hh:mm:ss` (never negative). */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(total / 3600))}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
+}

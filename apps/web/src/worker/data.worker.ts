@@ -2,7 +2,7 @@
 /// <reference lib="webworker" />
 
 import { isTimeframe } from '@fitil/core';
-import { BinanceFuturesAdapter, type LiveTickers, type Logger, type Runtime, type SocketFactory, type Ticker } from '@fitil/exchanges';
+import { BinanceFuturesAdapter, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@fitil/exchanges';
 import type { MainToWorker, WorkerToMain } from '../protocol.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
@@ -107,8 +107,7 @@ function watchTickers(list: readonly string[]): void {
   const added = [...next].filter((s) => !watchedTickers.has(s));
   for (const s of watchedTickers) if (!next.has(s)) tickerTime.delete(s);
   watchedTickers = next;
-  tickers ??= adapter.streamTickers({ onTicker: emitTicker });
-  tickers.watch([...next]);
+  tickerStream().watch([...next]);
   // The stream's first message comes 1-2 s after subscribing; a REST snapshot shows the
   // row within a round trip. After startup, so the first chart keeps the network.
   if (added.length > 0) {
@@ -119,6 +118,46 @@ function watchTickers(list: readonly string[]): void {
       }
     });
   }
+}
+
+function tickerStream(): LiveTickers {
+  tickers ??= adapter.streamTickers({ onTicker: emitTicker, onMark: emitMark });
+  return tickers;
+}
+
+// ---- symbol details (mark price, funding, open interest) ------------------------------
+
+/** Open interest has no stream; one request (weight 1) this often while a symbol is detailed. */
+const OI_POLL_MS = 15_000;
+let detailsSymbol: string | null = null;
+let oiTimer: ReturnType<typeof setInterval> | undefined;
+
+function emitMark(m: MarkPrice): void {
+  if (m.symbol === detailsSymbol) post({ type: 'mark', mark: m });
+}
+
+function pollOpenInterest(): void {
+  const symbol = detailsSymbol;
+  if (symbol === null) return;
+  adapter.openInterest(symbol).then(
+    (oi) => {
+      if (oi.symbol === detailsSymbol) post({ type: 'openInterest', oi });
+    },
+    (err: unknown) => logger.debug(`open interest ${symbol} failed`, String(err)),
+  );
+}
+
+function watchDetails(symbol: string | null): void {
+  const next = symbol?.toUpperCase() ?? null;
+  if (next === detailsSymbol) return;
+  detailsSymbol = next;
+  if (oiTimer !== undefined) clearInterval(oiTimer);
+  oiTimer = undefined;
+  tickerStream().watchMarks(next === null ? [] : [next]);
+  if (next === null) return;
+  // After startup, so the first chart keeps the network.
+  void startupGate.then(pollOpenInterest);
+  oiTimer = setInterval(pollOpenInterest, OI_POLL_MS);
 }
 
 // ---- order book (DOM) and tape --------------------------------------------------------
@@ -205,6 +244,9 @@ scope.addEventListener('message', (e) => {
       break;
     case 'watchTickers':
       watchTickers(m.symbols);
+      break;
+    case 'watchDetails':
+      watchDetails(m.symbol);
       break;
     case 'watchBook':
       book.watch(m.symbol, m.step, m.levels);

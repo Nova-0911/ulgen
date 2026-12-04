@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Bar } from '@fitil/core';
-import type { SymbolMeta, Ticker } from '@fitil/exchanges';
+import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@fitil/exchanges';
 import type { BarColumns, MainToWorker, WorkerToMain } from '../protocol.ts';
 
 /** Main-thread handle on the Data Worker: request/response by id, plus event fan-out. */
@@ -30,7 +30,11 @@ export class WorkerClient {
     tickers: new Set<(rows: readonly Ticker[]) => void>(),
     book: new Set<(m: BookMessage) => void>(),
     tape: new Set<(m: TapeMessage) => void>(),
+    mark: new Set<(m: MarkPrice) => void>(),
+    openInterest: new Set<(oi: OpenInterest) => void>(),
   };
+  /** The latest Binance clock offset (exchange time − local time), 0 until measured. */
+  clockOffsetMs = 0;
 
   constructor(worker: Worker) {
     this.worker = worker;
@@ -106,7 +110,14 @@ export class WorkerClient {
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);
         if (m.lat.length > 0 || m.latHeld.length > 0) for (const fn of this.listeners.latency) fn(m.lat, m.latHeld);
         break;
+      case 'mark':
+        for (const fn of this.listeners.mark) fn(m.mark);
+        break;
+      case 'openInterest':
+        for (const fn of this.listeners.openInterest) fn(m.oi);
+        break;
       case 'clock':
+        this.clockOffsetMs = m.offsetMs;
         for (const fn of this.listeners.clock) fn(m.offsetMs, m.rttMs);
         break;
       case 'status':

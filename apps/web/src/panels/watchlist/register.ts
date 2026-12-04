@@ -2,8 +2,9 @@
 
 import { registerIcon, registerSidePanel } from '@luxalgo/vela/plugin';
 import type { Root } from 'react-dom/client';
-import { provider, tickers } from '../../feed/boot.ts';
+import { client, provider, tickers } from '../../feed/boot.ts';
 import { bareTicker } from './format.ts';
+import type { SymbolCard } from './symbol-card.ts';
 
 export const WATCHLIST_PANEL = 'fitil.watchlist';
 
@@ -38,6 +39,10 @@ export function registerWatchlist(): void {
       let active = bareTicker(ctx.symbol);
       let offMarket: (() => void) | undefined;
       let render: (() => void) | undefined;
+      let card: SymbolCard | undefined;
+      // The card streams only while this panel is the open one.
+      const syncActive = (): void => card?.setActive(ctx.panels.openId() === WATCHLIST_PANEL);
+      const offPanels = ctx.panels.onDidChange(syncActive);
 
       const pick = (ticker: string): void => {
         active = ticker;
@@ -47,15 +52,24 @@ export function registerWatchlist(): void {
 
       const open = async (): Promise<void> => {
         if (root) return;
-        const [{ createRoot }, { createElement }, { Watchlist }] = await Promise.all([
+        const [{ createRoot }, { createElement }, { Watchlist }, { SymbolCard }] = await Promise.all([
           import('react-dom/client'),
           import('react'),
           import('./Watchlist.tsx'),
+          import('./symbol-card.ts'),
         ]);
         if (disposed || root) return;
-        const r = createRoot(body);
-        root = r;
         const symbols = () => provider.symbolMap();
+        // The list scrolls; the card stays at the foot of the panel.
+        body.classList.add('fitil-wl-body');
+        const listEl = document.createElement('div');
+        listEl.className = 'fitil-wl-list';
+        card = new SymbolCard({ client, tickers, symbols });
+        card.setSymbol(active);
+        body.append(listEl, card.el);
+        syncActive();
+        const r = createRoot(listEl);
+        root = r;
         render = () => r.render(createElement(Watchlist, { tickers, symbols, active, onPick: pick }));
         render();
       };
@@ -66,15 +80,19 @@ export function registerWatchlist(): void {
           offMarket?.();
           offMarket = chart.on('market:changed', ({ symbol }) => {
             active = bareTicker(symbol);
+            card?.setSymbol(active);
             render?.();
           });
           active = bareTicker(ctx.symbol);
+          card?.setSymbol(active);
           render?.();
         },
         destroy() {
           disposed = true;
           offMarket?.();
+          offPanels();
           root?.unmount();
+          card?.destroy();
         },
       };
     },

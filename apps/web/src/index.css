@@ -118,3 +118,21 @@ body { background: #0e1116; color: #d6dbe3; }
 .fitil-wl-section svg { transition: transform .12s; }
 .fitil-wl-section[aria-expanded='false'] svg { transform: rotate(-90deg); }
 .fitil-wl-count { margin-left: auto; font-weight: 400; letter-spacing: 0; }
+/* Watchlist panel: the list scrolls, the symbol card stays at the foot. */
+.fitil-wl-body { display: flex; flex-direction: column; height: 100%; }
+.fitil-wl-list { flex: 1; min-height: 0; }
+.fitil-card { flex: none; padding: 12px 12px 10px; border-top: 1px solid var(--vela-border); font-size: 12px; color: var(--vela-fg); font-variant-numeric: tabular-nums; }
+.fitil-card-head { display: flex; align-items: center; gap: 6px; }
+.fitil-card-sym { font-size: 14px; font-weight: 700; color: var(--vela-fg-bright); }
+.fitil-card-badge { padding: 0 5px; border: 1px solid var(--vela-border); border-radius: 3px; font-size: 10px; line-height: 16px; color: var(--vela-fg-muted); }
+.fitil-card-name { margin-top: 2px; color: var(--vela-fg-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fitil-card-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 10px; }
+.fitil-card-last { font-size: 22px; font-weight: 600; color: var(--vela-fg-bright); }
+.fitil-card-chg { font-size: 12px; }
+.fitil-card-last[data-dir='up'], .fitil-card-chg[data-dir='up'], .fitil-card [data-f='funding'][data-dir='up'] { color: var(--vela-up); }
+.fitil-card-last[data-dir='down'], .fitil-card-chg[data-dir='down'], .fitil-card [data-f='funding'][data-dir='down'] { color: var(--vela-down); }
+.fitil-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0; }
+.fitil-card-grid dt { color: var(--vela-fg-muted); font-size: 11px; }
+.fitil-card-grid dd { margin: 1px 0 0; color: var(--vela-fg-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fitil-card-wide { grid-column: 1 / -1; }
+.fitil-card-muted { color: var(--vela-fg-muted); }

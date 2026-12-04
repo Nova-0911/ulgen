@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Bar, Timeframe } from '@fitil/core';
-import type { FeedState, SymbolMeta, Ticker } from '@fitil/exchanges';
+import type { FeedState, MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@fitil/exchanges';
 
 /** Bars as one Float64Array per field: cheap to build, transferable without copying. */
 export interface BarColumns {
@@ -41,6 +41,8 @@ export type MainToWorker =
   | { readonly type: 'symbols'; readonly reqId: number }
   /** Stream 24h tickers for exactly these symbols (replaces the set; empty = none). */
   | { readonly type: 'watchTickers'; readonly symbols: readonly string[] }
+  /** Stream this symbol's mark price and funding, and poll its open interest (null = none). */
+  | { readonly type: 'watchDetails'; readonly symbol: string | null }
   /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
   | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
   /** Stream this symbol's live trades for the tape (null = none). */
@@ -77,6 +79,10 @@ export type WorkerToMain =
   | { readonly type: 'symbolList'; readonly reqId: number; readonly list: readonly SymbolMeta[] }
   /** Latest 24h tickers of watched symbols, coalesced (one row per symbol). */
   | { readonly type: 'tickers'; readonly rows: readonly Ticker[] }
+  /** Mark price and funding of the detailed symbol (about once a second). */
+  | { readonly type: 'mark'; readonly mark: MarkPrice }
+  /** Open interest of the detailed symbol (polled). */
+  | { readonly type: 'openInterest'; readonly oi: OpenInterest }
   /** A grouped order book ladder (at most ~20 per second), best level first on each side. */
   | {
       readonly type: 'book';

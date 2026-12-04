@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { bareTicker, formatChange, formatPrice, groupSections, matchSymbols } from '../src/panels/watchlist/format.ts';
+import {
+  bareTicker,
+  formatChange,
+  formatCompact,
+  formatCountdown,
+  formatFunding,
+  formatPrice,
+  formatSignedPrice,
+  groupSections,
+  matchSymbols,
+} from '../src/panels/watchlist/format.ts';
 
 describe('watchlist format', () => {
   it('strips the provider prefix', () => {
@@ -60,5 +70,27 @@ describe('formatPrice matches toLocaleString exactly', () => {
   it('puts a class missing from the order last', () => {
     const kind = (s: string): string => (s === 'SPX' ? 'index' : 'crypto');
     expect(groupSections(['SPX', 'BTCUSDT'], kind, ['crypto']).map((g) => g.kind)).toEqual(['crypto', 'index']);
+  });
+
+  it('prints large amounts compactly', () => {
+    expect([12_345_678_901, 122_476.991, 950, Number.NaN].map(formatCompact)).toEqual(['12.35B', '122.48K', '950', '–']);
+  });
+
+  it('prints a signed price move at tick precision', () => {
+    expect(formatSignedPrice(97.7, 1)).toBe('+97.7');
+    expect(formatSignedPrice(-3412.5, 1)).toBe('−3,412.5');
+    expect(formatSignedPrice(0.01, 1)).toBe('0.0');
+  });
+
+  it('prints funding rates in percent, negative ones with a minus sign', () => {
+    expect(formatFunding(0.00007294)).toBe('0.0073%');
+    expect(formatFunding(-0.000125)).toBe('−0.0125%');
+    expect(formatFunding(0)).toBe('0.0000%');
+    expect(formatFunding(-0.0000000001)).toBe('0.0000%');
+  });
+
+  it('prints a countdown as hh:mm:ss', () => {
+    expect(formatCountdown(3 * 3600_000 + 12 * 60_000 + 5_400)).toBe('03:12:05');
+    expect(formatCountdown(-5)).toBe('00:00:00');
   });
 });
