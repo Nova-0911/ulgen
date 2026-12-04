@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Ülgen server stack. Settings come from .env (copy .env.example). The host is shared,
+# so every service has CPU and memory limits.
+#
+#   docker compose up -d db          # database only (server run with `pnpm --filter @ulgen/server dev`)
+#   docker compose up -d --build     # database + server
+
+services:
+  db:
+    image: timescale/timescaledb:2.21.1-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ulgen
+      POSTGRES_USER: ${POSTGRES_USER:-ulgen}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      TS_TUNE_MEMORY: 512MB
+      TS_TUNE_NUM_CPUS: "1"
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=40"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # Local development only: reachable from this machine, never from outside.
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d ulgen"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    cpus: 1.0
+    mem_limit: 768m
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://${POSTGRES_USER:-ulgen}:${POSTGRES_PASSWORD}@db:5432/ulgen
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_NAME: ${TELEGRAM_BOT_NAME:-}
+      NODE_ENV: ${SERVER_ENV:-production}
+      DEV_LOGIN: ${DEV_LOGIN:-0}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:8080:8080"
+    cpus: 1.0
+    mem_limit: 384m
+
+volumes:
+  db-data:

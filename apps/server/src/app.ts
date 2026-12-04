@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Fastify, { type FastifyInstance } from 'fastify';
+import { BRAND } from '@ulgen/core';
+import type { Config } from './config.ts';
+import type { Db } from './db.ts';
+
+export interface AppDeps {
+  readonly config: Config;
+  readonly db: Db;
+}
+
+/** The HTTP API. Every route lives under /api (Caddy serves the web app beside it). */
+export function buildApp({ config, db }: AppDeps): FastifyInstance {
+  const app = Fastify({
+    logger: { level: config.LOG_LEVEL },
+    // Behind Caddy: the client address comes from X-Forwarded-For.
+    trustProxy: config.NODE_ENV === 'production',
+    bodyLimit: 1_100_000,
+  });
+
+  app.get('/api/health', async (_req, reply) => {
+    try {
+      await db.query('SELECT 1');
+      return { ok: true, name: BRAND.name };
+    } catch {
+      return reply.code(503).send({ ok: false });
+    }
+  });
+
+  return app;
+}

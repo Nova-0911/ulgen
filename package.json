@@ -15,7 +15,8 @@
     "perf": "node tools/perf/run.mjs",
     "perf:seam": "node tools/perf/seam-check.mjs",
     "notices": "node tools/notices/generate.mjs",
-    "notices:check": "node tools/notices/generate.mjs --check"
+    "notices:check": "node tools/notices/generate.mjs --check",
+    "server": "pnpm --filter @ulgen/server dev"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",
