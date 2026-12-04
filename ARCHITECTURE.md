@@ -192,7 +192,7 @@ Show `now + clockOffset − event.E` in ms in the UI corner, as a rolling median
 
 \- Exchange event time → painted on screen, excluding network: \*\*< 50 ms\*\*
 
-\- Smooth 60 fps with 50 indicators active
+\- Smooth 60 fps with 50 indicators active: `npx pnpm@10 perf -- --live-only 1 --indicators 50 --live 30` (25 Pine + 25 native on the live 1s chart). Live load follows the market's trade rate, so compare interleaved runs, not single ones.
 
 \- Chart visible after reload: \*\*< 1 s\*\* (IndexedDB bar cache, Phase 1)
 

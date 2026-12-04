@@ -6,6 +6,7 @@
  *
  *   pnpm perf            # after `pnpm --filter @fitil/web build`
  *   pnpm perf -- --runs 5 --live 30
+ *   pnpm perf -- --live-only 1 --indicators 50 --live 30   # 25 Pine + 25 native
  *
  * Two first-paint scenarios: a COLD visit (fresh profile: no HTTP cache, no
  * IndexedDB) and a RELOAD (same profile, after the app ran long enough to save
@@ -14,6 +15,7 @@
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { addIndicators } from './indicators.mjs';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []),
@@ -21,6 +23,8 @@ const args = Object.fromEntries(
 const runs = Number(args.runs ?? 3);
 const liveSeconds = Number(args.live ?? 30);
 const port = Number(args.port ?? 4180);
+const indicators = Number(args.indicators ?? 0);
+const liveOnly = Boolean(args['live-only']);
 const url = `http://localhost:${port}/`;
 
 const server = spawn('npx', ['pnpm@10', '--filter', '@fitil/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort', '--bypass-lock'], {
@@ -107,7 +111,7 @@ try {
 
   // 1) Cold first paint, fresh context each run.
   const firstPaint = [];
-  for (let i = 0; i < runs; i++) {
+  for (let i = 0; i < (liveOnly ? 0 : runs); i++) {
     await waitForWeight();
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
@@ -118,7 +122,7 @@ try {
 
   // 1b) Reload: one profile, first visit warms the caches, then measured reloads.
   const reload = [];
-  {
+  if (!liveOnly) {
     await waitForWeight();
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
@@ -138,6 +142,12 @@ try {
   const page = await ctx.newPage();
   await page.goto(url);
   await page.waitForFunction(() => performance.getEntriesByName('fitil:first-bars').length > 0, null, { timeout: 15_000 });
+  let load;
+  if (indicators > 0) {
+    load = await addIndicators(page, indicators);
+    if (load.timeout) throw new Error('Pine scripts did not all become ready within 90 s');
+    await sleep(2_000); // let the panes settle before measuring
+  }
   await page.evaluate(() => {
     globalThis.__frames = [];
     let last = performance.now();
@@ -156,7 +166,13 @@ try {
   });
   await browser.close();
 
+  if (load) {
+    console.log(`indicators: ${load.onChart} on the chart (incl. volume); Pine ready after ${load.pineReadyMs} ms; failed: ${load.pineFailed.length ? load.pineFailed.join(' | ') : 'none'}`);
+    console.log(`native types: ${load.nativeTypes.join(', ')}`);
+  }
   const fmt = (s) => (s ? `${Math.round(s.median)} / ${Math.round(s.p95)} ms (n=${s.count})` : 'n/a');
+  if (!liveOnly) printFirstPaint();
+  function printFirstPaint() {
   console.log('first paint runs:', JSON.stringify(firstPaint));
   console.log(`first bars (median): ${median(firstPaint.map((r) => r.firstBars))} ms after navigation, html first byte ${median(firstPaint.map((r) => r.htmlFirstByte))} ms`);
   console.log(`first paint (median): ${median(firstPaint.map((r) => r.firstPaint))} ms, chart ready ${median(firstPaint.map((r) => r.chartReady))} ms`);
@@ -167,6 +183,7 @@ try {
   console.log(
     `RELOAD first paint (median): ${median(reload.map((r) => r.firstPaint))} ms (html first byte ${median(reload.map((r) => r.htmlFirstByte))} ms, network data ${median(reload.map((r) => r.dataArrived))} ms)`,
   );
+  }
   console.log(`app receive→paint: ${fmt(live.latency?.receiveToPaint)}  recovery: ${fmt(live.latency?.recoveryToPaint)}`);
   console.log(`E→paint: ${fmt(live.latency?.eventToPaint)}  T→paint: ${fmt(live.latency?.tradeToPaint)}  clock ±${Math.round(live.latency?.clockErrorMs ?? NaN)}`);
   console.log(`frames: p50 ${live.frames.p50} ms, p95 ${live.frames.p95} ms, p99 ${live.frames.p99} ms (${live.frames.count} frames)`);
