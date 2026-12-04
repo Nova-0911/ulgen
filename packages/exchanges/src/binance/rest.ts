@@ -2,7 +2,7 @@
 
 import { type Bar, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@fitil/core';
 import type { z } from 'zod';
-import type { ClockSample, Ticker } from '../adapter.ts';
+import type { ClockSample, OpenInterest, Ticker } from '../adapter.ts';
 import type { HttpGet, Runtime } from '../transport.ts';
 import {
   type RestAggTrade,
@@ -14,6 +14,7 @@ import {
   restAggTradesSchema,
   restDepthSchema,
   serverTimeSchema,
+  openInterestSchema,
   ticker24hSchema,
   tickers24hSchema,
 } from './schemas.ts';
@@ -196,6 +197,12 @@ export class BinanceRest {
       quoteVolume: Number(t.quoteVolume),
       eventTime: t.closeTime,
     };
+  }
+
+  /** One contract's current open interest, in base units (weight 1). */
+  async openInterest(symbol: string): Promise<OpenInterest> {
+    const r = await this.get(`/fapi/v1/openInterest${query({ symbol })}`, openInterestSchema);
+    return { symbol: r.symbol, openInterest: Number(r.openInterest), time: r.time };
   }
 
   /** Milliseconds until requests are allowed again after a rate-limit answer (0 = now). */

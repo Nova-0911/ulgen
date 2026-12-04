@@ -82,14 +82,37 @@ export interface Ticker {
   readonly eventTime: number;
 }
 
+/** Mark price and funding of one perpetual, as the venue pushes them (about once a second). */
+export interface MarkPrice {
+  readonly symbol: string;
+  readonly mark: number;
+  readonly index: number;
+  /** Funding rate of the current interval, as a fraction (0.0001 = 0.01 %). */
+  readonly fundingRate: number;
+  /** When the current funding interval settles (venue clock, ms). */
+  readonly nextFundingTime: number;
+  readonly eventTime: number;
+}
+
+/** Open interest of one contract, in base-asset units. */
+export interface OpenInterest {
+  readonly symbol: string;
+  readonly openInterest: number;
+  /** Venue time of the figure (ms). */
+  readonly time: number;
+}
+
 export interface TickerHandlers {
   onTicker(t: Ticker): void;
+  onMark?(m: MarkPrice): void;
   onStatus?(status: FeedStatus): void;
 }
 
 export interface LiveTickers {
   /** Replace the watched set; only these symbols are streamed. */
   watch(symbols: readonly string[]): void;
+  /** Replace the set whose mark price and funding are streamed (same connection). */
+  watchMarks(symbols: readonly string[]): void;
   stop(): void;
 }
 
@@ -127,6 +150,8 @@ export interface ExchangeAdapter {
   listSymbols(): Promise<SymbolMeta[]>;
   /** One symbol's 24h ticker now, over REST: shows a newly watched symbol before its stream speaks. */
   tickerSnapshot(symbol: string): Promise<Ticker>;
+  /** Current open interest of one contract. */
+  openInterest(symbol: string): Promise<OpenInterest>;
   /** 24h tickers for a changing set of symbols (one connection). */
   streamTickers(handlers: TickerHandlers): LiveTickers;
   /** A synced order book for one symbol (its own connection). */

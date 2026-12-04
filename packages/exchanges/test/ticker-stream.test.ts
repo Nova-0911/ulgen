@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { BinanceTickerStream, type Ticker } from '../src/index.ts';
+import { BinanceTickerStream, type MarkPrice, type Ticker } from '../src/index.ts';
 import { FakeRuntime, fakeSockets, recordingLogger } from './fakes.ts';
 
 /** A real <s>@miniTicker payload shape (2026-12-03). */
@@ -11,13 +11,26 @@ function mini(s: string, c: string, E = 1_000) {
   };
 }
 
+/** A real <s>@markPrice@1s payload (live /market stream, 2026-12-04). */
+function markMsg(s: string, r = '0.00007294', E = 1_796_400_601_000) {
+  return {
+    stream: `${s.toLowerCase()}@markPrice@1s`,
+    data: { e: 'markPriceUpdate', E, s, p: '51221.00000000', ap: '51221.00000000', P: '51175.47568947', i: '51226.26152174', r, T: 1_796_428_800_000, st: 1 },
+  };
+}
+
 function setup() {
   const rt = new FakeRuntime();
   const { factory, sockets } = fakeSockets();
   const logger = recordingLogger();
   const tickers: Ticker[] = [];
-  const stream = new BinanceTickerStream({ socket: factory, runtime: rt, logger }, { backoffBaseMs: 500 }, { onTicker: (t) => tickers.push(t) });
-  return { rt, sockets, tickers, stream, logger };
+  const marks: MarkPrice[] = [];
+  const stream = new BinanceTickerStream(
+    { socket: factory, runtime: rt, logger },
+    { backoffBaseMs: 500 },
+    { onTicker: (t) => tickers.push(t), onMark: (m) => marks.push(m) },
+  );
+  return { rt, sockets, tickers, marks, stream, logger };
 }
 
 describe('BinanceTickerStream', () => {
@@ -81,5 +94,30 @@ describe('BinanceTickerStream', () => {
     expect(sockets[1]!.closed?.code).toBe(1000);
     stream.watch(['BTCUSDT']);
     expect(sockets).toHaveLength(2);
+  });
+
+  it('streams mark price and funding on the same connection, negative rates included', () => {
+    const { sockets, stream, marks, logger } = setup();
+    stream.watchMarks(['BTCUSDT']);
+    expect(sockets).toHaveLength(1);
+    sockets[0]!.open();
+    stream.watch(['BTCUSDT', 'ETHUSDT']);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.sent).toEqual([
+      { method: 'SUBSCRIBE', params: ['btcusdt@markPrice@1s'], id: 1 },
+      { method: 'SUBSCRIBE', params: ['btcusdt@miniTicker', 'ethusdt@miniTicker'], id: 2 },
+    ]);
+    sockets[0]!.push(markMsg('BTCUSDT'));
+    sockets[0]!.push(markMsg('BTCUSDT', '-0.00012500', 2));
+    sockets[0]!.push(markMsg('ETHUSDT')); // not mark-watched
+    expect(marks).toEqual([
+      { symbol: 'BTCUSDT', mark: 51221, index: 51226.26152174, fundingRate: 0.00007294, nextFundingTime: 1_796_428_800_000, eventTime: 1_796_400_601_000 },
+      { symbol: 'BTCUSDT', mark: 51221, index: 51226.26152174, fundingRate: -0.000125, nextFundingTime: 1_796_428_800_000, eventTime: 2 },
+    ]);
+    expect(logger.lines.filter((l) => l[0] === 'warn')).toEqual([]);
+    stream.watchMarks([]);
+    expect(sockets[0]!.sent.at(-1)).toEqual({ method: 'UNSUBSCRIBE', params: ['btcusdt@markPrice@1s'], id: 3 });
+    stream.watch([]);
+    expect(sockets[0]!.closed?.code).toBe(1000);
   });
 });

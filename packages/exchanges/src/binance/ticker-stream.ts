@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { LiveTickers, Ticker, TickerHandlers } from '../adapter.ts';
+import type { LiveTickers, MarkPrice, Ticker, TickerHandlers } from '../adapter.ts';
 import type { Logger, Runtime, SocketConnection, SocketFactory, TimerHandle } from '../transport.ts';
 import { BINANCE_FSTREAM } from './stream.ts';
-import { combinedSchema, wsMiniTickerSchema, wsReplySchema } from './schemas.ts';
+import { type WsMarkPrice, combinedSchema, wsMarkPriceSchema, wsMiniTickerSchema, wsReplySchema } from './schemas.ts';
 
 export interface TickerStreamDeps {
   readonly socket: SocketFactory;
@@ -21,11 +21,18 @@ export interface TickerStreamOptions {
 /** Binance allows 10 incoming messages per second per connection; stay well under it. */
 const STREAMS_PER_REQUEST = 100;
 
+const tickerStream = (symbol: string): string => `${symbol.toLowerCase()}@miniTicker`;
+/** 1 s cadence; the plain `@markPrice` stream pushes every 3 s. */
+const markStream = (symbol: string): string => `${symbol.toLowerCase()}@markPrice@1s`;
+
 /**
  * 24h mini tickers for a changing set of symbols, on ONE routed /market connection.
  * Per-symbol `<s>@miniTicker` streams (1 s cadence) instead of `!miniTicker@arr`: a
  * watchlist holds tens of symbols, the all-market array carries hundreds of rows per
  * second, and every row parsed is time the Data Worker does not spend on trades.
+ *
+ * The same connection carries `<s>@markPrice@1s` (mark, index, funding) for the few
+ * symbols {@link watchMarks} names.
  *
  * The connection opens only while something is watched and reconnects with
  * exponential backoff; the set is re-subscribed on every open. Tickers have no
@@ -35,8 +42,11 @@ export class BinanceTickerStream implements LiveTickers {
   private readonly deps: TickerStreamDeps;
   private readonly handlers: TickerHandlers;
   private readonly o: Required<TickerStreamOptions>;
+  private tickerSymbols: string[] = [];
+  private markSymbols: string[] = [];
+  /** Stream names wanted, tickers first. */
   private watched: string[] = [];
-  /** What the current connection has been asked to stream. */
+  /** Stream names the current connection has been asked to stream. */
   private subscribed = new Set<string>();
   private conn: SocketConnection | undefined;
   private open = false;
@@ -59,8 +69,18 @@ export class BinanceTickerStream implements LiveTickers {
   }
 
   watch(symbols: readonly string[]): void {
+    this.tickerSymbols = symbols.map((s) => s.toUpperCase());
+    this.update();
+  }
+
+  watchMarks(symbols: readonly string[]): void {
+    this.markSymbols = symbols.map((s) => s.toUpperCase());
+    this.update();
+  }
+
+  private update(): void {
     if (this.stopped) return;
-    this.watched = [...new Set(symbols.map((s) => s.toUpperCase()))];
+    this.watched = [...new Set([...this.tickerSymbols.map(tickerStream), ...this.markSymbols.map(markStream)])];
     if (this.watched.length === 0) {
       this.disconnect();
       return;
@@ -136,9 +156,9 @@ export class BinanceTickerStream implements LiveTickers {
     this.subscribed = want;
   }
 
-  private request(method: 'SUBSCRIBE' | 'UNSUBSCRIBE', symbols: readonly string[]): void {
-    for (let i = 0; i < symbols.length; i += STREAMS_PER_REQUEST) {
-      const params = symbols.slice(i, i + STREAMS_PER_REQUEST).map((s) => `${s.toLowerCase()}@miniTicker`);
+  private request(method: 'SUBSCRIBE' | 'UNSUBSCRIBE', streams: readonly string[]): void {
+    for (let i = 0; i < streams.length; i += STREAMS_PER_REQUEST) {
+      const params = streams.slice(i, i + STREAMS_PER_REQUEST);
       this.conn?.send(JSON.stringify({ method, params, id: ++this.requestId }));
     }
   }
@@ -152,13 +172,16 @@ export class BinanceTickerStream implements LiveTickers {
     }
     if (wsReplySchema.safeParse(json).success) return;
     const env = combinedSchema.safeParse(json);
-    const t = wsMiniTickerSchema.safeParse(env.success ? env.data.data : json);
+    const payload = env.success ? env.data.data : json;
+    const t = wsMiniTickerSchema.safeParse(payload);
     if (!t.success) {
-      this.deps.logger.warn('unexpected ticker message', { data: data.slice(0, 200) });
+      const mp = wsMarkPriceSchema.safeParse(payload);
+      if (mp.success) this.onMark(mp.data);
+      else this.deps.logger.warn('unexpected ticker message', { data: data.slice(0, 200) });
       return;
     }
     const m = t.data;
-    if (!this.subscribed.has(m.s)) return; // a late message for a symbol just dropped
+    if (!this.subscribed.has(tickerStream(m.s))) return; // a late message for a symbol just dropped
     const ticker: Ticker = {
       symbol: m.s,
       last: Number(m.c),
@@ -170,5 +193,18 @@ export class BinanceTickerStream implements LiveTickers {
       eventTime: m.E,
     };
     this.handlers.onTicker(ticker);
+  }
+
+  private onMark(m: WsMarkPrice): void {
+    if (!this.subscribed.has(markStream(m.s))) return;
+    const mark: MarkPrice = {
+      symbol: m.s,
+      mark: Number(m.p),
+      index: Number(m.i),
+      fundingRate: Number(m.r),
+      nextFundingTime: m.T,
+      eventTime: m.E,
+    };
+    this.handlers.onMark?.(mark);
   }
 }

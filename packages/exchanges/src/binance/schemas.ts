@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 /** Binance sends decimals as strings; keep them as strings until we know the precision. */
 const decimal = z.string().regex(/^\d+(\.\d+)?$/);
+/** A decimal string that may be negative (funding rates). */
+const signedDecimal = z.string().regex(/^-?\d+(\.\d+)?$/);
 const int = z.number().int().nonnegative();
 
 export const serverTimeSchema = z.object({ serverTime: int });
@@ -131,6 +133,25 @@ export const wsMiniTickerSchema = z.object({
   q: decimal,
 });
 export type WsMiniTicker = z.infer<typeof wsMiniTickerSchema>;
+
+/** WebSocket <symbol>@markPrice@1s payload (checked against the live /market stream 2026-12-04). */
+export const wsMarkPriceSchema = z.object({
+  e: z.literal('markPriceUpdate'),
+  E: int,
+  s: z.string(),
+  /** Mark price. */
+  p: decimal,
+  /** Index price. */
+  i: decimal,
+  /** Funding rate; negative when shorts pay longs. */
+  r: signedDecimal,
+  /** Next funding time. */
+  T: int,
+});
+export type WsMarkPrice = z.infer<typeof wsMarkPriceSchema>;
+
+/** GET /fapi/v1/openInterest?symbol=X (weight 1). */
+export const openInterestSchema = z.object({ symbol: z.string(), openInterest: decimal, time: int });
 
 /** One [price, quantity] level, both decimal strings. */
 const levelSchema = z.tuple([decimal, decimal]);

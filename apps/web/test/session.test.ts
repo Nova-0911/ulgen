@@ -64,8 +64,11 @@ class FakeAdapter implements ExchangeAdapter {
   tickerSnapshot(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+  openInterest(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   streamTickers(): LiveTickers {
-    return { watch: () => {}, stop: () => {} };
+    return { watch: () => {}, watchMarks: () => {}, stop: () => {} };
   }
   streamBook(): never {
     throw new Error('not used');

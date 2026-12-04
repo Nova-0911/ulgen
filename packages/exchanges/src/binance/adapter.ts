@@ -9,6 +9,7 @@ import type {
   LiveTickers,
   LiveTradeHandlers,
   LiveTrades,
+  OpenInterest,
   SymbolMeta,
   Ticker,
   TickerHandlers,
@@ -125,6 +126,10 @@ export class BinanceFuturesAdapter implements ExchangeAdapter {
 
   tickerSnapshot(symbol: string): Promise<Ticker> {
     return this.rest.ticker24h(symbol);
+  }
+
+  openInterest(symbol: string): Promise<OpenInterest> {
+    return this.rest.openInterest(symbol);
   }
 
   streamTickers(handlers: TickerHandlers): LiveTickers {
