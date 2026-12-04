@@ -221,3 +221,7 @@ Show `now + clockOffset − event.E` in ms in the UI corner, as a rolling median
 \- \*\*Phase 2:\*\* server: Telegram login, collector + `bars\_1s` hypertable, price and built-in indicator alerts, Telegram notifications, layout sync. Docker with CPU and memory limits (shared host).
 
 \- \*\*Phase 3:\*\* footprint, volume profile, CVD, liquidations feed, bar replay, multi-chart, synthetic symbols (e.g. gram gold = XAUUSDT × USDTTRY ÷ 31.1035, clearly labeled as calculated), Hyperliquid adapter, bring-your-own-key forex adapters, MT5 bridge, sandboxed server Pine alerts, CryptoWizard webhook.
+
+\- \*\*Phase 4 (platform, after Phase 2: it needs accounts and the server):\*\* landing pages and education (a static site, `apps/site`, so search engines index it), trading ideas (chart snapshot + layout + text, built on saved layouts), community comments (moderation, reporting, rate limits), news from a licensed source (Foreks is the first candidate: it needs an agreement or API access, never scraping). Ideas and comments are opinions, not investment advice; say so clearly.
+
+\- \*\*Later:\*\* real-time stock data and stock disclosures from licensed feeds, with stock news alongside.
