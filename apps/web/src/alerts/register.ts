@@ -9,6 +9,7 @@ import { client, provider, tickers } from '../feed/boot.ts';
 import { bareTicker } from '../panels/watchlist/format.ts';
 import { chartSymbol } from '../panels/watchlist/register.ts';
 import { fromVelaTimeframe } from '../timeframes.ts';
+import { registerAlertLines, setAlertLineDecimals, trackChart } from './chart-layer.ts';
 import { startAlerts } from './runtime.ts';
 import { useAlerts } from './store.ts';
 
@@ -61,6 +62,7 @@ export const alertsContext = (): WidgetContext | undefined => context;
 export function registerAlerts(): void {
   registerIcon('ulgen-bell', BELL_ICON);
   registerIcon('ulgen-bell-plus', BELL_PLUS_ICON);
+  registerAlertLines();
 
   registerSidePanel({
     id: ALERTS_PANEL,
@@ -145,11 +147,14 @@ export function registerAlerts(): void {
     id: 'ulgen.alerts',
     mount: (ctx) => {
       context = ctx;
-      const offs: Array<() => void> = [];
+      const offs: Array<() => void> = [trackChart(ctx)];
       const offLoad = ctx.chart.on('load:end', ({ bars }) => {
         if (bars === 0) return;
         offLoad();
-        const go = (): void => startAlerts({ client, tickers, symbols, toast: (m) => ctx.toast(m, 'info') });
+        const go = (): void => {
+          startAlerts({ client, tickers, symbols, toast: (m) => ctx.toast(m, 'info') });
+          void symbols().then((m) => setAlertLineDecimals((s) => m.get(s)?.priceDecimals), () => {});
+        };
         if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 1_000 });
         else setTimeout(go, 200);
       });
