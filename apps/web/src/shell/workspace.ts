@@ -12,6 +12,7 @@ import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
+import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
 import { formatPrice } from '../panels/watchlist/format.ts';
@@ -34,6 +35,7 @@ function registerContributions(): void {
   registerPineEditor();
   registerWatchlist();
   registerOrderFlow();
+  registerAlerts();
   registerAppMenu('ulgen-logo');
   // Status strip under the bottom bar: latency meter + connection state.
   registerWidgetAttachment({
@@ -125,9 +127,9 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     providers: { binance: () => provider },
     // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
     // inspection panels (object tree, data window) anchored at the bottom.
-    sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
+    sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, ALERTS_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
     topbar: {
-      left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, 'undo-redo', 'actions'],
+      left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, CREATE_ALERT_ACTION, 'undo-redo', 'actions'],
       // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.
       right: ['actions', 'alerts', 'screenshot', SETTINGS_ACTION, 'fullscreen'],
     },
@@ -139,6 +141,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
 
   (globalThis as { ulgen?: Record<string, unknown> }).ulgen!.workspace = ws; // console/perf access
   bindAppMenu(ws);
+  const offAlertKey = bindAlerts(ws, alertsContext);
 
   // First pixels of candles: Vela's load:end with bars (ready() may resolve later).
   const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
@@ -168,6 +171,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     offClock();
     offFraming();
     offRemember();
+    offAlertKey();
     destroy();
   };
   return ws;

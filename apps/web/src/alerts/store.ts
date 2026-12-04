@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { type AlertStatus, type PriceAlert, parseAlerts } from '@ulgen/alerts';
+import { z } from 'zod';
+import { create } from 'zustand';
+import { idb } from '../storage/idb.ts';
+
+/**
+ * The user's alerts and the alert log. UI state (rules the user wrote, what fired),
+ * so it lives in Zustand; prices never do. Persisted in IndexedDB.
+ */
+
+const logEntrySchema = z.object({
+  id: z.string(),
+  /** The price alert that fired; absent for a script alert. */
+  alertId: z.string().optional(),
+  source: z.enum(['price', 'script']),
+  symbol: z.string(),
+  text: z.string(),
+  price: z.number().optional(),
+  /** When it fired (local clock, ms). */
+  time: z.number(),
+});
+export type AlertLogEntry = z.infer<typeof logEntrySchema>;
+
+/** Log entries kept (newest first). */
+export const LOG_LIMIT = 200;
+
+interface AlertsState {
+  readonly alerts: readonly PriceAlert[];
+  readonly log: readonly AlertLogEntry[];
+  /** Log entries the user has not seen yet (the rail badge). */
+  readonly unseen: number;
+  /** True once the saved state has been read: before that, nothing is sent to the worker. */
+  readonly restored: boolean;
+  add(alert: PriceAlert): void;
+  replace(alert: PriceAlert): void;
+  remove(id: string): void;
+  setStatus(id: string, status: AlertStatus): void;
+  pushLog(entry: AlertLogEntry): void;
+  clearLog(): void;
+  markSeen(): void;
+}
+
+const ALERTS_KEY = 'alerts:v1';
+const LOG_KEY = 'alerts:log:v1';
+
+export const useAlerts = create<AlertsState>()((set, get) => ({
+  alerts: [],
+  log: [],
+  unseen: 0,
+  restored: false,
+  add(alert) {
+    set({ alerts: [...get().alerts, alert] });
+  },
+  replace(alert) {
+    set({ alerts: get().alerts.map((a) => (a.id === alert.id ? alert : a)) });
+  },
+  remove(id) {
+    set({ alerts: get().alerts.filter((a) => a.id !== id) });
+  },
+  setStatus(id, status) {
+    set({ alerts: get().alerts.map((a) => (a.id === id && a.status !== status ? { ...a, status } : a)) });
+  },
+  pushLog(entry) {
+    set({ log: [entry, ...get().log].slice(0, LOG_LIMIT), unseen: get().unseen + 1 });
+  },
+  clearLog() {
+    set({ log: [], unseen: 0 });
+  },
+  markSeen() {
+    if (get().unseen !== 0) set({ unseen: 0 });
+  },
+}));
+
+let restoring: Promise<void> | undefined;
+
+/** Reads the saved alerts and log once, then saves every change. */
+export function restoreAlerts(): Promise<void> {
+  restoring ??= Promise.all([idb.get<unknown>(ALERTS_KEY), idb.get<unknown>(LOG_KEY)]).then(([alerts, log]) => {
+    const entries = Array.isArray(log) ? log.flatMap((e) => logEntrySchema.safeParse(e).data ?? []) : [];
+    // Anything added before the saved state arrived is kept, after it.
+    const now = useAlerts.getState();
+    useAlerts.setState({
+      alerts: [...parseAlerts(alerts), ...now.alerts],
+      log: [...now.log, ...entries].slice(0, LOG_LIMIT),
+      restored: true,
+    });
+    if (now.alerts.length > 0) void idb.set(ALERTS_KEY, [...useAlerts.getState().alerts]);
+    useAlerts.subscribe((state, prev) => {
+      if (state.alerts !== prev.alerts) void idb.set(ALERTS_KEY, [...state.alerts]);
+      if (state.log !== prev.log) void idb.set(LOG_KEY, [...state.log]);
+    });
+  });
+  return restoring;
+}
+
+export function newAlertId(): string {
+  return crypto.randomUUID();
+}
