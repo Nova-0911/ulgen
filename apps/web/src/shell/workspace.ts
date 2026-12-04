@@ -15,8 +15,11 @@ import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timefram
 import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
-import { bareTicker, formatPrice } from '../panels/watchlist/format.ts';
-import { ulgenTheme } from './theme.ts';
+import { bareTicker } from '../panels/watchlist/format.ts';
+import { savedTheme, themeFor } from './theme.ts';
+import { M } from '../i18n/messages.ts';
+import { numberFormatters } from '../i18n/numbers.ts';
+import { currentLang, onLangChange, t } from '../i18n/t.ts';
 import { layouts } from './layouts.ts';
 import { markFirstPaint } from '../startup.ts';
 import { registerPinePersistence } from '../layouts/pine-persistence.ts';
@@ -52,10 +55,12 @@ function registerContributions(): void {
       strip.className = 'ulgen-status';
       const meter = document.createElement('span');
       meter.className = 'ulgen-latency';
-      const help =
-        'Rolling median / p95 over 30 s, in ms. app = our worker receiving the message → pixels (local clock, exact; target < 50). ' +
-        'E = Binance event time, T = trade time (both include the network and depend on the Binance clock offset, whose error is ± half the round trip). ' +
-        'paint = after the next frame rendered. recovery = trades held while reconnecting or gap-filling (REST round trip), shown apart from the live pipeline.';
+      const help = t(M.latencyHelp);
+      const stateText = { live: M.statusLive, connecting: M.statusConnecting, reconnecting: M.statusReconnecting, gapfill: M.statusGapfill, stopped: M.statusStopped } as const;
+      let state: keyof typeof stateText | undefined;
+      const showState = () => {
+        if (state) status.textContent = t(stateText[state]);
+      };
       const status = document.createElement('span');
       status.className = 'ulgen-conn';
       // The visible Vela attribution (see registerRendererDefaults above).
@@ -68,9 +73,11 @@ function registerContributions(): void {
       strip.append(attribution, meter, status);
       const unmountMeter = latency.mount(meter, help);
       const offStatus = client.on('status', (s) => {
-        status.textContent = s.state === 'live' ? 'Live' : s.state.charAt(0).toUpperCase() + s.state.slice(1);
+        state = s.state;
+        showState();
         status.dataset.state = s.state;
       });
+      const offLang = onLangChange(showState);
       const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
       // The watchlist opens by default, as traders expect, but only once the first
       // candles are painted and the main thread is idle: it never delays first paint.
@@ -83,6 +90,7 @@ function registerContributions(): void {
         offOpen();
         unmountMeter();
         offStatus();
+        offLang();
         undock();
       };
     },
@@ -123,13 +131,15 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     timeframe: toVelaTimeframe(savedTimeframe()),
     timeframes: [...VELA_TIMEFRAMES],
     live: true,
-    theme: ulgenTheme,
+    theme: themeFor(savedTheme()),
+    // The packs were registered before this runs (App.tsx loads them with this chunk).
+    locale: currentLang(),
     upColor: BRAND.colors.up,
     downColor: BRAND.colors.down,
     watermark: false,
     // Prices with thousands separators everywhere (axis, labels, legend), like other
-    // trading terminals; Vela's own axis labels are ungrouped.
-    formatters: { price: (value, ctx) => (ctx.mode === 'price' ? formatPrice(value, ctx.decimals) : ctx.fallback()) },
+    // trading terminals, and every chart number in one style whatever the language.
+    formatters: numberFormatters,
     animations: { intro: false },
     providers: { binance: () => provider },
     // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
@@ -147,7 +157,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   });
 
   (globalThis as { ulgen?: Record<string, unknown> }).ulgen!.workspace = ws; // console/perf access
-  bindAppMenu(ws);
+  const offAppMenu = bindAppMenu(ws);
   const offAlertKey = bindAlerts(ws, alertsContext);
   const offLayouts = bindLayouts(ws);
   const offAccount = bindAccount(ws);
@@ -185,6 +195,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     offAlertKey();
     offLayouts();
     offAccount();
+    offAppMenu();
     destroy();
   };
   return ws;

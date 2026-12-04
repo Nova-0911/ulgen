@@ -11,6 +11,9 @@ export const BRAND = {
     accent: '#ff8a3d',
     background: '#0b0e12',
     surface: '#11151b',
+    /** The light theme's page and raised surfaces. */
+    lightBackground: '#ffffff',
+    lightSurface: '#f3f4f6',
     up: '#2ec4a0',
     down: '#f2545b',
   },

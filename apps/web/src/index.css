@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 html, body, #root { height: 100%; margin: 0; }
-body { background: #0e1116; color: #d6dbe3; }
+/* Page colours before Vela's theme paints (main.tsx sets data-theme first). */
+body { background: #0b0e12; color: #d6dbe3; }
+html[data-theme='light'] body { background: #ffffff; color: #131722; }
 
 /* Status strip under Vela's bottom bar (shell/workspace.ts). */
 .ulgen-status {
@@ -11,8 +13,8 @@ body { background: #0e1116; color: #d6dbe3; }
   align-items: center;
   padding: 2px 10px;
   font: 11px -apple-system, 'Segoe UI', system-ui, sans-serif;
-  color: rgb(255 255 255 / 0.45);
-  border-top: 1px solid rgb(255 255 255 / 0.06);
+  color: var(--vela-fg-muted);
+  border-top: 1px solid var(--vela-border);
 }
 .ulgen-latency { font-variant-numeric: tabular-nums; cursor: help; display: inline-flex; align-items: center; gap: 3px; }
 .ulgen-latency::before { content: ''; width: 7px; height: 10px; background: currentColor; clip-path: polygon(60% 0, 0 58%, 45% 58%, 35% 100%, 100% 40%, 55% 40%); }
@@ -21,8 +23,13 @@ body { background: #0e1116; color: #d6dbe3; }
 .ulgen-latency[data-level='slow'] { color: #fb7185; }
 .ulgen-conn::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: currentColor; vertical-align: 1px; }
 .ulgen-conn[data-state='live'] { color: #34d399; }
+/* Darker inks on the light theme, so the meter stays readable on white. */
+html[data-theme='light'] .ulgen-latency[data-level='good'],
+html[data-theme='light'] .ulgen-conn[data-state='live'] { color: #0f9d75; }
+html[data-theme='light'] .ulgen-latency[data-level='ok'] { color: #b7791f; }
+html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-attribution { margin-right: auto; color: inherit; text-decoration: none; }
-.ulgen-attribution:hover { color: #fff; text-decoration: underline; }
+.ulgen-attribution:hover { color: var(--vela-fg-bright); text-decoration: underline; }
 
 /* Watchlist panel (panels/watchlist). Colours follow Vela's theme tokens. */
 .ulgen-wl { display: flex; flex-direction: column; height: 100%; font-size: 12px; color: var(--vela-fg); }

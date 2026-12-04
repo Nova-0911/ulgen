@@ -2,9 +2,13 @@
 
 import { BRAND } from '@ulgen/core';
 import type { WidgetContext } from '@luxalgo/vela';
-import { registerIcon, registerWidgetAction } from '@luxalgo/vela/plugin';
+import { registerIcon, registerWidgetAction, withValues } from '@luxalgo/vela/plugin';
 import { Dialog, DropdownMenu } from '@luxalgo/vela/ui';
 import type { VelaWorkspace } from '@luxalgo/vela/workspace';
+import { LANGS, type Lang } from '../i18n/lang.ts';
+import { LANG_NAME, M } from '../i18n/messages.ts';
+import { currentLang, onLangChange, setLang, t } from '../i18n/t.ts';
+import { applyThemeMode, savedTheme, themeFor } from './theme.ts';
 
 export const APP_MENU_ACTION = 'ulgen.menu';
 export const SETTINGS_ACTION = 'ulgen.settings';
@@ -17,12 +21,35 @@ const SETTINGS_ICON =
   '<circle cx="12" cy="12" r="6.6"/>' +
   '</svg>';
 
-type MenuId = 'about' | 'shortcuts' | 'settings' | 'notices';
+type MenuId = 'about' | 'shortcuts' | 'settings' | 'notices' | 'theme';
 
 /** Set by createWorkspace: the keymap lives on the workspace, not on the action context. */
 let workspace: VelaWorkspace | undefined;
-export function bindAppMenu(ws: VelaWorkspace): void {
+export function bindAppMenu(ws: VelaWorkspace): () => void {
   workspace = ws;
+  // Menus and dialogs are built once in a language: rebuild them in the new one.
+  return onLangChange((lang) => {
+    ws.setLocale(lang);
+    resetMenus();
+  });
+}
+
+/**
+ * Menus and dialogs are built with their text and state. The menu may be open when
+ * that changes (the theme switch keeps it open), so it is rebuilt on its next opening.
+ */
+let menuStale = false;
+function resetMenus(): void {
+  menuStale = true;
+  about?.destroy();
+  about = undefined;
+}
+
+function toggleTheme(): void {
+  const next = savedTheme() === 'dark' ? 'light' : 'dark';
+  applyThemeMode(next);
+  workspace?.setTheme(themeFor(next));
+  resetMenus();
 }
 
 let menu: DropdownMenu | undefined;
@@ -40,7 +67,7 @@ function openShortcuts(): void {
 function openAbout(ctx: WidgetContext): void {
   about ??= new Dialog({
     host: ctx.host,
-    title: `About ${BRAND.name}`,
+    title: t(M.menuAbout, { name: BRAND.name }),
     align: 'center',
     content: (body) => {
       body.classList.add('ulgen-about');
@@ -49,11 +76,15 @@ function openAbout(ctx: WidgetContext): void {
         el.innerHTML = html;
         body.append(el);
       };
-      p(`<strong>${BRAND.name}</strong> is a free, open source charting terminal for crypto traders. Market data goes straight from Binance to your browser.`);
-      p(`Licensed under the GNU Affero General Public License v3.0 or later. Source code: <a href="${BRAND.repository}" target="_blank" rel="noopener">${BRAND.repository.replace('https://', '')}</a>.`);
-      p('Charts by <a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a> (Apache-2.0). ' +
-        'Other components and their licenses: <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">third-party notices</a>.');
-      p('Not investment advice. Trading derivatives carries a high risk of loss.');
+      p(t(M.aboutText, { name: `<strong>${BRAND.name}</strong>` }));
+      p(`${t(M.aboutLicense)} <a href="${BRAND.repository}" target="_blank" rel="noopener">${BRAND.repository.replace('https://', '')}</a>.`);
+      p(
+        t(M.aboutCredits, {
+          vela: '<a href="https://velacharts.dev" target="_blank" rel="noopener">Vela</a>',
+          notices: `<a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">${t(M.aboutNotices)}</a>`,
+        }),
+      );
+      p(t(M.aboutRisk));
     },
   });
   about.show();
@@ -65,7 +96,7 @@ export function registerAppMenu(logoIcon: string): void {
   registerWidgetAction({
     id: APP_MENU_ACTION,
     target: 'topbar',
-    label: `${BRAND.name} menu`,
+    label: withValues(M.menuLabel, { name: BRAND.name }),
     icon: logoIcon,
     iconOnly: true,
     run: (ctx) => {
@@ -75,18 +106,34 @@ export function registerAppMenu(logoIcon: string): void {
         shortcuts: openShortcuts,
         settings: () => openChartSettings(ctx),
         notices: () => window.open('/THIRD_PARTY_NOTICES.txt', '_blank', 'noopener'),
+        theme: toggleTheme,
       };
+      if (menuStale) {
+        menu?.destroy();
+        menu = undefined;
+        menuStale = false;
+      }
       menu ??= new DropdownMenu({
         host: ctx.host,
         side: 'bottom',
         align: 'start',
         items: [
-          { id: 'about', label: `About ${BRAND.name}` },
-          { id: 'settings', label: 'Chart settings…', separatorBefore: true },
-          { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?' },
-          { id: 'notices', label: 'Open source licenses', separatorBefore: true },
+          { id: 'about', label: t(M.menuAbout, { name: BRAND.name }) },
+          { id: 'settings', label: t(M.menuChartSettings), separatorBefore: true },
+          { id: 'shortcuts', label: t(M.menuShortcuts), hint: '?' },
+          { id: 'theme', label: t(M.menuDarkTheme), toggle: true, checked: savedTheme() === 'dark', separatorBefore: true },
+          {
+            id: 'language',
+            label: t(M.menuLanguage),
+            hint: LANG_NAME[currentLang()],
+            submenu: LANGS.map((l) => ({ id: `lang:${l}`, label: LANG_NAME[l], checked: l === currentLang() })),
+          },
+          { id: 'notices', label: t(M.menuLicenses), separatorBefore: true },
         ],
-        onSelect: (id) => run[id as MenuId]?.(),
+        onSelect: (id) => {
+          if (id.startsWith('lang:')) void setLang(id.slice(5) as Lang);
+          else run[id as MenuId]?.();
+        },
       });
       if (trigger) menu.openAt(trigger.getBoundingClientRect());
       else menu.open();
@@ -95,7 +142,7 @@ export function registerAppMenu(logoIcon: string): void {
   registerWidgetAction({
     id: SETTINGS_ACTION,
     target: 'topbar',
-    label: 'Chart settings',
+    label: M.chartSettings,
     icon: 'ulgen-settings',
     iconOnly: true,
     run: openChartSettings,
