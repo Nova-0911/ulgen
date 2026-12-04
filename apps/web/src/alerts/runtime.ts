@@ -61,3 +61,24 @@ export function startAlerts(deps: AlertsRuntimeDeps): void {
   });
   deps.client.on('alertExpired', (id) => useAlerts.getState().setStatus(id, 'expired'));
 }
+
+export interface ScriptAlert {
+  readonly id: string;
+  readonly message: string;
+  readonly title?: string | undefined;
+  readonly indicator?: string | undefined;
+}
+
+/**
+ * A Pine `alert()` call on a live bar: logged and announced at once. An
+ * `alertcondition()` only declares a condition (TradingView fires it only once the
+ * user sets an alert on it), so it stays quiet here; vela-pinets marks it by its id.
+ * The in-app card comes from the Vela workspace itself (it shows one for every script
+ * alert and offers no switch), so this adds sound, the desktop notice and the log only.
+ */
+export function onScriptAlert(symbol: string, a: ScriptAlert): void {
+  if (a.id.startsWith('alertcondition_')) return;
+  const text = [a.indicator, a.message.trim() || a.title || 'Alert'].filter(Boolean).join(': ');
+  useAlerts.getState().pushLog({ id: newAlertId(), source: 'script', symbol, text, time: Date.now() });
+  deliver(`${symbol} · ${text}`, 'chime', () => {});
+}

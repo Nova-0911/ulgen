@@ -131,7 +131,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     topbar: {
       left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, CREATE_ALERT_ACTION, 'undo-redo', 'actions'],
       // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.
-      right: ['actions', 'alerts', 'screenshot', SETTINGS_ACTION, 'fullscreen'],
+      right: ['actions', 'screenshot', SETTINGS_ACTION, 'fullscreen'],
     },
     // Only the shared preferences (timeframe chips, starred drawing tools) persist for
     // now, through our own adapter; full layouts come with Phase 1 step 7.

@@ -10,7 +10,7 @@ import { bareTicker } from '../panels/watchlist/format.ts';
 import { chartSymbol } from '../panels/watchlist/register.ts';
 import { fromVelaTimeframe } from '../timeframes.ts';
 import { registerAlertLines, setAlertLineDecimals, trackChart } from './chart-layer.ts';
-import { startAlerts } from './runtime.ts';
+import { onScriptAlert, startAlerts } from './runtime.ts';
 import { useAlerts } from './store.ts';
 
 export const ALERTS_PANEL = 'ulgen.alerts';
@@ -159,6 +159,7 @@ export function registerAlerts(): void {
         else setTimeout(go, 200);
       });
       offs.push(offLoad);
+      offs.push(ctx.chart.on('alert', (a) => onScriptAlert(bareTicker(ctx.symbol), a)));
       const syncBadge = (): void => {
         const { unseen, markSeen } = useAlerts.getState();
         if (ctx.panels.openId() === ALERTS_PANEL) {
