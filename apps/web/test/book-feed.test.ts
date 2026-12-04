@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { OrderBook } from '@fitil/core';
-import { type BookHandlers, type LiveBook, type Runtime, silentLogger } from '@fitil/exchanges';
+import { OrderBook } from '@ulgen/core';
+import { type BookHandlers, type LiveBook, type Runtime, silentLogger } from '@ulgen/exchanges';
 import { describe, expect, it } from 'vitest';
 import type { WorkerToMain } from '../src/protocol.ts';
 import { BookFeed } from '../src/worker/book.ts';

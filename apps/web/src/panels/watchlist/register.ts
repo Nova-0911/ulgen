@@ -6,7 +6,7 @@ import { client, provider, tickers } from '../../feed/boot.ts';
 import { bareTicker } from './format.ts';
 import type { SymbolCard } from './symbol-card.ts';
 
-export const WATCHLIST_PANEL = 'fitil.watchlist';
+export const WATCHLIST_PANEL = 'ulgen.watchlist';
 
 /** Our own icon: a short list with a star. */
 const WATCHLIST_ICON =
@@ -23,11 +23,11 @@ export const chartSymbol = (ticker: string): string => `binance:${ticker}`;
  * imported the first time the panel opens, so it costs nothing at startup.
  */
 export function registerWatchlist(): void {
-  registerIcon('fitil-watchlist', WATCHLIST_ICON);
+  registerIcon('ulgen-watchlist', WATCHLIST_ICON);
   registerSidePanel({
     id: WATCHLIST_PANEL,
     title: 'Watchlist',
-    icon: 'fitil-watchlist',
+    icon: 'ulgen-watchlist',
     order: 10,
     width: 280,
     resizable: true,
@@ -61,9 +61,9 @@ export function registerWatchlist(): void {
         if (disposed || root) return;
         const symbols = () => provider.symbolMap();
         // The list scrolls; the card stays at the foot of the panel.
-        body.classList.add('fitil-wl-body');
+        body.classList.add('ulgen-wl-body');
         const listEl = document.createElement('div');
-        listEl.className = 'fitil-wl-list';
+        listEl.className = 'ulgen-wl-list';
         card = new SymbolCard({ client, tickers, symbols });
         card.setSymbol(active);
         body.append(listEl, card.el);

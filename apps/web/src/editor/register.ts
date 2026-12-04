@@ -5,7 +5,7 @@ import { registerIcon, registerLegendAction, registerWidgetAction } from '@luxal
 import { idb } from '../storage/idb.ts';
 import type { PineEditor } from './pine-editor.ts';
 
-export const PINE_EDITOR_ACTION = 'fitil.pine-editor';
+export const PINE_EDITOR_ACTION = 'ulgen.pine-editor';
 
 /** Our own icon: code brackets over a baseline. */
 const PINE_ICON =
@@ -51,12 +51,12 @@ function hide(): void {
 }
 
 export function registerPineEditor(): void {
-  registerIcon('fitil-pine', PINE_ICON);
+  registerIcon('ulgen-pine', PINE_ICON);
   registerWidgetAction({
     id: PINE_EDITOR_ACTION,
     target: 'topbar',
     label: 'Pine Editor',
-    icon: 'fitil-pine',
+    icon: 'ulgen-pine',
     mobile: 'menu',
     run: (ctx) => {
       if (open) hide();
@@ -64,8 +64,8 @@ export function registerPineEditor(): void {
     },
   });
   registerLegendAction({
-    id: 'fitil.pine-edit',
-    icon: 'fitil-pine',
+    id: 'ulgen.pine-edit',
+    icon: 'ulgen-pine',
     tooltip: 'Edit in Pine Editor',
     when: (i) => i.language === 'pine' && i.source !== undefined,
     run: (ctx, i) => {

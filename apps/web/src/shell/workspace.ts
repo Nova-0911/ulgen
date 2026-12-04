@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BRAND, tfToMs } from '@fitil/core';
+import { BRAND, tfToMs } from '@ulgen/core';
 import type { Vela } from '@luxalgo/vela';
 import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAttachment } from '@luxalgo/vela/plugin';
@@ -15,7 +15,7 @@ import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timefram
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
 import { formatPrice } from '../panels/watchlist/format.ts';
-import { fitilTheme } from './theme.ts';
+import { ulgenTheme } from './theme.ts';
 import { VELA_PREFS_KEY, velaPrefsStorage } from './vela-prefs.ts';
 
 let registered = false;
@@ -29,29 +29,29 @@ function registerContributions(): void {
   // ("Charts by Vela" linking to the project page), which the NOTICE explicitly allows.
   // Never remove both.
   registerRendererDefaults({ attribution: false });
-  registerIcon('fitil-logo', LOGO_ICON_SVG);
+  registerIcon('ulgen-logo', LOGO_ICON_SVG);
   registerPine();
   registerPineEditor();
   registerWatchlist();
   registerOrderFlow();
-  registerAppMenu('fitil-logo');
+  registerAppMenu('ulgen-logo');
   // Status strip under the bottom bar: latency meter + connection state.
   registerWidgetAttachment({
-    id: 'fitil.status',
+    id: 'ulgen.status',
     mount: (ctx) => {
       const strip = document.createElement('div');
-      strip.className = 'fitil-status';
+      strip.className = 'ulgen-status';
       const meter = document.createElement('span');
-      meter.className = 'fitil-latency';
+      meter.className = 'ulgen-latency';
       const help =
         'Rolling median / p95 over 30 s, in ms. app = our worker receiving the message → pixels (local clock, exact; target < 50). ' +
         'E = Binance event time, T = trade time (both include the network and depend on the Binance clock offset, whose error is ± half the round trip). ' +
         'paint = after the next frame rendered. recovery = trades held while reconnecting or gap-filling (REST round trip), shown apart from the live pipeline.';
       const status = document.createElement('span');
-      status.className = 'fitil-conn';
+      status.className = 'ulgen-conn';
       // The visible Vela attribution (see registerRendererDefaults above).
       const attribution = document.createElement('a');
-      attribution.className = 'fitil-attribution';
+      attribution.className = 'ulgen-attribution';
       attribution.href = 'https://velacharts.dev';
       attribution.target = '_blank';
       attribution.rel = 'noopener';
@@ -114,7 +114,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     timeframe: toVelaTimeframe(savedTimeframe()),
     timeframes: [...VELA_TIMEFRAMES],
     live: true,
-    theme: fitilTheme,
+    theme: ulgenTheme,
     upColor: BRAND.colors.up,
     downColor: BRAND.colors.down,
     watermark: false,
@@ -137,19 +137,19 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     storage: velaPrefsStorage(),
   });
 
-  (globalThis as { fitil?: Record<string, unknown> }).fitil!.workspace = ws; // console/perf access
+  (globalThis as { ulgen?: Record<string, unknown> }).ulgen!.workspace = ws; // console/perf access
   bindAppMenu(ws);
 
   // First pixels of candles: Vela's load:end with bars (ready() may resolve later).
   const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
-    if (bars === 0 || performance.getEntriesByName('fitil:first-paint').length > 0) return;
-    performance.mark('fitil:first-paint');
-    console.info(`[fitil] first paint ${Math.round(performance.now())} ms after navigation`);
+    if (bars === 0 || performance.getEntriesByName('ulgen:first-paint').length > 0) return;
+    performance.mark('ulgen:first-paint');
+    console.info(`[ulgen] first paint ${Math.round(performance.now())} ms after navigation`);
     offFirstPaint();
   });
   void ws.active.chart.ready().then(() => {
-    performance.mark('fitil:chart-ready');
-    console.info(`[fitil] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
+    performance.mark('ulgen:chart-ready');
+    console.info(`[ulgen] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
   });
   const offFraming = frameAfterHistory(ws.active.chart);
   // The next visit opens on the timeframe the user left.

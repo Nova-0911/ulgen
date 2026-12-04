@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { ExchangeAdapter, LiveBook, Logger, Runtime, TimerHandle } from '@fitil/exchanges';
+import type { ExchangeAdapter, LiveBook, Logger, Runtime, TimerHandle } from '@ulgen/exchanges';
 import type { WorkerToMain } from '../protocol.ts';
 
 export interface BookFeedDeps {

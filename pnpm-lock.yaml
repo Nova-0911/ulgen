@@ -23,7 +23,7 @@ importers:
 
   apps/server:
     dependencies:
-      '@fitil/core':
+      '@ulgen/core':
         specifier: workspace:*
         version: link:../../packages/core
 
@@ -50,10 +50,10 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.2
         version: 6.44.2
-      '@fitil/core':
+      '@ulgen/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@fitil/exchanges':
+      '@ulgen/exchanges':
         specifier: workspace:*
         version: link:../../packages/exchanges
       '@lezer/highlight':
@@ -105,7 +105,7 @@ importers:
 
   packages/alerts:
     dependencies:
-      '@fitil/core':
+      '@ulgen/core':
         specifier: workspace:*
         version: link:../core
 
@@ -113,7 +113,7 @@ importers:
 
   packages/exchanges:
     dependencies:
-      '@fitil/core':
+      '@ulgen/core':
         specifier: workspace:*
         version: link:../core
       zod:

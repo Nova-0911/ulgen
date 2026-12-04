@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Trade } from '@fitil/core';
+import type { Trade } from '@ulgen/core';
 
 /**
  * Parallel backward backfill over contiguous trade ids.

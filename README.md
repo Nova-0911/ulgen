@@ -1,4 +1,4 @@
-# Fitil
+# Ülgen
 
 Open source (AGPL-3.0-or-later) charting terminal for crypto scalpers and day traders:
 direct-to-exchange data, second-based candles, Pine indicators, unlimited alerts.

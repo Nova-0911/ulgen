@@ -12,7 +12,7 @@ type VelaStorage = NonNullable<VelaWorkspaceOptions['storage']>;
  * these shared preferences, and keeps just them from what Vela saves. Charts, drawings
  * and indicators are deliberately not stored yet.
  */
-export const VELA_PREFS_KEY = 'fitil:vela-prefs:v1';
+export const VELA_PREFS_KEY = 'ulgen:vela-prefs:v1';
 
 /** The chips a first visit shows, in Vela notation: 1s 1m 5m 15m 1h 4h D. */
 export const DEFAULT_TIMEFRAME_FAVORITES: readonly string[] = ['1S', '1', '5', '15', '60', '240', '1D'];

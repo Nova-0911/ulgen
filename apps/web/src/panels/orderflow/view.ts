@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { SymbolMeta } from '@fitil/exchanges';
+import type { SymbolMeta } from '@ulgen/exchanges';
 import type { BookMessage, TapeMessage, WorkerClient } from '../../feed/worker-client.ts';
 import { formatPrice } from '../watchlist/format.ts';
 import { TapeBuffer, formatQty, formatStep, formatTime, groupSteps } from './model.ts';
@@ -49,19 +49,19 @@ export class OrderFlowView {
 
   constructor(body: HTMLElement, headerSlot: HTMLElement, deps: OrderFlowDeps) {
     this.deps = deps;
-    this.root.className = 'fitil-of';
+    this.root.className = 'ulgen-of';
     const domHead = document.createElement('div');
-    domHead.className = 'fitil-of-head';
+    domHead.className = 'ulgen-of-head';
     domHead.innerHTML = '<span>Price</span><span>Size</span><span>Total</span>';
     const domHost = document.createElement('div');
-    domHost.className = 'fitil-of-dom';
+    domHost.className = 'ulgen-of-dom';
     const tapeHead = document.createElement('div');
-    tapeHead.className = 'fitil-of-head';
+    tapeHead.className = 'ulgen-of-head';
     tapeHead.innerHTML = '<span>Time</span><span>Price</span><span>Size</span>';
     const tapeHost = document.createElement('div');
-    tapeHost.className = 'fitil-of-tape';
+    tapeHost.className = 'ulgen-of-tape';
     const filter = document.createElement('label');
-    filter.className = 'fitil-of-filter';
+    filter.className = 'ulgen-of-filter';
     filter.title = 'Hide prints under this notional (price × size, in quote currency)';
     filter.textContent = 'Min $';
     this.minInput.type = 'number';
@@ -71,14 +71,14 @@ export class OrderFlowView {
     this.minInput.setAttribute('aria-label', 'Minimum print notional');
     filter.append(this.minInput);
     const tapeBar = document.createElement('div');
-    tapeBar.className = 'fitil-of-tape-bar';
+    tapeBar.className = 'ulgen-of-tape-bar';
     const tapeTitle = document.createElement('span');
     tapeTitle.textContent = 'Time & Sales';
     tapeBar.append(tapeTitle, filter);
     this.root.append(domHead, domHost, tapeBar, tapeHead, tapeHost);
     body.append(this.root);
 
-    this.groupSelect.className = 'fitil-of-group';
+    this.groupSelect.className = 'ulgen-of-group';
     this.groupSelect.title = 'Group price levels';
     this.groupSelect.setAttribute('aria-label', 'Price grouping');
     headerSlot.append(this.groupSelect);

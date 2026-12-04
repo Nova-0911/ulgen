@@ -99,19 +99,19 @@ export class PineEditor {
     this.script = store.open ?? store.list()[0] ?? this.createFromTemplate(PINE_TEMPLATES[0]!.id);
     store.setOpen(this.script.id);
 
-    this.el.className = 'fitil-pe';
+    this.el.className = 'ulgen-pe';
     this.el.style.height = `${store.height ?? DEFAULT_HEIGHT}px`;
     const resize = document.createElement('div');
-    resize.className = 'fitil-pe-resize';
+    resize.className = 'ulgen-pe-resize';
     resize.title = 'Drag to resize';
     resize.addEventListener('pointerdown', (e) => this.startResize(e, resize));
 
     const bar = document.createElement('div');
-    bar.className = 'fitil-pe-bar';
-    this.picker.className = 'fitil-pe-picker';
+    bar.className = 'ulgen-pe-bar';
+    this.picker.className = 'ulgen-pe-picker';
     this.picker.setAttribute('aria-label', 'Open script');
     this.picker.addEventListener('change', () => this.onPick(this.picker.value));
-    this.nameInput.className = 'fitil-pe-name';
+    this.nameInput.className = 'ulgen-pe-name';
     this.nameInput.spellcheck = false;
     this.nameInput.setAttribute('aria-label', 'Script name');
     this.nameInput.addEventListener('change', () => {
@@ -120,20 +120,20 @@ export class PineEditor {
       this.renderPicker();
     });
     const del = this.button('Delete', 'Delete this script', () => this.deleteScript());
-    del.classList.add('fitil-pe-quiet');
-    this.status.className = 'fitil-pe-status';
+    del.classList.add('ulgen-pe-quiet');
+    this.status.className = 'ulgen-pe-status';
     this.status.setAttribute('role', 'status');
-    this.applyBtn.className = 'fitil-pe-apply';
+    this.applyBtn.className = 'ulgen-pe-apply';
     this.applyBtn.title = 'Ctrl+Enter';
     this.applyBtn.addEventListener('click', () => void this.apply());
     const close = this.button('×', 'Close the editor', () => this.onClose());
-    close.classList.add('fitil-pe-close');
+    close.classList.add('ulgen-pe-close');
     const spacer = document.createElement('span');
     spacer.style.flex = '1';
     bar.append(this.picker, this.nameInput, del, spacer, this.status, this.applyBtn, close);
 
     const body = document.createElement('div');
-    body.className = 'fitil-pe-body';
+    body.className = 'ulgen-pe-body';
     this.el.append(resize, bar, body);
 
     this.view = new EditorView({
@@ -296,7 +296,7 @@ export class PineEditor {
       else this.showError(r.error ?? new Error('update failed'), source, 'previous version still running');
       return;
     }
-    const id = `fitil-pine-${script.id.slice(0, 8)}-${Date.now().toString(36)}`;
+    const id = `ulgen-pine-${script.id.slice(0, 8)}-${Date.now().toString(36)}`;
     this.setStatus('Adding…', 'busy');
     this.host.addIndicator({ name: script.name, script: source, id, language: 'pine' });
     const added = this.host.chart.indicators().find((h) => h.id === id);
@@ -338,7 +338,7 @@ export class PineEditor {
   private button(label: string, title: string, onClick: () => void): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'fitil-pe-btn';
+    b.className = 'ulgen-pe-btn';
     b.textContent = label;
     b.title = title;
     b.addEventListener('click', onClick);

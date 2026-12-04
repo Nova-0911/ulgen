@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { symbolKind, type SymbolMeta, type Ticker } from '@fitil/exchanges';
+import { symbolKind, type SymbolMeta, type Ticker } from '@ulgen/exchanges';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { TickerBoard } from '../../feed/tickers.ts';
 import { formatChange, formatPrice, groupSections, matchSymbols } from './format.ts';
@@ -90,8 +90,8 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   };
 
   return (
-    <div className="fitil-wl">
-      <div className="fitil-wl-add">
+    <div className="ulgen-wl">
+      <div className="ulgen-wl-add">
         <input
           value={query}
           placeholder="Add symbol"
@@ -104,7 +104,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
           }}
         />
         {matches.length > 0 && (
-          <ul className="fitil-wl-matches" role="listbox">
+          <ul className="ulgen-wl-matches" role="listbox">
             {matches.map((s) => (
               <li key={s} role="option" aria-selected={false} onMouseDown={(e) => (e.preventDefault(), commit(s))}>
                 {s}
@@ -113,19 +113,19 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
           </ul>
         )}
       </div>
-      <div className="fitil-wl-head">
+      <div className="ulgen-wl-head">
         <span>Symbol</span>
         <span>Last</span>
         <span>Chg%</span>
       </div>
-      <div className="fitil-wl-rows">
+      <div className="ulgen-wl-rows">
         {sections.map(({ kind, symbols }) => {
           const folded = collapsed.includes(kind);
           return (
             <Fragment key={kind}>
               <button
                 type="button"
-                className="fitil-wl-section"
+                className="ulgen-wl-section"
                 aria-expanded={!folded}
                 onClick={() => toggleSection(kind)}
               >
@@ -133,20 +133,20 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
                   <path d="M2.5 3.5 5 6l2.5-2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 {SECTION_LABEL[kind]}
-                <span className="fitil-wl-count">{symbols.length}</span>
+                <span className="ulgen-wl-count">{symbols.length}</span>
               </button>
               {!folded &&
                 symbols.map((s) => (
               <div
                 key={s}
-                className="fitil-wl-row"
+                className="ulgen-wl-row"
                 data-active={s === active || undefined}
                 onClick={() => onPick(s)}
                 title={meta.current.get(s) ? `${s} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : s}
               >
-                <span className="fitil-wl-sym">{s}</span>
+                <span className="ulgen-wl-sym">{s}</span>
                 <span
-                  className="fitil-wl-last"
+                  className="ulgen-wl-last"
                   ref={(el) => {
                     const chg = el?.nextElementSibling;
                     if (el && chg instanceof HTMLSpanElement) {
@@ -157,10 +157,10 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
                 >
                   –
                 </span>
-                <span className="fitil-wl-chg">–</span>
+                <span className="ulgen-wl-chg">–</span>
                 <button
                   type="button"
-                  className="fitil-wl-remove"
+                  className="ulgen-wl-remove"
                   aria-label={`Remove ${s}`}
                   onClick={(e) => {
                     e.stopPropagation();

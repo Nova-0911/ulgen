@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference lib="webworker" />
 
-import { isTimeframe } from '@fitil/core';
-import { BinanceFuturesAdapter, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@fitil/exchanges';
+import { isTimeframe } from '@ulgen/core';
+import { BinanceFuturesAdapter, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@ulgen/exchanges';
 import type { MainToWorker, WorkerToMain } from '../protocol.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Timeframe, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@fitil/core';
+import { type Timeframe, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@ulgen/core';
 import type { KlineUpdate } from '../adapter.ts';
 import type { Logger, Runtime, SocketConnection, SocketFactory, TimerHandle } from '../transport.ts';
 import { type BinanceRest, fillGap } from './rest.ts';

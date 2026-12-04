@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Bar, type Trade, addUnits, bucketStart, fromUnits, toUnits } from '@fitil/core';
-import type { KlineUpdate } from '@fitil/exchanges';
+import { type Bar, type Trade, addUnits, bucketStart, fromUnits, toUnits } from '@ulgen/core';
+import type { KlineUpdate } from '@ulgen/exchanges';
 
 /**
  * The forming bar of a timeframe whose bar opened before our trade history

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, Timeframe } from '@fitil/core';
-import type { SymbolMeta } from '@fitil/exchanges';
+import type { Bar, Timeframe } from '@ulgen/core';
+import type { SymbolMeta } from '@ulgen/exchanges';
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import type { FrameBatcher } from '../feed/frame-batcher.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
@@ -106,7 +106,7 @@ export class WorkerProvider implements DataProvider {
     const tf = parseTf(timeframe);
     const { done } = this.client.request((reqId) => ({ type: 'load', reqId, symbol: ticker, tf, immediate: true }));
     const bars = fromColumns(await done);
-    markOnce('fitil:first-bars');
+    markOnce('ulgen:first-bars');
     return bars;
   }
 
@@ -150,7 +150,7 @@ function markOnce(name: string): void {
   if (marked.has(name)) return;
   marked.add(name);
   performance.mark(name);
-  console.info(`[fitil] ${name.replace('fitil:', '')} ${Math.round(performance.now())} ms after navigation`);
+  console.info(`[ulgen] ${name.replace('ulgen:', '')} ${Math.round(performance.now())} ms after navigation`);
 }
 
 function toOHLCV(b: Bar): OHLCV {

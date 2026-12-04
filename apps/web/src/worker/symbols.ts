@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Logger, SymbolMeta } from '@fitil/exchanges';
+import type { Logger, SymbolMeta } from '@ulgen/exchanges';
 import type { KvStore } from '../storage/idb.ts';
 
 export interface SymbolDirectoryDeps {

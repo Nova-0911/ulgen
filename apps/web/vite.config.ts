@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { BINANCE_FAPI, BINANCE_FSTREAM } from '@fitil/exchanges';
+import { BINANCE_FAPI, BINANCE_FSTREAM } from '@ulgen/exchanges';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { type Plugin, defineConfig, loadEnv } from 'vite';
-import { DEFAULT_TIMEFRAME, TIMEFRAME_KEY } from './src/boot-keys.ts';
+import { DEFAULT_TIMEFRAME, TIMEFRAME_KEY, migrateLegacyStorage } from './src/boot-keys.ts';
 
 /**
  * Starts the Data Worker from an inline script at the top of <head>, before the
@@ -16,32 +16,36 @@ import { DEFAULT_TIMEFRAME, TIMEFRAME_KEY } from './src/boot-keys.ts';
 function earlyWorker(symbol: string, restBase: string, wsBase: string): Plugin {
   let base = '/';
   return {
-    name: 'fitil-early-worker',
+    name: 'ulgen-early-worker',
     configResolved(config) {
       base = config.base;
     },
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
+        // The charset must sit in the first 1024 bytes (the server sends none); the inline
+        // boot script below would push index.html's own declaration past them, and the
+        // product name is not ASCII.
+        const charset = { tag: 'meta', attrs: { charset: 'UTF-8' }, injectTo: 'head-prepend' as const };
         const preconnect = [
           { tag: 'link', attrs: { rel: 'preconnect', href: new URL(restBase).origin, crossorigin: '' }, injectTo: 'head-prepend' as const },
           { tag: 'link', attrs: { rel: 'preconnect', href: new URL(wsBase.replace(/^ws/, 'http')).origin }, injectTo: 'head-prepend' as const },
         ];
         const workerFile = Object.values(ctx.bundle ?? {}).find((f) => /(^|\/)data\.worker-[^/]+\.js$/.test(f.fileName));
-        if (!workerFile) return preconnect; // dev server: boot.ts starts the worker
+        if (!workerFile) return [charset, ...preconnect]; // dev server: boot.ts starts the worker
         const url = JSON.stringify(base + workerFile.fileName);
         const script =
           `(function(){var w=new Worker(${url},{type:'module'}),q=[],h=function(e){q.push(e.data)};` +
-          `w.addEventListener('message',h);var tf;try{tf=localStorage.getItem(${JSON.stringify(TIMEFRAME_KEY)})}catch(e){}` +
+          `w.addEventListener('message',h);var tf;try{(${migrateLegacyStorage.toString()})(localStorage);tf=localStorage.getItem(${JSON.stringify(TIMEFRAME_KEY)})}catch(e){}` +
           `w.postMessage({type:'start',symbol:${JSON.stringify(symbol)},tf:tf||${JSON.stringify(DEFAULT_TIMEFRAME)}});` +
-          `window.__fitilBoot={worker:w,symbol:${JSON.stringify(symbol)},` +
+          `window.__ulgenBoot={worker:w,symbol:${JSON.stringify(symbol)},` +
           `drain:function(){w.removeEventListener('message',h);var r=q;q=[];return r}}})();`;
         // The chart engine is a lazy chunk; start downloading it during HTML parse, not after the entry runs.
         const shell = Object.values(ctx.bundle ?? {}).find((f) => /(^|\/)workspace-[^/]+\.js$/.test(f.fileName));
         const preload = shell
           ? [{ tag: 'link', attrs: { rel: 'modulepreload', href: base + shell.fileName, crossorigin: '' }, injectTo: 'head' as const }]
           : [];
-        return [...preconnect, { tag: 'script', children: script, injectTo: 'head-prepend' }, ...preload];
+        return [charset, ...preconnect, { tag: 'script', children: script, injectTo: 'head-prepend' }, ...preload];
       },
     },
   };

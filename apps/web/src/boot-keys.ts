@@ -7,7 +7,31 @@
  */
 
 /** localStorage key holding the last chart timeframe, in our notation ('1m', '1s'…). */
-export const TIMEFRAME_KEY = 'fitil:timeframe';
+export const TIMEFRAME_KEY = 'ulgen:timeframe';
 
 /** A first visit opens on 1 minute: a full chart at once. Second candles are one click away. */
 export const DEFAULT_TIMEFRAME = '1m';
+
+/**
+ * Moves preferences saved under the product's former name (`fitil:` keys, until
+ * 2026-12-04) to `ulgen:` keys, once. It runs inside index.html's inline boot script
+ * (vite.config.ts inlines its source), so it stays self-contained: no imports, no
+ * closures, plain syntax. Safe to drop once nobody runs a pre-rename build.
+ */
+export function migrateLegacyStorage(store: Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>): void {
+  try {
+    const old: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k !== null && k.indexOf('fitil:') === 0) old.push(k);
+    }
+    for (const k of old) {
+      const next = 'ulgen:' + k.slice(6);
+      const v = store.getItem(k);
+      if (store.getItem(next) === null && v !== null) store.setItem(next, v);
+      store.removeItem(k);
+    }
+  } catch {
+    /* storage blocked: nothing to move */
+  }
+}

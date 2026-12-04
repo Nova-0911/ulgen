@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { TIMEFRAMES } from '@fitil/core';
+import { TIMEFRAMES } from '@ulgen/core';
 import { describe, expect, it } from 'vitest';
 import { TIMEFRAME_KEY } from '../src/boot-keys.ts';
 import { saveTimeframe, savedTimeframe } from '../src/prefs.ts';

@@ -5,7 +5,7 @@ import { client, provider } from '../../feed/boot.ts';
 import { bareTicker } from '../watchlist/format.ts';
 import type { OrderFlowView } from './view.ts';
 
-export const ORDERFLOW_PANEL = 'fitil.orderflow';
+export const ORDERFLOW_PANEL = 'ulgen.orderflow';
 
 /** Our own icon: a price ladder, asks over bids, with depth bars. */
 const ORDERFLOW_ICON =
@@ -21,11 +21,11 @@ const ORDERFLOW_ICON =
  * The drawing code is a lazy chunk, loaded the first time the panel opens.
  */
 export function registerOrderFlow(): void {
-  registerIcon('fitil-orderflow', ORDERFLOW_ICON);
+  registerIcon('ulgen-orderflow', ORDERFLOW_ICON);
   registerSidePanel({
     id: ORDERFLOW_PANEL,
     title: 'Order book',
-    icon: 'fitil-orderflow',
+    icon: 'ulgen-orderflow',
     order: 20,
     width: 300,
     resizable: true,

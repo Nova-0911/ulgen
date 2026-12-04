@@ -4,7 +4,7 @@
  * drives an installed Edge/Chrome (playwright-core, no browser download) and
  * reports first paint, app latency and frame times.
  *
- *   pnpm perf            # after `pnpm --filter @fitil/web build`
+ *   pnpm perf            # after `pnpm --filter @ulgen/web build`
  *   pnpm perf -- --runs 5 --live 30
  *   pnpm perf -- --live-only 1 --indicators 50 --live 30   # 25 Pine + 25 native
  *
@@ -27,7 +27,7 @@ const indicators = Number(args.indicators ?? 0);
 const liveOnly = Boolean(args['live-only']);
 const url = `http://localhost:${port}/`;
 
-const server = spawn('npx', ['pnpm@10', '--filter', '@fitil/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort', '--bypass-lock'], {
+const server = spawn('npx', ['pnpm@10', '--filter', '@ulgen/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort', '--bypass-lock'], {
   shell: true,
   stdio: 'ignore',
 });
@@ -58,7 +58,7 @@ async function launch() {
 /** First-paint marks of the page just navigated, plus when the worker's first history response landed. */
 async function measure(page) {
   await page.waitForFunction(
-    () => ['fitil:first-bars', 'fitil:first-paint', 'fitil:chart-ready'].every((n) => performance.getEntriesByName(n).length > 0),
+    () => ['ulgen:first-bars', 'ulgen:first-paint', 'ulgen:chart-ready'].every((n) => performance.getEntriesByName(n).length > 0),
     null,
     { timeout: 15_000 },
   );
@@ -67,9 +67,9 @@ async function measure(page) {
     const mark = (n) => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? NaN);
     return {
       htmlFirstByte: Math.round(nav.responseStart),
-      firstBars: mark('fitil:first-bars'),
-      firstPaint: mark('fitil:first-paint'),
-      chartReady: mark('fitil:chart-ready'),
+      firstBars: mark('ulgen:first-bars'),
+      firstPaint: mark('ulgen:first-paint'),
+      chartReady: mark('ulgen:chart-ready'),
     };
   });
   // The first history request runs in the Data Worker: read its timing there, on the page's clock.
@@ -141,7 +141,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(url);
-  await page.waitForFunction(() => performance.getEntriesByName('fitil:first-bars').length > 0, null, { timeout: 15_000 });
+  await page.waitForFunction(() => performance.getEntriesByName('ulgen:first-bars').length > 0, null, { timeout: 15_000 });
   let load;
   if (indicators > 0) {
     load = await addIndicators(page, indicators);
@@ -162,7 +162,7 @@ try {
   const live = await page.evaluate(() => {
     const f = [...globalThis.__frames].slice(5).sort((a, b) => a - b);
     const pct = (p) => Math.round(f[Math.min(f.length - 1, Math.floor(p * f.length))] * 10) / 10;
-    return { latency: globalThis.fitil?.latency?.(), frames: { count: f.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99) } };
+    return { latency: globalThis.ulgen?.latency?.(), frames: { count: f.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99) } };
   });
   await browser.close();
 

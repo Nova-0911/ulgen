@@ -1,5 +1,5 @@
 {
-  "name": "@fitil/server",
+  "name": "@ulgen/server",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
@@ -8,5 +8,5 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": { "@fitil/core": "workspace:*" }
+  "dependencies": { "@ulgen/core": "workspace:*" }
 }

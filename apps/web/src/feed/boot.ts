@@ -8,6 +8,7 @@ import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
 import { savedTimeframe } from '../prefs.ts';
+import { migrateLegacyStorage } from '../boot-keys.ts';
 
 export const DEFAULT_SYMBOL = (import.meta.env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
 
@@ -22,12 +23,20 @@ interface EarlyBoot {
   readonly symbol: string;
   drain(): WorkerToMain[];
 }
-const early = (globalThis as { __fitilBoot?: EarlyBoot }).__fitilBoot;
+const early = (globalThis as { __ulgenBoot?: EarlyBoot }).__ulgenBoot;
 const reuse = early !== undefined && early.symbol === DEFAULT_SYMBOL;
 
 export const client = new WorkerClient(
   reuse ? early.worker : new Worker(new URL('../worker/data.worker.ts', import.meta.url), { type: 'module' }),
 );
+// Dev builds have no inline boot script: move preferences saved under the former name here.
+if (!reuse) {
+  try {
+    migrateLegacyStorage(localStorage);
+  } catch {
+    /* storage blocked */
+  }
+}
 if (reuse) client.replay(early.drain());
 else client.send({ type: 'start', symbol: DEFAULT_SYMBOL, tf: savedTimeframe() });
 
@@ -43,8 +52,8 @@ export const provider = new WorkerProvider(client, batcher);
 export const tickers = new TickerBoard(client);
 export const latency = new LatencyMeter(client, batcher);
 
-// Console helpers: fitil.latency() everywhere; fitil.dropSocket() in dev builds only.
-(globalThis as { fitil?: unknown }).fitil = {
+// Console helpers: ulgen.latency() everywhere; ulgen.dropSocket() in dev builds only.
+(globalThis as { ulgen?: unknown }).ulgen = {
   latency: () => latency.stats(),
   ...(import.meta.env.DEV
     ? { dropSocket: (symbol = DEFAULT_SYMBOL) => client.send({ type: 'dropSocket', symbol: symbol.toUpperCase() }) }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, Timeframe } from '@fitil/core';
-import type { FeedState, MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@fitil/exchanges';
+import type { Bar, Timeframe } from '@ulgen/core';
+import type { FeedState, MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 
 /** Bars as one Float64Array per field: cheap to build, transferable without copying. */
 export interface BarColumns {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar } from '@fitil/core';
+import type { Bar } from '@ulgen/core';
 
 /**
  * Coalesces worker updates and hands them to the chart once per animation

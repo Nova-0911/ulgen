@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Trade } from '@fitil/core';
+import type { Trade } from '@ulgen/core';
 import { describe, expect, it } from 'vitest';
 import { backfillById, fetchIdRange } from '../src/index.ts';
 

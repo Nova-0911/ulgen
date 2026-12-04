@@ -3,5 +3,5 @@ import { defineConfig } from 'vitest/config';
 
 // Separate from vite.config.ts: tests need no plugins, and the app config imports workspace TS.
 export default defineConfig({
-  test: { name: '@fitil/web', environment: 'node' },
+  test: { name: '@ulgen/web', environment: 'node' },
 });

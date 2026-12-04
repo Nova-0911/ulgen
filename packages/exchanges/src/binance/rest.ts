@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Bar, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@fitil/core';
+import { type Bar, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@ulgen/core';
 import type { z } from 'zod';
 import type { ClockSample, OpenInterest, Ticker } from '../adapter.ts';
 import type { HttpGet, Runtime } from '../transport.ts';

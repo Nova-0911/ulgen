@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Timeframe, isTimeframe } from '@fitil/core';
+import { type Timeframe, isTimeframe } from '@ulgen/core';
 
 /** Timeframes the picker offers, in Vela notation (S = seconds, a bare number = minutes). */
 export const VELA_TIMEFRAMES = ['1S', '5S', '15S', '30S', '1', '5', '15', '60', '240', '1D'] as const;

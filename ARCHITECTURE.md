@@ -2,7 +2,7 @@
 
 
 
-> Working name: \*\*Fitil\*\* (not final). Keep the product name in a single constant (`packages/core/src/brand.ts`) so a rename is one change.
+> Product name: \*\*Ülgen\*\* (code and storage use the ASCII slug `ulgen`). The working name before it, Fitil, was dropped because the word also means a suppository in Turkish. Keep the product name in a single constant (`packages/core/src/brand.ts`) so a rename is one change.
 
 
 
@@ -196,7 +196,7 @@ Show `now + clockOffset − event.E` in ms in the UI corner, as a rolling median
 
 \- Chart visible after reload: \*\*< 1 s\*\* (IndexedDB bar cache, Phase 1)
 
-\- Measure, don't guess: `npx pnpm@10 --filter @fitil/web build && npx pnpm@10 perf` reports first paint (split into network and our own cost), app latency and frame times through the installed Edge/Chrome. Report the numbers before and after every step that touches the data path or startup.
+\- Measure, don't guess: `npx pnpm@10 --filter @ulgen/web build && npx pnpm@10 perf` reports first paint (split into network and our own cost), app latency and frame times through the installed Edge/Chrome. Report the numbers before and after every step that touches the data path or startup.
 
 
 

@@ -4,12 +4,12 @@
  * bars must equal bars built straight from Binance REST aggTrades over the same window,
  * including the seam between cached and caught-up trades.
  *
- *   pnpm --filter @fitil/web build && node tools/perf/seam-check.mjs
+ *   pnpm --filter @ulgen/web build && node tools/perf/seam-check.mjs
  */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const server = spawn('npx', ['pnpm@10', '--filter', '@fitil/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', '4182', '--strictPort', '--bypass-lock'], { shell: true, stdio: 'ignore' });
+const server = spawn('npx', ['pnpm@10', '--filter', '@ulgen/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', '4182', '--strictPort', '--bypass-lock'], { shell: true, stdio: 'ignore' });
 let browser;
 async function waitForWeight(maxUsed = 600) {
   for (;;) {
@@ -37,10 +37,10 @@ try {
   logs.length = 0;
   await waitForWeight();
   await page.reload();
-  await page.waitForFunction(() => performance.getEntriesByName('fitil:first-paint').length > 0);
-  const paint = await page.evaluate(() => Math.round(performance.getEntriesByName('fitil:first-paint')[0].startTime));
+  await page.waitForFunction(() => performance.getEntriesByName('ulgen:first-paint').length > 0);
+  const paint = await page.evaluate(() => Math.round(performance.getEntriesByName('ulgen:first-paint')[0].startTime));
   await sleep(10000);
-  const bars = await page.evaluate(() => globalThis.fitil.workspace.active.chart.orchestrator.rawBars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume]));
+  const bars = await page.evaluate(() => globalThis.ulgen.workspace.active.chart.orchestrator.rawBars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume]));
   console.log('reload first paint', paint, 'ms; worker log:', logs.filter((l) => /cache|caught|seed/.test(l)));
   const last = bars.at(-1)[0];
   const from = last - 45_000, to = last - 2_000;

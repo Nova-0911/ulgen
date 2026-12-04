@@ -1,5 +1,5 @@
 {
-  "name": "@fitil/web",
+  "name": "@ulgen/web",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
@@ -18,8 +18,8 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
-    "@fitil/core": "workspace:*",
-    "@fitil/exchanges": "workspace:*",
+    "@ulgen/core": "workspace:*",
+    "@ulgen/exchanges": "workspace:*",
     "@lezer/highlight": "^1.2.5",
     "@luxalgo/vela": "^0.11.0",
     "@luxalgo/vela-pinets": "0.3.6",

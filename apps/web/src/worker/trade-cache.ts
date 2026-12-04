@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, Timeframe, Trade } from '@fitil/core';
+import type { Bar, Timeframe, Trade } from '@ulgen/core';
 
 /**
  * What the Data Worker keeps in IndexedDB per symbol so a reload paints before the

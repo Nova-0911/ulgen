@@ -3,7 +3,7 @@
  * Live smoke test against Binance USDⓈ-M Futures (public data, no key).
  * Run: pnpm smoke [SYMBOL] [seconds]
  */
-import { aggregate, tfToMs } from '@fitil/core';
+import { aggregate, tfToMs } from '@ulgen/core';
 import { BinanceFuturesAdapter, type Logger, type SocketFactory } from '../src/index.ts';
 
 const symbol = process.argv[2] ?? 'BTCUSDT';

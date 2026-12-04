@@ -43,7 +43,7 @@ export async function addIndicators(page, total) {
   const scripts = pineScripts(Math.ceil(total / 2));
   return page.evaluate(
     async ({ scripts, natives }) => {
-      const chart = globalThis.fitil.workspace.active.chart;
+      const chart = globalThis.ulgen.workspace.active.chart;
       const t0 = performance.now();
       const pending = scripts.map(
         (src, i) =>

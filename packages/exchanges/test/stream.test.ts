@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Trade } from '@fitil/core';
+import type { Trade } from '@ulgen/core';
 import { describe, expect, it } from 'vitest';
 import { BinanceRest, BinanceTradeStream, type KlineUpdate, type StreamStatus, type TradeStreamOptions } from '../src/index.ts';
 import { FakeRuntime, aggTradesRoute, fakeHttp, fakeSockets, recordingLogger, restRow, wsMsg } from './fakes.ts';

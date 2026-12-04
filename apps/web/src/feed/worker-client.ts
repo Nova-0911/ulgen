@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar } from '@fitil/core';
-import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@fitil/exchanges';
+import type { Bar } from '@ulgen/core';
+import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 import type { BarColumns, MainToWorker, WorkerToMain } from '../protocol.ts';
 
 /** Main-thread handle on the Data Worker: request/response by id, plus event fan-out. */

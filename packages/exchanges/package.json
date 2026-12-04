@@ -1,5 +1,5 @@
 {
-  "name": "@fitil/exchanges",
+  "name": "@ulgen/exchanges",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
@@ -12,7 +12,7 @@
     "smoke": "node --experimental-strip-types --no-warnings scripts/smoke.ts"
   },
   "dependencies": {
-    "@fitil/core": "workspace:*",
+    "@ulgen/core": "workspace:*",
     "zod": "^4.6.7"
   }
 }

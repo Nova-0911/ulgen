@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BRAND } from '@fitil/core';
+import { BRAND } from '@ulgen/core';
 import { createTheme } from '@luxalgo/vela';
 
 /** Our identity on Vela's chrome: palette, accent and type. Candle colours are chart options. */
-export const fitilTheme = createTheme({
+export const ulgenTheme = createTheme({
   base: 'dark',
   accent: BRAND.colors.accent,
   radius: 'sm',

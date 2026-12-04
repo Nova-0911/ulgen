@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BRAND } from '@fitil/core';
+import { BRAND } from '@ulgen/core';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerIcon, registerWidgetAction } from '@luxalgo/vela/plugin';
 import { Dialog, DropdownMenu } from '@luxalgo/vela/ui';
 import type { VelaWorkspace } from '@luxalgo/vela/workspace';
 
-export const APP_MENU_ACTION = 'fitil.menu';
-export const SETTINGS_ACTION = 'fitil.settings';
+export const APP_MENU_ACTION = 'ulgen.menu';
+export const SETTINGS_ACTION = 'ulgen.settings';
 
 /** Our own gear: a plain cog. */
 const SETTINGS_ICON =
@@ -43,7 +43,7 @@ function openAbout(ctx: WidgetContext): void {
     title: `About ${BRAND.name}`,
     align: 'center',
     content: (body) => {
-      body.classList.add('fitil-about');
+      body.classList.add('ulgen-about');
       const p = (html: string) => {
         const el = document.createElement('p');
         el.innerHTML = html;
@@ -61,7 +61,7 @@ function openAbout(ctx: WidgetContext): void {
 
 /** The logo opens the app menu (left of the symbol); a gear on the right opens chart settings. */
 export function registerAppMenu(logoIcon: string): void {
-  registerIcon('fitil-settings', SETTINGS_ICON);
+  registerIcon('ulgen-settings', SETTINGS_ICON);
   registerWidgetAction({
     id: APP_MENU_ACTION,
     target: 'topbar',
@@ -96,7 +96,7 @@ export function registerAppMenu(logoIcon: string): void {
     id: SETTINGS_ACTION,
     target: 'topbar',
     label: 'Chart settings',
-    icon: 'fitil-settings',
+    icon: 'ulgen-settings',
     iconOnly: true,
     run: openChartSettings,
   });

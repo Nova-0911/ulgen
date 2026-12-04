@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { stepDecimals } from '@fitil/core';
+import { stepDecimals } from '@ulgen/core';
 import { TAPE_STRIDE } from '../../protocol.ts';
 
 /** Pure helpers and state for the DOM and tape panel (unit-tested; no DOM). */

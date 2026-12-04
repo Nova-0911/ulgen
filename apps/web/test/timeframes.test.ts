@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { isTimeframe } from '@fitil/core';
+import { isTimeframe } from '@ulgen/core';
 import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../src/timeframes.ts';
 
 describe('fromVelaTimeframe', () => {

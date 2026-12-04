@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bar, Trade } from '@fitil/core';
-import type { KlineUpdate } from '@fitil/exchanges';
+import type { Bar, Trade } from '@ulgen/core';
+import type { KlineUpdate } from '@ulgen/exchanges';
 import { describe, expect, it } from 'vitest';
 import { FormingMerge } from '../src/worker/forming-merge.ts';
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bar, Timeframe, Trade } from '@fitil/core';
-import type { ExchangeAdapter, LiveTickers, LiveTradeHandlers, Runtime, SymbolMeta, TradeBatch } from '@fitil/exchanges';
-import { silentLogger } from '@fitil/exchanges';
+import type { Bar, Timeframe, Trade } from '@ulgen/core';
+import type { ExchangeAdapter, LiveTickers, LiveTradeHandlers, Runtime, SymbolMeta, TradeBatch } from '@ulgen/exchanges';
+import { silentLogger } from '@ulgen/exchanges';
 import { describe, expect, it } from 'vitest';
 import type { BarColumns, WorkerToMain } from '../src/protocol.ts';
 import { type SessionConfig, SymbolSession } from '../src/worker/session.ts';

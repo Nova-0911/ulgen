@@ -2,10 +2,10 @@
 
 /** Product name and identity live here only, so a rename or re-skin is one change. */
 export const BRAND = {
-  name: 'Fitil',
-  slug: 'fitil',
+  name: 'Ülgen',
+  slug: 'ulgen',
   colors: {
-    /** Ember: the lit end of a fuse. */
+    /** Sunrise orange: the first light over the horizon. */
     accent: '#ff8a3d',
     background: '#0b0e12',
     surface: '#11151b',

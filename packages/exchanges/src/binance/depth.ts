@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { OrderBook } from '@fitil/core';
+import { OrderBook } from '@ulgen/core';
 import type { BookHandlers, FeedState, LiveBook } from '../adapter.ts';
 import type { Logger, Runtime, SocketConnection, SocketFactory, TimerHandle } from '../transport.ts';
 import type { BinanceRest } from './rest.ts';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Bar, BarAggregator, type Timeframe, type Trade, bucketStart, isSecondTimeframe, tfToMs } from '@fitil/core';
+import { type Bar, BarAggregator, type Timeframe, type Trade, bucketStart, isSecondTimeframe, tfToMs } from '@ulgen/core';
 import {
   type ExchangeAdapter,
   type KlineUpdate,
@@ -10,7 +10,7 @@ import {
   type Runtime,
   backfillById,
   fetchIdRange,
-} from '@fitil/exchanges';
+} from '@ulgen/exchanges';
 import { TAPE_STRIDE, type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
 import type { KvStore } from '../storage/idb.ts';
 import { FormingMerge } from './forming-merge.ts';

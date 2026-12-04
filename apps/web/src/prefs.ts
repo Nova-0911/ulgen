@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Timeframe, isTimeframe } from '@fitil/core';
+import { type Timeframe, isTimeframe } from '@ulgen/core';
 import { DEFAULT_TIMEFRAME, TIMEFRAME_KEY } from './boot-keys.ts';
 
 /** Small synchronous preferences the first paint depends on (IndexedDB would make startup wait). */

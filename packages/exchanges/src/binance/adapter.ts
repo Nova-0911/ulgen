@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Bar, type Timeframe, isSecondTimeframe } from '@fitil/core';
+import { type Bar, type Timeframe, isSecondTimeframe } from '@ulgen/core';
 import type {
   BookHandlers,
   ClockSample,

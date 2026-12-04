@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@fitil/exchanges';
+import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 import type { TickerBoard } from '../../feed/tickers.ts';
 import type { WorkerClient } from '../../feed/worker-client.ts';
 import { assetName } from '../../provider/asset-names.ts';
@@ -44,26 +44,26 @@ export class SymbolCard {
   constructor(deps: SymbolCardDeps) {
     this.deps = deps;
     this.el = document.createElement('section');
-    this.el.className = 'fitil-card';
+    this.el.className = 'ulgen-card';
     this.el.setAttribute('aria-label', 'Symbol details');
     this.el.innerHTML =
-      '<div class="fitil-card-head"><span class="fitil-card-sym"></span><span class="fitil-card-badge">Perp</span></div>' +
-      '<div class="fitil-card-name"></div>' +
-      '<div class="fitil-card-price"><span class="fitil-card-last">–</span><span class="fitil-card-chg">–</span></div>' +
-      '<dl class="fitil-card-grid">' +
+      '<div class="ulgen-card-head"><span class="ulgen-card-sym"></span><span class="ulgen-card-badge">Perp</span></div>' +
+      '<div class="ulgen-card-name"></div>' +
+      '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span></div>' +
+      '<dl class="ulgen-card-grid">' +
       row('24h high', 'high') +
       row('24h low', 'low') +
       row('24h volume', 'volume') +
       row('Mark', 'mark') +
       row('Index', 'index') +
-      '<div><dt>Funding</dt><dd><span data-f="funding">–</span> <span class="fitil-card-muted" data-f="countdown"></span></dd></div>' +
-      '<div class="fitil-card-wide"><dt>Open interest</dt><dd><span data-f="oi">–</span> <span class="fitil-card-muted" data-f="oiValue"></span></dd></div>' +
+      '<div><dt>Funding</dt><dd><span data-f="funding">–</span> <span class="ulgen-card-muted" data-f="countdown"></span></dd></div>' +
+      '<div class="ulgen-card-wide"><dt>Open interest</dt><dd><span data-f="oi">–</span> <span class="ulgen-card-muted" data-f="oiValue"></span></dd></div>' +
       '</dl>';
     const q = (sel: string) => this.el.querySelector<HTMLElement>(sel)!;
-    this.sym = q('.fitil-card-sym');
-    this.name = q('.fitil-card-name');
-    this.last = q('.fitil-card-last');
-    this.chg = q('.fitil-card-chg');
+    this.sym = q('.ulgen-card-sym');
+    this.name = q('.ulgen-card-name');
+    this.last = q('.ulgen-card-last');
+    this.chg = q('.ulgen-card-chg');
     for (const el of this.el.querySelectorAll<HTMLElement>('[data-f]')) this.cells.set(el.dataset.f as Field, el);
 
     void deps.symbols().then(

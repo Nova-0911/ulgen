@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, OrderBook, Timeframe, Trade } from '@fitil/core';
+import type { Bar, OrderBook, Timeframe, Trade } from '@ulgen/core';
 
 /** Venue-neutral surface the Data Worker (and later the server collector) talks to. */
 export interface ClockSample {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { SymbolMeta } from '@fitil/exchanges';
-import { silentLogger } from '@fitil/exchanges';
+import type { SymbolMeta } from '@ulgen/exchanges';
+import { silentLogger } from '@ulgen/exchanges';
 import { describe, expect, it } from 'vitest';
 import { memoryKv } from '../src/storage/idb.ts';
 import { SYMBOLS_MAX_AGE_MS, SymbolDirectory } from '../src/worker/symbols.ts';
