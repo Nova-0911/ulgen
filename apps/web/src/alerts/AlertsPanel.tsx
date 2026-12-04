@@ -120,7 +120,22 @@ export function AlertsPanel({ symbols, onCreate, onEdit, onPick }: AlertsPanelPr
           )}
         </div>
       )}
-      <p className="ulgen-al-note">Alerts run while this tab is open. Telegram alerts come with accounts.</p>
+      <DeliveryNote />
     </div>
   );
+}
+
+/** Where alerts go besides this tab: nothing, the server, or the server and Telegram. */
+function DeliveryNote() {
+  const d = useAlerts((s) => s.delivery);
+  if (!d?.account) return <p className="ulgen-al-note">Alerts run while this tab is open. Log in to keep them running with the tab closed.</p>;
+  if (d.blocked) {
+    return (
+      <p className="ulgen-al-note ulgen-al-warn">
+        Telegram refused the last alert: the bot is blocked. Unblock it{d.bot ? ` (@${d.bot})` : ''}, then log in again.
+      </p>
+    );
+  }
+  if (d.telegram) return <p className="ulgen-al-note"><span className="ulgen-al-tg">Telegram</span> Alerts also run on the server and reach your Telegram, tab closed or not.</p>;
+  return <p className="ulgen-al-note">Alerts also run on the server with the tab closed.</p>;
 }

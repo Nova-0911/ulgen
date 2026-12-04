@@ -26,8 +26,21 @@ export type AlertLogEntry = z.infer<typeof logEntrySchema>;
 /** Log entries kept (newest first). */
 export const LOG_LIMIT = 200;
 
+/** Where alerts are delivered besides this tab, once an account server answered. */
+export interface AlertDelivery {
+  /** Logged in: alerts are kept on the server and run there with the tab closed. */
+  readonly account: boolean;
+  /** Firings reach the user's Telegram chat. */
+  readonly telegram: boolean;
+  /** Telegram refused delivery: the user blocked the bot. */
+  readonly blocked: boolean;
+  /** The bot's username, to open it in Telegram. */
+  readonly bot: string | undefined;
+}
+
 interface AlertsState {
   readonly alerts: readonly PriceAlert[];
+  readonly delivery: AlertDelivery | undefined;
   readonly log: readonly AlertLogEntry[];
   /** Log entries the user has not seen yet (the rail badge). */
   readonly unseen: number;
@@ -37,6 +50,9 @@ interface AlertsState {
   replace(alert: PriceAlert): void;
   remove(id: string): void;
   setStatus(id: string, status: AlertStatus): void;
+  /** Replaces the list with a merged one from the server (no new timestamps). */
+  applyRemote(alerts: readonly PriceAlert[]): void;
+  setDelivery(delivery: AlertDelivery | undefined): void;
   pushLog(entry: AlertLogEntry): void;
   clearLog(): void;
   markSeen(): void;
@@ -47,20 +63,28 @@ const LOG_KEY = 'alerts:log:v1';
 
 export const useAlerts = create<AlertsState>()((set, get) => ({
   alerts: [],
+  delivery: undefined,
   log: [],
   unseen: 0,
   restored: false,
   add(alert) {
-    set({ alerts: [...get().alerts, alert] });
+    set({ alerts: [...get().alerts, { ...alert, updatedAt: Date.now() }] });
   },
   replace(alert) {
-    set({ alerts: get().alerts.map((a) => (a.id === alert.id ? alert : a)) });
+    const next = { ...alert, updatedAt: Date.now() };
+    set({ alerts: get().alerts.map((a) => (a.id === alert.id ? next : a)) });
   },
   remove(id) {
     set({ alerts: get().alerts.filter((a) => a.id !== id) });
   },
   setStatus(id, status) {
-    set({ alerts: get().alerts.map((a) => (a.id === id && a.status !== status ? { ...a, status } : a)) });
+    set({ alerts: get().alerts.map((a) => (a.id === id && a.status !== status ? { ...a, status, updatedAt: Date.now() } : a)) });
+  },
+  applyRemote(alerts) {
+    set({ alerts });
+  },
+  setDelivery(delivery) {
+    set({ delivery });
   },
   pushLog(entry) {
     set({ log: [entry, ...get().log].slice(0, LOG_LIMIT), unseen: get().unseen + 1 });

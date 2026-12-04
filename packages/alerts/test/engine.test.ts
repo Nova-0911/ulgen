@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { PriceAlert } from '@ulgen/alerts';
 import { describe, expect, it } from 'vitest';
-import type { WorkerToMain } from '../src/protocol.ts';
-import { AlertEngine, TRADE_FRESH_MS } from '../src/worker/alerts.ts';
+import { type AlertEvent, AlertEngine, TRADE_FRESH_MS } from '../src/engine.ts';
+import type { PriceAlert } from '../src/rules.ts';
 
 const alert = (over: Partial<PriceAlert> = {}): PriceAlert => ({
   id: 'a1',
@@ -18,7 +17,7 @@ const alert = (over: Partial<PriceAlert> = {}): PriceAlert => ({
 });
 
 function setup() {
-  const posted: WorkerToMain[] = [];
+  const posted: AlertEvent[] = [];
   let now = 0;
   const engine = new AlertEngine({ post: (m) => posted.push(m), now: () => now });
   return { engine, posted, setNow: (t: number) => (now = t) };

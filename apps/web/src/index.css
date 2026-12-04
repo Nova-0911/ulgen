@@ -189,6 +189,8 @@ body { background: #0e1116; color: #d6dbe3; }
 .ulgen-al-price { color: var(--vela-fg-bright); }
 .ulgen-al-clear { margin: 10px; padding: 4px 10px; border: 1px solid var(--vela-border); border-radius: 4px; background: none; color: var(--vela-fg-muted); font: inherit; cursor: pointer; }
 .ulgen-al-note { flex: none; margin: 0; padding: 8px 10px; border-top: 1px solid var(--vela-border); color: var(--vela-fg-muted); font-size: 11px; }
+.ulgen-al-warn { color: var(--vela-danger, #f23645); }
+.ulgen-al-tg { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, var(--vela-accent) 18%, transparent); color: var(--vela-accent); font-weight: 600; }
 
 /* Open layout dialog */
 .ulgen-ll { display: flex; flex-direction: column; gap: 8px; width: 420px; max-width: 80vw; font-size: 13px; color: var(--vela-fg); }

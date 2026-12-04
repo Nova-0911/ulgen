@@ -6,6 +6,7 @@ import type { WorkerClient } from '../feed/worker-client.ts';
 import { describeFiring } from './describe.ts';
 import { deliver } from './deliver.ts';
 import { newAlertId, restoreAlerts, useAlerts } from './store.ts';
+import { startAlertSync } from './sync.ts';
 
 export interface AlertsRuntimeDeps {
   readonly client: WorkerClient;
@@ -43,6 +44,7 @@ export function startAlerts(deps: AlertsRuntimeDeps): void {
     if (!release) prev?.();
   };
 
+  startAlertSync();
   void restoreAlerts().then(() => {
     sync();
     useAlerts.subscribe((state, prev) => {

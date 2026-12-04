@@ -2,9 +2,13 @@
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_WATCHLIST } from '@ulgen/core';
+import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
-import { DEFAULT_WATCHLIST } from '@ulgen/core';
+import { AlertService } from './alerts/service.ts';
+import { AlertStore } from './alerts/store.ts';
+import { TelegramNotifier } from './notifier/telegram.ts';
 import { pgBarStore } from './collector/bar-store.ts';
 import { nodeBinance, toLogger } from './collector/binance.ts';
 import { Collector } from './collector/collector.ts';
@@ -16,14 +20,51 @@ const MIGRATIONS = process.env.MIGRATIONS_DIR ?? join(dirname(fileURLToPath(impo
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const db = createDb(config.DATABASE_URL);
-  const app = buildApp({ config, db });
-  await migrate(db, MIGRATIONS, (m) => app.log.info(m));
-  await app.listen({ host: config.HOST, port: config.PORT });
+  // Everything logs through Fastify's logger; the app is built once the services exist.
+  let app: FastifyInstance | undefined;
+  const logger = toLogger({
+    debug: (m) => app?.log.debug(m),
+    info: (m) => app?.log.info(m),
+    warn: (m) => app?.log.warn(m),
+    error: (m) => app?.log.error(m),
+  });
+  const alertStore = new AlertStore(db);
+  const notifier = config.TELEGRAM_BOT_TOKEN ? new TelegramNotifier({ token: config.TELEGRAM_BOT_TOKEN, logger }) : undefined;
 
-  const logger = toLogger(app.log);
-  const collector = new Collector({ adapter: nodeBinance(logger), store: pgBarStore(db), logger });
-  // Alert symbols join this set in step 2d.
-  if (config.COLLECTOR) collector.setSymbols(DEFAULT_WATCHLIST);
+  // Archived: the default watchlist plus every symbol with an active alert.
+  let collector: Collector | undefined;
+  const service = new AlertService({
+    store: alertStore,
+    ...(notifier ? { notify: (m) => notifier.send(m) } : {}),
+    ...(config.DEV_LOGIN && config.DEV_TELEGRAM_CHAT_ID ? { devChatId: config.DEV_TELEGRAM_CHAT_ID } : {}),
+    priceDecimals: (s) => collector?.priceDecimals(s),
+    onSymbols: (symbols) => {
+      if (config.COLLECTOR) collector?.setSymbols(new Set([...DEFAULT_WATCHLIST, ...symbols]));
+    },
+    logger,
+  });
+  collector = new Collector({
+    adapter: nodeBinance(logger),
+    store: pgBarStore(db),
+    logger,
+    onTrade: (symbol, price, time) => service.onTrade(symbol, price, time),
+  });
+
+  app = buildApp({
+    config,
+    db,
+    alerts: {
+      store: alertStore,
+      service,
+      telegram: notifier !== undefined,
+      ...(config.TELEGRAM_BOT_NAME ? { botName: config.TELEGRAM_BOT_NAME } : {}),
+    },
+  });
+  await migrate(db, MIGRATIONS, (m) => app?.log.info(m));
+  if (!notifier) logger.warn('TELEGRAM_BOT_TOKEN not set: alerts are evaluated but not sent');
+  await service.load();
+  if (config.COLLECTOR) collector.setSymbols(new Set([...DEFAULT_WATCHLIST, ...service.symbols()]));
+  await app.listen({ host: config.HOST, port: config.PORT });
 
   let closing = false;
   const stop = async (signal: string): Promise<void> => {
@@ -32,6 +73,7 @@ async function main(): Promise<void> {
     app.log.info(`${signal}: shutting down`);
     await app.close();
     await collector.stop();
+    await notifier?.idle();
     await db.end();
     process.exit(0);
   };

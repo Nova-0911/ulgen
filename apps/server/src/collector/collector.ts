@@ -45,6 +45,7 @@ export class Collector {
   private readonly now: () => number;
   private readonly archives = new Map<string, Archive>();
   private meta: Promise<Map<string, SymbolMeta>> | undefined;
+  private metaLoaded: ReadonlyMap<string, SymbolMeta> = new Map();
   private timer: ReturnType<typeof setInterval> | undefined;
   private flushing: Promise<void> = Promise.resolve();
   /** Symbols start one after another: each start costs REST weight. */
@@ -53,6 +54,11 @@ export class Collector {
   constructor(deps: CollectorDeps) {
     this.deps = deps;
     this.now = deps.now ?? Date.now;
+  }
+
+  /** A symbol's price precision, once the symbol list has loaded. */
+  priceDecimals(symbol: string): number | undefined {
+    return this.metaLoaded.get(symbol)?.priceDecimals;
   }
 
   /** The symbols being archived. */
@@ -112,7 +118,7 @@ export class Collector {
 
   private symbolMeta(): Promise<Map<string, SymbolMeta>> {
     this.meta ??= this.deps.adapter.listSymbols().then(
-      (list) => new Map(list.map((m) => [m.symbol, m])),
+      (list) => (this.metaLoaded = new Map(list.map((m) => [m.symbol, m]))) as Map<string, SymbolMeta>,
       (err: unknown) => {
         this.meta = undefined; // retried by the next start
         throw err;

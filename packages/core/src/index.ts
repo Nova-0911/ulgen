@@ -22,3 +22,4 @@ export {
 } from './aggregator.ts';
 export { OrderBook, stepDecimals, type BookLadder, type BookSide, type LadderOptions } from './order-book.ts';
 export { DEFAULT_WATCHLIST } from './watchlist.ts';
+export { formatPrice } from './format.ts';

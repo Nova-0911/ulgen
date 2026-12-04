@@ -49,6 +49,8 @@ export const priceAlertSchema = z.object({
   message: z.string().max(500).optional(),
   sound: z.enum(ALERT_SOUNDS),
   createdAt: z.number().int().nonnegative(),
+  /** Last change (epoch ms): between devices and the server, the newest version wins. */
+  updatedAt: z.number().int().nonnegative().optional(),
   status: z.enum(ALERT_STATUSES),
 });
 export type PriceAlert = z.infer<typeof priceAlertSchema>;

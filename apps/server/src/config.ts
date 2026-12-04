@@ -32,6 +32,8 @@ const schema = z
     TELEGRAM_BOT_NAME: optional(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'not a bot username')),
     /** Development only: log in without Telegram (no domain needed). Refused in production. */
     DEV_LOGIN: flag,
+    /** Development only: the Telegram chat (your numeric user id) that alerts of development accounts go to. */
+    DEV_TELEGRAM_CHAT_ID: optional(z.string().regex(/^\d{3,20}$/, 'not a Telegram chat id')),
     /** Archive 1 s bars (off for a second instance or a test run). */
     COLLECTOR: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
   })

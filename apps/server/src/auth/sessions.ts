@@ -33,7 +33,7 @@ export async function upsertTelegramUser(
   const r = await db.query<UserRow>(
     `INSERT INTO users (telegram_id, name, username, photo_url) VALUES ($1, $2, $3, $4)
      ON CONFLICT (telegram_id) DO UPDATE SET name = EXCLUDED.name, username = EXCLUDED.username,
-       photo_url = EXCLUDED.photo_url, updated_at = now()
+       photo_url = EXCLUDED.photo_url, notify_blocked = false, updated_at = now()
      RETURNING id, name, username, photo_url, telegram_id`,
     [u.telegramId, u.name, u.username ?? null, u.photoUrl ?? null],
   );

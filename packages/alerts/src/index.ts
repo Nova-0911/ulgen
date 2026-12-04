@@ -16,3 +16,5 @@ export {
   type PriceAlert,
 } from './rules.ts';
 export { conditionMet, stepAlert, type AlertRuntime, type StepResult } from './evaluate.ts';
+export { CONDITION_LABEL, FREQUENCY_LABEL, SOUND_LABEL, describeFiring, describeRule } from './describe.ts';
+export { AlertEngine, TRADE_FRESH_MS, type AlertEngineDeps, type AlertEvent } from './engine.ts';
