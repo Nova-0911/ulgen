@@ -9,7 +9,7 @@ export const ORDERFLOW_PANEL = 'fitil.orderflow';
 
 /** Our own icon: a price ladder, asks over bids, with depth bars. */
 const ORDERFLOW_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+  '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
   '<path d="M4 5h4M4 9h4M4 15h4M4 19h4"/>' +
   '<path d="M12 5h8M15 9h5M14 15h6M11 19h9" opacity=".55"/>' +
   '<path d="M3 12h18" stroke-dasharray="2 2.5"/>' +

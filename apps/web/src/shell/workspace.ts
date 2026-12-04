@@ -6,7 +6,7 @@ import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
-import { registerOrderFlow } from '../panels/orderflow/register.ts';
+import { ORDERFLOW_PANEL, registerOrderFlow } from '../panels/orderflow/register.ts';
 import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
@@ -129,6 +129,9 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     formatters: { price: (value, ctx) => (ctx.mode === 'price' ? formatPrice(value, ctx.decimals) : ctx.fallback()) },
     animations: { intro: false },
     providers: { binance: () => provider },
+    // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
+    // inspection panels (object tree, data window) anchored at the bottom.
+    sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
     topbar: { left: ['fitil.about', 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, 'undo-redo', 'actions'] },
   });
 

@@ -9,7 +9,7 @@ export const WATCHLIST_PANEL = 'fitil.watchlist';
 
 /** Our own icon: a short list with a star. */
 const WATCHLIST_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
   '<path d="M4 6h9M4 11h7M4 16h5"/>' +
   '<path d="M17.5 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>' +
   '</svg>';

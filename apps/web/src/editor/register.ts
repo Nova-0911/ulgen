@@ -9,7 +9,7 @@ export const PINE_EDITOR_ACTION = 'fitil.pine-editor';
 
 /** Our own icon: code brackets over a baseline. */
 const PINE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
   '<path d="M8 6l-5 5 5 5M16 6l5 5-5 5M13.5 4l-3 14"/></svg>';
 
 interface Open {
