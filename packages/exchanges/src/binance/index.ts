@@ -22,3 +22,13 @@ export {
 } from './stream.ts';
 export { parseSymbols, significantDecimals } from './symbols.ts';
 export { BinanceTickerStream, type TickerStreamDeps, type TickerStreamOptions } from './ticker-stream.ts';
+export {
+  BinanceBookStream,
+  DepthSync,
+  depthStreamUrl,
+  type BookStreamDeps,
+  type BookStreamOptions,
+  type DepthEvent,
+  type DepthSnapshot,
+  type DepthSyncResult,
+} from './depth.ts';

@@ -39,7 +39,14 @@ export type MainToWorker =
   /** The symbol list (answered with `symbolList`). */
   | { readonly type: 'symbols'; readonly reqId: number }
   /** Stream 24h tickers for exactly these symbols (replaces the set; empty = none). */
-  | { readonly type: 'watchTickers'; readonly symbols: readonly string[] };
+  | { readonly type: 'watchTickers'; readonly symbols: readonly string[] }
+  /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
+  | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
+  /** Stream this symbol's live trades for the tape (null = none). */
+  | { readonly type: 'watchTape'; readonly symbol: string | null };
+
+/** Tape rows, flattened [time, price, qty, side, ...]: side 1 = buyer aggressor, -1 = seller. */
+export const TAPE_STRIDE = 4;
 
 export interface BarUpdate {
   readonly subId: number;
@@ -69,6 +76,25 @@ export type WorkerToMain =
   | { readonly type: 'symbolList'; readonly reqId: number; readonly list: readonly SymbolMeta[] }
   /** Latest 24h tickers of watched symbols, coalesced (one row per symbol). */
   | { readonly type: 'tickers'; readonly rows: readonly Ticker[] }
+  /** A grouped order book ladder (at most ~20 per second), best level first on each side. */
+  | {
+      readonly type: 'book';
+      readonly symbol: string;
+      readonly step: number;
+      /** False while the book resyncs: the rows are its last known contents. */
+      readonly synced: boolean;
+      /** Venue event time of the newest change. */
+      readonly eventTime: number;
+      /** The touch, ungrouped (NaN for an empty side): the real spread at any grouping. */
+      readonly bestBid: number;
+      readonly bestAsk: number;
+      readonly bidPx: Float64Array;
+      readonly bidQty: Float64Array;
+      readonly askPx: Float64Array;
+      readonly askQty: Float64Array;
+    }
+  /** Live trades for the tape, oldest first (see TAPE_STRIDE). `reset`: a backlog that replaces what is shown. */
+  | { readonly type: 'tape'; readonly symbol: string; readonly rows: Float64Array; readonly reset: boolean }
   | { readonly type: 'status'; readonly symbol: string; readonly state: FeedState; readonly attempt: number; readonly detail?: string }
   /** The worker had to re-seed: the chart must reload its history. */
   | { readonly type: 'reload'; readonly symbol: string; readonly reason: string }

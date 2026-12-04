@@ -66,6 +66,9 @@ class FakeAdapter implements ExchangeAdapter {
   streamTickers(): LiveTickers {
     return { watch: () => {}, stop: () => {} };
   }
+  streamBook(): never {
+    throw new Error('not used');
+  }
   async fetchKlines(_s: string, tf: Timeframe): Promise<Bar[]> {
     return this.klinesByTf[tf] ?? this.klines;
   }
@@ -215,6 +218,37 @@ describe('SymbolSession: live emission', () => {
     s.start();
     await settle();
     expect(adapter.lastIdResets).toEqual([999]);
+  });
+});
+
+describe('SymbolSession: tape', () => {
+  it('sends the newest trades as a backlog, then live trades, even while bars are held', async () => {
+    const all = market(1_100);
+    const { out, s, adapter, runQueued } = setup(all.slice(0, 1_000));
+    s.start();
+    await s.load(1, '1s', false);
+    await settle();
+    out.length = 0;
+    s.setTape(true);
+    const [backlog] = ofType(out, 'tape');
+    expect(backlog?.reset).toBe(true);
+    expect(backlog!.rows.length).toBe(200 * 4);
+    // Oldest first, ending at the newest trade: [time, price, qty, side].
+    expect(Array.from(backlog!.rows.slice(-4))).toEqual([all[999]!.time, all[999]!.price, 0.5, 1]); // id 999: buyer aggressor
+
+    // Not live yet (connecting): bars are held, prints are not.
+    adapter.handlers!.onTrade(all[1_000]!, all[1_000]!.time + 5, 2_000);
+    adapter.handlers!.onTrade(all[1_001]!, all[1_001]!.time + 5, 2_002);
+    runQueued();
+    const live = ofType(out, 'tape').slice(1);
+    expect(live).toHaveLength(1);
+    expect(live[0]!.reset).toBe(false);
+    expect(Array.from(live[0]!.rows)).toEqual([all[1_000]!.time, all[1_000]!.price, 0.5, -1, all[1_001]!.time, all[1_001]!.price, 0.5, 1]);
+
+    s.setTape(false);
+    adapter.handlers!.onTrade(all[1_002]!, all[1_002]!.time + 5, 2_004);
+    runQueued();
+    expect(ofType(out, 'tape')).toHaveLength(2);
   });
 });
 

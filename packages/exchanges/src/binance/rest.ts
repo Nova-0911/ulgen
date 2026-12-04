@@ -7,10 +7,12 @@ import type { HttpGet, Runtime } from '../transport.ts';
 import {
   type RestAggTrade,
   type ExchangeInfo,
+  type RestDepth,
   errorBodySchema,
   exchangeInfoSchema,
   klinesSchema,
   restAggTradesSchema,
+  restDepthSchema,
   serverTimeSchema,
   ticker24hSchema,
   tickers24hSchema,
@@ -163,6 +165,11 @@ export class BinanceRest {
         trades: k[8],
       };
     });
+  }
+
+  /** Order book snapshot (weight 20 at limit 1000; 5 at 100; 2 at <= 50). */
+  depth(symbol: string, limit: 5 | 10 | 20 | 50 | 100 | 500 | 1000 = 1000): Promise<RestDepth> {
+    return this.get(`/fapi/v1/depth${query({ symbol, limit })}`, restDepthSchema);
   }
 
   /** Every instrument with its filters (weight 1, ~1.2 MB / ~55 kB gzipped). */

@@ -20,3 +20,4 @@ export {
   type AggregatorStats,
   type IngestResult,
 } from './aggregator.ts';
+export { OrderBook, stepDecimals, type BookLadder, type BookSide, type LadderOptions } from './order-book.ts';

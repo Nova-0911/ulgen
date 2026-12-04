@@ -11,7 +11,7 @@ import {
   backfillById,
   fetchIdRange,
 } from '@fitil/exchanges';
-import { type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
+import { TAPE_STRIDE, type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
 import type { KvStore } from '../storage/idb.ts';
 import { FormingMerge } from './forming-merge.ts';
 import {
@@ -48,6 +48,13 @@ import {
  * while emission is held, and released in time order like any recovery: the
  * chart sees appends, never a rewrite.
  */
+
+/** Trades a newly opened tape shows at once. */
+const TAPE_BACKLOG = 200;
+
+function pushTape(rows: number[], t: Trade): void {
+  rows.push(t.time, t.price, t.qty, t.isBuyerMaker ? -1 : 1);
+}
 
 export interface SessionConfig {
   /** History to seed from trades for second timeframes. */
@@ -171,6 +178,9 @@ export class SymbolSession {
   private readonly answeredTo = new Map<Timeframe, number>();
   private timers: unknown[] = [];
   private stopped = false;
+  /** The tape is shown: live trades are forwarded (TAPE_STRIDE numbers each). */
+  private tape = false;
+  private tapeRows: number[] = [];
 
   constructor(deps: SessionDeps) {
     this.d = deps;
@@ -270,6 +280,27 @@ export class SymbolSession {
   unsubscribe(subId: number): void {
     this.subs.delete(subId);
     this.refreshHybrid();
+  }
+
+  /**
+   * The tape for this symbol: on ⇒ the newest trades at once (a backlog that replaces
+   * what is shown), then every live trade as it arrives. Live trades are not held
+   * during a reconnect: the tape shows prints, it builds no bars.
+   */
+  setTape(on: boolean): void {
+    this.tape = on;
+    this.tapeRows = [];
+    if (!on) return;
+    const newest: Trade[] = [];
+    for (let id = this.maxId; id !== undefined && newest.length < TAPE_BACKLOG; id--) {
+      const t = this.trades.get(id);
+      if (!t) break; // the contiguous run ends
+      newest.push(t);
+    }
+    const rows: number[] = [];
+    for (let i = newest.length - 1; i >= 0; i--) pushTape(rows, newest[i]!);
+    const buf = Float64Array.from(rows);
+    this.d.post({ type: 'tape', symbol: this.symbol, rows: buf, reset: true }, [buf.buffer]);
   }
 
   /** Dev aid: simulate a network drop. */
@@ -575,6 +606,7 @@ export class SymbolSession {
   private onLiveTrade(t: Trade, eventTime: number, lastRawId: number): void {
     if (this.maxLiveId === undefined || t.id > this.maxLiveId) this.maxLiveId = t.id;
     (this.streamState === 'live' && !this.catchingUp ? this.lat : this.latHeld).push(eventTime, t.time, this.d.runtime.now());
+    if (this.tape) pushTape(this.tapeRows, t);
     for (const [tf, m] of this.hybrid) {
       const bar = m.onTrade(t, lastRawId);
       if (bar) this.queueHybrid(tf, bar);
@@ -664,6 +696,11 @@ export class SymbolSession {
 
   private flush(): void {
     this.flushQueued = false;
+    if (this.tapeRows.length >= TAPE_STRIDE) {
+      const rows = Float64Array.from(this.tapeRows);
+      this.tapeRows = [];
+      this.d.post({ type: 'tape', symbol: this.symbol, rows, reset: false }, [rows.buffer]);
+    }
     // Held while reconnecting, gap-filling or catching up from the cache; released in time order.
     if (this.streamState !== 'live' || this.catchingUp) return;
     const updates: Array<{ subId: number; bars: Bar[] }> = [];

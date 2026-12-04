@@ -8,11 +8,16 @@ export function bareTicker(symbol: string): string {
   return (i < 0 ? symbol : symbol.slice(i + 1)).trim().toUpperCase();
 }
 
+/** One formatter per precision: toLocaleString builds a new one on every call, which the DOM can't afford. */
+const priceFormats = new Map<number, Intl.NumberFormat>();
+
 /** A price at the symbol's tick precision (grouped thousands, like the chart's axis). */
 export function formatPrice(price: number, decimals: number | undefined): string {
   if (!Number.isFinite(price)) return '–';
   const d = decimals ?? (price >= 100 ? 2 : price >= 1 ? 4 : 6);
-  return price.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  let f = priceFormats.get(d);
+  if (!f) priceFormats.set(d, (f = new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })));
+  return f.format(price);
 }
 
 /** 24h change in percent with a sign, two decimals: `+1.25%`, `−0.40%`. */

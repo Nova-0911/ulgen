@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, Timeframe, Trade } from '@fitil/core';
+import type { Bar, OrderBook, Timeframe, Trade } from '@fitil/core';
 
 /** Venue-neutral surface the Data Worker (and later the server collector) talks to. */
 export interface ClockSample {
@@ -93,6 +93,20 @@ export interface LiveTickers {
   stop(): void;
 }
 
+export interface BookHandlers {
+  /** The book changed (a diff, or a fresh snapshot); `eventTime` is on the venue clock. */
+  onUpdate(eventTime: number): void;
+  onStatus?(status: FeedStatus): void;
+}
+
+/** A live local order book kept in sync with the venue. */
+export interface LiveBook {
+  readonly book: OrderBook;
+  /** False while (re)syncing: the book then holds its last contents, frozen. */
+  readonly synced: boolean;
+  stop(): void;
+}
+
 export interface ExchangeAdapter {
   readonly id: string;
   syncClock(): Promise<ClockSample>;
@@ -115,4 +129,6 @@ export interface ExchangeAdapter {
   tickerSnapshot(symbol: string): Promise<Ticker>;
   /** 24h tickers for a changing set of symbols (one connection). */
   streamTickers(handlers: TickerHandlers): LiveTickers;
+  /** A synced order book for one symbol (its own connection). */
+  streamBook(symbol: string, handlers: BookHandlers): LiveBook;
 }

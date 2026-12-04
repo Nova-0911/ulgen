@@ -64,7 +64,7 @@ The value proposition, in priority order:
 
 | Chart engine | Vela (`@luxalgo/vela`), Apache-2.0 |
 
-| Shell | `VelaWorkspace` (decided in Phase 1). Vela draws the chart chrome: topbar, drawing toolbar, indicator picker, object tree, data window, bottom bar, keyboard, persistence, multi-chart. React draws only our side panels (`registerSidePanel`), the bottom Pine editor and our dialogs. Identity comes from our theme (`createTheme`), logo and icons (`registerIcon`); Vela's tool icons are replaced gradually by Phase 3. |
+| Shell | `VelaWorkspace` (decided in Phase 1). Vela draws the chart chrome: topbar, drawing toolbar, indicator picker, object tree, data window, bottom bar, keyboard, persistence, multi-chart. React draws only our side panels (`registerSidePanel`), the bottom Pine editor and our dialogs. Identity comes from our theme (`createTheme`), logo and icons (`registerIcon`); Vela's tool icons are replaced gradually by Phase 3. Vela's side-panel dock is exclusive (one panel at a time), so the DOM and the tape share one panel. |
 
 | Pine runtime | PineTS (`pinets`) via `@luxalgo/vela-pinets`, worker mode |
 
@@ -145,6 +145,8 @@ REST (`https://fapi.binance.com`):
 \- `/fapi/v1/klines`: history for 1m and above (index 9 = taker buy base volume)
 
 \- `/fapi/v1/aggTrades`: seed history for second-based timeframes (no 1s klines on futures)
+
+\- `/fapi/v1/depth?limit=1000` (weight 20): order book snapshot. With `/public` `<sym>@depth@100ms` it follows Binance's local book rules (`U/u/pu`, see `packages/exchanges/src/binance/depth.ts`). Re-snapshots are spaced (2 s, doubling while sync keeps breaking) because each one costs weight 20.
 
 
 

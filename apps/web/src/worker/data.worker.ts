@@ -4,11 +4,12 @@
 import { BinanceFuturesAdapter, type LiveTickers, type Logger, type Runtime, type SocketFactory, type Ticker } from '@fitil/exchanges';
 import type { MainToWorker, WorkerToMain } from '../protocol.ts';
 import { idb } from '../storage/idb.ts';
+import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
 import { SymbolDirectory } from './symbols.ts';
 
 /**
- * Data Worker: WebSockets, JSON parsing, tick→bar aggregation, clock sync.
+ * Data Worker: WebSockets, JSON parsing, tick→bar aggregation, order book, clock sync.
  * Market data reaches the main thread only through typed, batched messages.
  */
 
@@ -119,6 +120,22 @@ function watchTickers(list: readonly string[]): void {
   }
 }
 
+// ---- order book (DOM) and tape --------------------------------------------------------
+
+const book = new BookFeed({ adapter, runtime, logger, post });
+
+/** The symbol whose live trades go to the tape (its session forwards them). */
+let tapeSymbol: string | null = null;
+
+function watchTape(symbol: string | null): void {
+  const next = symbol?.toUpperCase() ?? null;
+  if (next === tapeSymbol) return;
+  if (tapeSymbol !== null) sessions.get(tapeSymbol)?.setTape(false);
+  tapeSymbol = next;
+  // A symbol without a session yet gets its tape when the session starts (see session()).
+  if (next !== null) sessions.get(next)?.setTape(true);
+}
+
 // ---- symbol sessions -----------------------------------------------------------------
 
 /** A symbol no chart shows any more keeps its data this long (quick switches back are instant). */
@@ -140,6 +157,7 @@ function session(symbol: string): SymbolSession {
     s = new SymbolSession({ symbol, adapter, runtime, logger, post, schedule: (fn) => queueMicrotask(fn), cache: idb });
     sessions.set(symbol, s);
     s.start();
+    if (symbol === tapeSymbol) s.setTape(true);
   }
   return s;
 }
@@ -184,6 +202,12 @@ scope.addEventListener('message', (e) => {
       break;
     case 'watchTickers':
       watchTickers(m.symbols);
+      break;
+    case 'watchBook':
+      book.watch(m.symbol, m.step, m.levels);
+      break;
+    case 'watchTape':
+      watchTape(m.symbol);
       break;
   }
 });

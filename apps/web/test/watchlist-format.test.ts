@@ -35,3 +35,14 @@ describe('watchlist format', () => {
     expect(matchSymbols('  ', all)).toEqual([]);
   });
 });
+
+describe('formatPrice matches toLocaleString exactly', () => {
+  it('over many magnitudes, signs and precisions', () => {
+    const prices = [0, 0.5, 1, 12.3456, 999.995, 1000, 51259.1, 123456.789, 1234567.5, 98765432.1, -0.001, -1234.5, 0.00001234];
+    for (const p of prices) {
+      for (const d of [0, 1, 2, 4, 8]) {
+        expect(formatPrice(p, d), `${p} @ ${d}`).toBe(p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+      }
+    }
+  });
+});

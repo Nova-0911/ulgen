@@ -2,8 +2,10 @@
 
 import { type Bar, type Timeframe, isSecondTimeframe } from '@fitil/core';
 import type {
+  BookHandlers,
   ClockSample,
   ExchangeAdapter,
+  LiveBook,
   LiveTickers,
   LiveTradeHandlers,
   LiveTrades,
@@ -21,6 +23,7 @@ import {
   fillGap,
   seedTrades,
 } from './rest.ts';
+import { BinanceBookStream } from './depth.ts';
 import { BINANCE_FSTREAM, BinanceTradeStream } from './stream.ts';
 import { parseSymbols } from './symbols.ts';
 import { BinanceTickerStream } from './ticker-stream.ts';
@@ -128,6 +131,14 @@ export class BinanceFuturesAdapter implements ExchangeAdapter {
     return new BinanceTickerStream(
       { socket: this.cfg.socket, runtime: this.cfg.runtime, logger: this.logger },
       { wsBase: this.cfg.wsBase ?? BINANCE_FSTREAM },
+      handlers,
+    );
+  }
+
+  streamBook(symbol: string, handlers: BookHandlers): LiveBook {
+    return new BinanceBookStream(
+      { socket: this.cfg.socket, rest: this.rest, runtime: this.cfg.runtime, logger: this.logger },
+      { symbol, wsBase: this.cfg.wsBase ?? BINANCE_FSTREAM },
       handlers,
     );
   }

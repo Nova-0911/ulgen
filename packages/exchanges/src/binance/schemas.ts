@@ -131,3 +131,33 @@ export const wsMiniTickerSchema = z.object({
   q: decimal,
 });
 export type WsMiniTicker = z.infer<typeof wsMiniTickerSchema>;
+
+/** One [price, quantity] level, both decimal strings. */
+const levelSchema = z.tuple([decimal, decimal]);
+
+/** GET /fapi/v1/depth (weight 20 at limit 1000). */
+export const restDepthSchema = z.object({
+  lastUpdateId: int,
+  E: int,
+  T: int,
+  bids: z.array(levelSchema),
+  asks: z.array(levelSchema),
+});
+export type RestDepth = z.infer<typeof restDepthSchema>;
+
+/**
+ * WebSocket <symbol>@depth@100ms payload (routed /public path). U/u: first and last
+ * update id of this event; pu: the previous event's u (continuity check).
+ */
+export const wsDepthSchema = z.object({
+  e: z.literal('depthUpdate'),
+  E: int,
+  T: int,
+  s: z.string(),
+  U: int,
+  u: int,
+  pu: z.number().int(),
+  b: z.array(levelSchema),
+  a: z.array(levelSchema),
+});
+export type WsDepth = z.infer<typeof wsDepthSchema>;

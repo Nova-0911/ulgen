@@ -6,6 +6,7 @@ import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DEFAULT_SYMBOL, client, latency, provider } from '../feed/boot.ts';
+import { registerOrderFlow } from '../panels/orderflow/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
@@ -24,6 +25,7 @@ function registerContributions(): void {
   registerRendererDefaults({ attribution: false });
   registerIcon('fitil-logo', LOGO_ICON_SVG);
   registerWatchlist();
+  registerOrderFlow();
   registerWidgetAction({
     id: 'fitil.about',
     target: 'topbar',

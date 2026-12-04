@@ -13,6 +13,8 @@ interface PendingLoad {
 
 export type BarsListener = (subId: number, bars: readonly Bar[]) => void;
 export type LatencyListener = (samples: Float64Array, held: Float64Array) => void;
+export type BookMessage = Extract<WorkerToMain, { type: 'book' }>;
+export type TapeMessage = Extract<WorkerToMain, { type: 'tape' }>;
 
 export class WorkerClient {
   private readonly worker: Worker;
@@ -26,6 +28,8 @@ export class WorkerClient {
     status: new Set<(m: Extract<WorkerToMain, { type: 'status' }>) => void>(),
     reload: new Set<(symbol: string, reason: string) => void>(),
     tickers: new Set<(rows: readonly Ticker[]) => void>(),
+    book: new Set<(m: BookMessage) => void>(),
+    tape: new Set<(m: TapeMessage) => void>(),
   };
 
   constructor(worker: Worker) {
@@ -91,6 +95,12 @@ export class WorkerClient {
         break;
       case 'tickers':
         for (const fn of this.listeners.tickers) fn(m.rows);
+        break;
+      case 'book':
+        for (const fn of this.listeners.book) fn(m);
+        break;
+      case 'tape':
+        for (const fn of this.listeners.tape) fn(m);
         break;
       case 'bars':
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);

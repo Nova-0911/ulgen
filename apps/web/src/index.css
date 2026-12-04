@@ -56,3 +56,28 @@ body { background: #0e1116; color: #d6dbe3; }
 }
 .fitil-wl-row:hover .fitil-wl-remove { visibility: visible; }
 .fitil-wl-remove:hover { color: var(--vela-danger); }
+
+/* Order book (DOM) + tape panel (panels/orderflow). Market data is drawn on the canvases. */
+.fitil-of { display: flex; flex-direction: column; height: 100%; font-size: 12px; color: var(--vela-fg); }
+.fitil-of-dom { flex: 3 1 0; min-height: 120px; overflow: hidden; }
+.fitil-of-tape { flex: 2 1 0; min-height: 80px; overflow: hidden; }
+.fitil-of-tape-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 8px; border-top: 1px solid var(--vela-border); color: var(--vela-fg-bright); font-weight: 600;
+}
+.fitil-of-filter { display: flex; align-items: center; gap: 4px; color: var(--vela-fg-muted); font-weight: 400; font-size: 11px; }
+.fitil-of-filter input, .fitil-of-group {
+  width: 72px; padding: 2px 4px; border-radius: 4px; font: inherit; font-size: 11px;
+  background: var(--vela-surface); color: var(--vela-fg-bright); border: 1px solid var(--vela-border); outline: none;
+}
+.fitil-of-group { width: auto; }
+.fitil-of-filter input:focus, .fitil-of-group:focus { border-color: var(--vela-accent); }
+/* Column edges match the canvases: first column at the left pad, second ending at 64 %, third at the right pad. */
+.fitil-of-head {
+  position: relative; flex: none; height: 20px; line-height: 20px;
+  color: var(--vela-fg-muted); font-size: 11px; border-bottom: 1px solid var(--vela-border);
+}
+.fitil-of-head span { position: absolute; }
+.fitil-of-head span:nth-child(1) { left: 8px; }
+.fitil-of-head span:nth-child(2) { right: 36%; }
+.fitil-of-head span:nth-child(3) { right: 8px; }
