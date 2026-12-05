@@ -708,6 +708,23 @@ export class SymbolSession {
     this.queueFlush();
   }
 
+  // ---- footprint access ---------------------------------------------------------------
+
+  /** Time of the oldest trade held (bars from the next bar boundary on have every trade). */
+  oldestTradeTime(): number | undefined {
+    if (this.oldest) return this.oldest.time;
+    let min: number | undefined;
+    for (const t of this.trades.values()) if (min === undefined || t.time < min) min = t.time;
+    return min;
+  }
+
+  /** The trades held with `from <= time < to`. */
+  tradesIn(from: number, to: number): Trade[] {
+    const out: Trade[] = [];
+    for (const t of this.trades.values()) if (t.time >= from && t.time < to) out.push(t);
+    return out;
+  }
+
   // ---- trades → bars ----------------------------------------------------------------
 
   private onLiveTrade(t: Trade, eventTime: number, lastRawId: number): void {

@@ -24,3 +24,17 @@ export {
 export { OrderBook, stepDecimals, type BookLadder, type BookSide, type LadderOptions } from './order-book.ts';
 export { DEFAULT_WATCHLIST } from './watchlist.ts';
 export { formatPrice } from './format.ts';
+export {
+  BUY_IMBALANCE,
+  FootprintAccumulator,
+  SELL_IMBALANCE,
+  autoRowTicks,
+  footprintFromSeconds,
+  footprintFromTrades,
+  imbalances,
+  pocIndex,
+  rowIndex,
+  type FootprintBar,
+  type FootprintGrid,
+  type SecondBar,
+} from './footprint.ts';

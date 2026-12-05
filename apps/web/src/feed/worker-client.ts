@@ -2,7 +2,7 @@
 
 import type { Movers } from '../worker/movers.ts';
 import type { AccountView, PaperAccount } from '@ulgen/paper';
-import type { Bar } from '@ulgen/core';
+import type { Bar, Timeframe } from '@ulgen/core';
 import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 import type { BarColumns, MainToWorker, WorkerToMain } from '../protocol.ts';
 
@@ -23,6 +23,7 @@ export class WorkerClient {
   private readonly worker: Worker;
   private nextId = 1;
   private readonly loads = new Map<number, PendingLoad>();
+  private readonly footprintReqs = new Map<number, (data: Float64Array) => void>();
   private readonly symbolReqs = new Map<number, { resolve(list: readonly SymbolMeta[]): void; reject(err: Error): void }>();
   private readonly listeners = {
     bars: new Set<BarsListener>(),
@@ -78,6 +79,14 @@ export class WorkerClient {
     const reqId = this.newId();
     const done = new Promise<readonly SymbolMeta[]>((resolve, reject) => this.symbolReqs.set(reqId, { resolve, reject }));
     this.send({ type: 'symbols', reqId });
+    return done;
+  }
+
+  /** Footprint bars of a range, encoded (decode with decodeFootprint). */
+  footprint(q: { symbol: string; tf: Timeframe; tickSize: number; rowTicks: number; from: number; to: number }): Promise<Float64Array> {
+    const reqId = this.newId();
+    const done = new Promise<Float64Array>((resolve) => this.footprintReqs.set(reqId, resolve));
+    this.send({ type: 'footprint', reqId, ...q });
     return done;
   }
 
@@ -139,6 +148,10 @@ export class WorkerClient {
         break;
       case 'paperState':
         for (const fn of this.listeners.paperState) fn(m.account, m.view);
+        break;
+      case 'footprint':
+        this.footprintReqs.get(m.reqId)?.(m.data);
+        this.footprintReqs.delete(m.reqId);
         break;
       case 'paperResult':
         for (const fn of this.listeners.paperResult) fn(m);

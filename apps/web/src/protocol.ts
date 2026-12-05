@@ -57,7 +57,18 @@ export type MainToWorker =
   /** Rank the market's movers about once a minute while on (one weight-40 request each). */
   | { readonly type: 'watchMovers'; readonly on: boolean }
   /** A paper trading request, answered with `paperResult` (and `paperState` when it changed). */
-  | { readonly type: 'paper'; readonly reqId: number; readonly cmd: PaperCommand };
+  | { readonly type: 'paper'; readonly reqId: number; readonly cmd: PaperCommand }
+  /** Footprint bars opened in [from, to] (answered with `footprint`, see worker/footprint.ts). */
+  | {
+      readonly type: 'footprint';
+      readonly reqId: number;
+      readonly symbol: string;
+      readonly tf: Timeframe;
+      readonly tickSize: number;
+      readonly rowTicks: number;
+      readonly from: number;
+      readonly to: number;
+    };
 
 /** Tape rows, flattened [time, price, qty, side, ...]: side 1 = buyer aggressor, -1 = seller. */
 export const TAPE_STRIDE = 4;
@@ -104,6 +115,8 @@ export type WorkerToMain =
   | { readonly type: 'movers'; readonly movers: Movers }
   /** The paper account after a change (and its P&L, at most a few times a second). */
   | { readonly type: 'paperState'; readonly account: PaperAccount; readonly view: AccountView }
+  /** Footprint bars, encoded by encodeFootprint (one transferable buffer). */
+  | { readonly type: 'footprint'; readonly reqId: number; readonly data: Float64Array }
   | { readonly type: 'paperResult'; readonly reqId: number; readonly ok: boolean; readonly id?: string; readonly error?: PaperFailure }
   /** A grouped order book ladder (at most ~20 per second), best level first on each side. */
   | {

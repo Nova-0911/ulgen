@@ -10,6 +10,7 @@ import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
 import { fetchArchive } from './archive.ts';
 import { PaperDesk } from './paper.ts';
+import { FootprintService, encodeFootprint } from './footprint.ts';
 import { SymbolDirectory } from './symbols.ts';
 import { overview } from './overview.ts';
 import { rankMovers, type Movers } from './movers.ts';
@@ -268,6 +269,11 @@ const IDLE_SESSION_MS = 60_000;
 const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 const sessions = new Map<string, SymbolSession>();
+const footprint = new FootprintService({
+  session: (symbol) => sessions.get(symbol),
+  archive: (symbol, to) => fetchArchive(symbol, to),
+  now: () => runtime.now(),
+});
 /** Which session serves a subscription id. */
 const owners = new Map<number, SymbolSession>();
 
@@ -344,6 +350,26 @@ scope.addEventListener('message', (e) => {
     case 'paper':
       void paper.run(m.cmd).then((r) => post(r.ok ? { type: 'paperResult', reqId: m.reqId, ok: true, ...(r.id !== undefined ? { id: r.id } : {}) } : { type: 'paperResult', reqId: m.reqId, ok: false, error: r.error }));
       break;
+    case 'footprint': {
+      if (!isTimeframe(m.tf) || !(m.tickSize > 0) || !(m.rowTicks >= 1)) {
+        post({ type: 'footprint', reqId: m.reqId, data: new Float64Array(1) });
+        break;
+      }
+      const reqId = m.reqId;
+      void footprint
+        .query({ symbol: m.symbol, tf: m.tf, grid: { tickSize: m.tickSize, rowTicks: Math.round(m.rowTicks) }, from: m.from, to: m.to })
+        .then(
+          (bars) => {
+            const data = encodeFootprint(bars);
+            post({ type: 'footprint', reqId, data }, [data.buffer as ArrayBuffer]);
+          },
+          (err: unknown) => {
+            logger.warn('footprint failed', { error: String(err) });
+            post({ type: 'footprint', reqId, data: new Float64Array(1) });
+          },
+        );
+      break;
+    }
     case 'watchTickers':
       watchTickers(m.symbols);
       break;

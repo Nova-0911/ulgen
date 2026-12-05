@@ -14,6 +14,7 @@ import { MOVERS_PANEL, NEWS_PANEL, registerMarketPanels } from '../panels/market
 import { PAPER_PANEL, registerPaper } from '../paper/register.ts';
 import { registerReplay } from '../replay/register.ts';
 import { registerFlowIndicators } from '../flow/indicators.ts';
+import { registerFootprint } from '../footprint/register.ts';
 import { applyOpenTarget, takeOpenTarget } from './deep-link.ts';
 import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
@@ -54,6 +55,7 @@ function registerContributions(): void {
   registerPaper();
   registerReplay();
   registerFlowIndicators();
+  registerFootprint();
   registerAppMenu('ulgen-logo');
   registerLayoutMenu();
   registerAccount();
