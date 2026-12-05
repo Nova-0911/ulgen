@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../../components/AboutPage.astro';
+import Base from '../../../layouts/Base.astro';
+import { ROUTES } from '../../../lib/i18n.ts';
+---
+<Base lang="en" route="about" title="About us" description="Ulgen is a free, open source charting terminal for crypto traders." alternate={ROUTES.about.tr}><Page lang="en" /></Base>

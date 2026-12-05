@@ -1,7 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { logoHtml } from '../lib/icons.ts';
-import { chartLink, type Lang, symbolPath, T } from '../lib/i18n.ts';
+import { chartLink, type Lang, ROUTES, symbolPath, T } from '../lib/i18n.ts';
 import { SITE_SYMBOLS, type SiteSymbol, displayName } from '../lib/symbols.ts';
 
 interface Props {
@@ -10,55 +10,150 @@ interface Props {
 }
 const { lang, sym } = Astro.props;
 const t = T[lang];
-const perf = lang === 'tr' ? ['1H', '1A', '3A', '6A', 'YBB', '1Y'] : ['1W', '1M', '3M', '6M', 'YTD', '1Y'];
-const ranges = lang === 'tr' ? [['1G', '15m', 96], ['1H', '2h', 84], ['1A', '8h', 90], ['1Y', '1d', 365]] : [['1D', '15m', 96], ['1W', '2h', 84], ['1M', '8h', 90], ['1Y', '1d', 365]];
+const tr = lang === 'tr';
+const name = displayName(sym, lang);
+const perf = tr ? ['1H', '1A', '3A', '6A', 'YBB', '1Y'] : ['1W', '1M', '3M', '6M', 'YTD', '1Y'];
+// Range label, candle interval.
+const ranges = tr
+  ? [['1G', '15m'], ['1H', '1h'], ['1A', '4h'], ['1Y', '1d']]
+  : [['1D', '15m'], ['1W', '1h'], ['1M', '4h'], ['1Y', '1d']];
 const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol);
+const L = tr
+  ? {
+      markets: 'Piyasalar',
+      kind: sym.kind === 'crypto' ? 'Kripto' : 'Metaller',
+      alert: 'Alarm kur',
+      stats: 'Önemli veriler',
+      range: 'Günlük aralık',
+      volume: 'Hacim (24s)',
+      mark: 'İşaret fiyatı',
+      index: 'Endeks fiyatı',
+      funding: 'Fonlama',
+      oi: 'Açık pozisyon',
+      tech: 'Teknik görünüm',
+      daily: 'Günlük',
+      ma: 'Hareketli ortalamalar',
+      osc: 'Osilatörler',
+      votes: (b: string, n: string, s: string) => `Al ${b} · Nötr ${n} · Sat ${s}`,
+      about: `${name} hakkında`,
+      chartFull: 'Tam ekran grafikte aç',
+    }
+  : {
+      markets: 'Markets',
+      kind: sym.kind === 'crypto' ? 'Crypto' : 'Metals',
+      alert: 'Set an alert',
+      stats: 'Key stats',
+      range: 'Day’s range',
+      volume: 'Volume (24h)',
+      mark: 'Mark price',
+      index: 'Index price',
+      funding: 'Funding',
+      oi: 'Open interest',
+      tech: 'Technicals',
+      daily: 'Daily',
+      ma: 'Moving averages',
+      osc: 'Oscillators',
+      votes: (b: string, n: string, s: string) => `Buy ${b} · Neutral ${n} · Sell ${s}`,
+      about: `About ${name}`,
+      chartFull: 'Open the full chart',
+    };
+const ratings = tr
+  ? { 'strong-sell': 'Güçlü sat', sell: 'Sat', neutral: 'Nötr', buy: 'Al', 'strong-buy': 'Güçlü al' }
+  : { 'strong-sell': 'Strong sell', sell: 'Sell', neutral: 'Neutral', buy: 'Buy', 'strong-buy': 'Strong buy' };
 ---
-<div class="wrap" data-symbol={sym.symbol}>
-  <div class="sym-head">
-    <Fragment set:html={logoHtml(sym.symbol, 56)} />
-    <div>
-      <h1>{displayName(sym, lang)} <span class="muted" style="font-weight:600">{sym.symbol}</span></h1>
-      <div class="sub">Binance · {t.perpetual}</div>
+<div class="wrap sym" data-symbol={sym.symbol} data-ratings={JSON.stringify(ratings)} data-votes={L.votes('{b}', '{n}', '{s}')}>
+  <nav class="sym-crumbs" aria-label="breadcrumb">
+    <a href={ROUTES.markets[lang]}>{L.markets}</a><span>/</span><span>{L.kind}</span><span>/</span><span aria-current="page">{sym.symbol}</span>
+  </nav>
+
+  <header class="sym-top">
+    <span class="sym-logo"><Fragment set:html={logoHtml(sym.symbol, 52)} /></span>
+    <div class="sym-id">
+      <h1>{name}</h1>
+      <p><span class="sym-tick">{sym.symbol}</span><span>Binance</span><span>{t.perpetual}</span></p>
     </div>
-    <a class="btn btn-primary btn-lg" style="margin-left:auto" href={chartLink(sym.symbol)}>{t.openInChart}</a>
+    <div class="sym-actions">
+      <a class="btn btn-line" href={chartLink(sym.symbol, 'alerts')}>{L.alert}</a>
+      <a class="btn btn-primary" href={chartLink(sym.symbol)}>{t.openInChart}</a>
+    </div>
+  </header>
+
+  <div class="sym-quote">
+    <span class="sym-last num" data-f="last">–</span>
+    <span class="sym-unit">USDT</span>
+    <span class="sym-chg num" data-f="chg">–</span>
+    <span class="live-dot">{t.liveNow}</span>
   </div>
-  <div class="sym-price"><span class="big num" data-f="last">–</span><span class="chg num" data-f="chg">–</span><span class="live-dot">{t.liveNow}</span></div>
-  <div class="sym-grid">
-    <div class="panel sym-chart">
-      <div class="ranges">{ranges.map(([label, iv, n], i) => <button type="button" data-iv={iv} data-n={n} aria-pressed={String(i === 0)}>{label}</button>)}</div>
-      <canvas aria-hidden="true"></canvas>
-    </div>
-    <div style="display:grid;gap:20px;align-content:start">
-      <div class="panel">
-        <dl class="kv">
-          <div><dt>{t.high}</dt><dd class="num" data-f="high">–</dd></div>
-          <div><dt>{t.low}</dt><dd class="num" data-f="low">–</dd></div>
-          <div><dt>{t.volume}</dt><dd class="num" data-f="vol">–</dd></div>
-          <div><dt>{t.change}</dt><dd class="num" data-f="chg2">–</dd></div>
-        </dl>
+
+  <div class="sym-main">
+    <section class="sym-chartbox">
+      <div class="sym-bar">
+        <div class="sym-ranges" role="group">{ranges.map(([label, iv], i) => <button type="button" data-iv={iv} aria-pressed={String(i === 0)}>{label}</button>)}</div>
+        <a class="sym-full" href={chartLink(sym.symbol)}>{L.chartFull} ↗</a>
       </div>
-      <div class="panel">
-        <h3>{t.performance}</h3>
-        <div class="perf">{perf.map((p, i) => <div data-perf={i}><b class="num">–</b><span>{p}</span></div>)}</div>
-      </div>
-    </div>
-  </div>
-  <div class="section">
-    <div class="sym-grid">
-      <div class="prose">
-        <h2 style="margin-top:0">{lang === 'tr' ? `${displayName(sym, lang)} hakkında` : `About ${displayName(sym, lang)}`}</h2>
-        <p>{sym.about[lang]}</p>
-        <h2>{t.latestNews}</h2>
-        <div class="news-list" data-news="8" data-symbol={sym.symbol} data-lang={lang} data-empty={t.newsEmpty}></div>
-      </div>
-      <div class="panel" style="align-self:start">
-        <h3>{t.related}</h3>
-        <div class="rows">
-          {others.map((o) => <a href={symbolPath(lang, o.symbol)} data-other={o.symbol}><Fragment set:html={logoHtml(o.symbol, 24)} /><b>{displayName(o, lang)}</b><span class="num" data-f="last">–</span><span class="chip num" data-f="chg">–</span></a>)}
+      <canvas class="lchart sym-canvas" aria-hidden="true"></canvas>
+    </section>
+
+    <aside class="sym-side">
+      <section>
+        <h2 class="sym-h">{L.stats}</h2>
+        <div class="sym-range">
+          <div class="sym-range-top"><span>{L.range}</span></div>
+          <div class="sym-range-bar"><i data-f="pos"></i></div>
+          <div class="sym-range-ends num"><span data-f="low">–</span><span data-f="high">–</span></div>
         </div>
-      </div>
+        <dl class="sym-kv">
+          <div><dt>{L.volume}</dt><dd class="num" data-f="vol">–</dd></div>
+          <div><dt>{L.mark}</dt><dd class="num" data-f="mark">–</dd></div>
+          <div><dt>{L.index}</dt><dd class="num" data-f="index">–</dd></div>
+          <div><dt>{L.funding}</dt><dd class="num"><span data-f="funding">–</span> <small data-f="countdown"></small></dd></div>
+          <div><dt>{L.oi}</dt><dd class="num" data-f="oi">–</dd></div>
+        </dl>
+      </section>
+
+      <section>
+        <h2 class="sym-h">{t.performance}</h2>
+        <div class="sym-perf">{perf.map((p, i) => <div data-perf={i}><b class="num">–</b><span>{p}</span></div>)}</div>
+      </section>
+
+      <section>
+        <h2 class="sym-h">{L.tech} <span>{L.daily}</span></h2>
+        <div class="sym-gauge" data-rating="none">
+          <div class="sym-gauge-bar"><i></i></div>
+          <b data-f="rating">–</b>
+        </div>
+        <dl class="sym-kv sym-votes">
+          <div><dt>{L.ma}</dt><dd data-g="ma"><b>–</b><small></small></dd></div>
+          <div><dt>{L.osc}</dt><dd data-g="osc"><b>–</b><small></small></dd></div>
+        </dl>
+      </section>
+    </aside>
+  </div>
+
+  <div class="sym-lower">
+    <div>
+      <section class="sym-about">
+        <h2 class="sym-h2">{L.about}</h2>
+        <p>{sym.about[lang]}</p>
+      </section>
+      <section>
+        <h2 class="sym-h2">{t.latestNews}</h2>
+        <div class="news-list" data-news="8" data-symbol={sym.symbol} data-lang={lang} data-empty={t.newsEmpty}></div>
+      </section>
     </div>
+    <aside>
+      <h2 class="sym-h">{t.related}</h2>
+      <div class="sym-others">
+        {others.map((o) => (
+          <a href={symbolPath(lang, o.symbol)} data-other={o.symbol}>
+            <Fragment set:html={logoHtml(o.symbol, 22)} />
+            <b>{displayName(o, lang)}</b>
+            <span class="num" data-f="last">–</span>
+            <span class="num" data-f="chg">–</span>
+          </a>
+        ))}
+      </div>
+    </aside>
   </div>
 </div>
 <script>

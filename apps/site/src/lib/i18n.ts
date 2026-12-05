@@ -10,8 +10,15 @@ export const ROUTES = {
   news: { tr: '/haberler/', en: '/en/news/' },
   learn: { tr: '/egitim/', en: '/en/learn/' },
   login: { tr: '/giris/', en: '/en/login/' },
+  about: { tr: '/hakkimizda/', en: '/en/about/' },
+  nova: { tr: '/nova/', en: '/en/nova/' },
+  cryptowizard: { tr: '/cryptowizard/', en: '/en/cryptowizard/' },
 } as const;
 export type Route = keyof typeof ROUTES;
+
+/** Nova and its products, outside this site. */
+export const NOVA_URL = 'https://novatechnology.app/';
+export const NOVACONT_URL = 'https://www.novacont.tech/';
 
 export const symbolPath = (lang: Lang, symbol: string): string => (lang === 'tr' ? `/sembol/${symbol}/` : `/en/symbol/${symbol}/`);
 

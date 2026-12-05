@@ -1,0 +1,20 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Base from '../layouts/Base.astro';
+import { chartLink, ROUTES } from '../lib/i18n.ts';
+---
+<Base lang="tr" title="Sayfa bulunamadı" description="Aradığın sayfa yok ya da taşındı." alternate={ROUTES.home.en}>
+  <section class="nf">
+    <img class="nf-art" src="/home/fall-1600.webp" srcset="/home/fall-1600.webp 1600w, /home/fall-2752.webp 2752w" sizes="max(100vw, 179vh)" width="2752" height="1536" alt="" decoding="async" />
+    <div class="wrap nf-in">
+      <p class="nf-code" aria-hidden="true">404</p>
+      <h1>Bu sayfa serbest düşüşte.</h1>
+      <p class="nf-lead">Aradığın sayfa yok ya da taşındı. Piyasa ise hâlâ yerinde.</p>
+      <div class="nf-cta">
+        <a class="btn btn-white btn-lg" href={ROUTES.home.tr}>Ana sayfa</a>
+        <a class="btn btn-ghost-w btn-lg" href={chartLink()}>Grafiği aç</a>
+      </div>
+      <p class="nf-en" lang="en">Page not found. <a href={ROUTES.home.en}>Go to the English home page →</a></p>
+    </div>
+  </section>
+</Base>

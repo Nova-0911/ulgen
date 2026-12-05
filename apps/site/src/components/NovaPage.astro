@@ -1,0 +1,118 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { chartLink, type Lang, NOVA_URL, NOVACONT_URL, ROUTES } from '../lib/i18n.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = lang === 'tr';
+
+/** What Nova does and makes, in our words; Nova's own site has the full story. */
+const C = tr
+  ? {
+      eyebrow: 'Nova nedir?',
+      title: "Ulgen'in arkasındaki ekip.",
+      lead: 'Nova Technology; güvenli web altyapısı, siber güvenlik ve iş otomasyonu üzerine çalışan bir teknoloji şirketi. Uzun süre ayakta kalacak, ölçeklenebilir sistemler kurar. Ulgen de bu sistemlerden biri.',
+      doH: 'Ne yapar',
+      do: [
+        ['Web ve altyapı', 'Hızlı, ölçeklenebilir ve bakımı kolay web platformları: modern ön yüz, uç ağ yönlendirme, mikro servisler, otomatik dağıtım.'],
+        ['Sunucu güvenliği', 'Saldırı yüzeyini küçülten sıkılaştırma, sızma testleri, güvenlik duvarı yapılandırması ve sıfır güven mimarisi.'],
+        ['İş otomasyonu', 'n8n ve yapay zekâ ajanlarıyla veriyi, kararları ve tekrar eden işleri birbirine bağlayan, kendini onaran iş akışları.'],
+      ],
+      productsH: 'Ürünleri',
+      visit: 'İncele',
+      soon: 'Yakında',
+      products: [
+        { name: 'Ulgen', text: 'Kripto trader’lar için açık kaynaklı, ücretsiz grafik terminali.', href: chartLink(), external: false, soon: false },
+        { name: 'CryptoWizard', text: 'Duygudan arınmış, veriye dayalı algoritmik işlem motoru.', href: ROUTES.cryptowizard.tr, external: false, soon: true },
+        { name: 'NovaCont', text: 'Base ve TON üzerinde, anlaşmazlık süreci denetlenebilir emanet (escrow) altyapısı.', href: NOVACONT_URL, external: true, soon: false },
+        { name: 'NovaCTI', text: 'Açık kaynak istihbaratı ve altyapı sinyallerini birleştiren siber tehdit istihbaratı platformu.', href: `${NOVA_URL}platforms/novacti`, external: true, soon: false },
+      ],
+      contactH: 'İletişim',
+      contact: 'Bir proje, iş birliği ya da sorunuz varsa Nova’ya doğrudan yazabilirsiniz.',
+      site: 'novatechnology.app',
+    }
+  : {
+      eyebrow: 'What is Nova?',
+      title: 'The team behind Ulgen.',
+      lead: 'Nova Technology is a technology company working on secure web infrastructure, cybersecurity and business automation. It builds scalable systems meant to last. Ulgen is one of them.',
+      doH: 'What it does',
+      do: [
+        ['Web and infrastructure', 'Fast, scalable, maintainable web platforms: modern front ends, edge routing, microservices, automated deployment.'],
+        ['Server security', 'Hardening that shrinks the attack surface, penetration testing, firewall configuration and zero-trust architecture.'],
+        ['Business automation', 'Self-healing workflows with n8n and AI agents that tie data, decisions and repetitive work together.'],
+      ],
+      productsH: 'Products',
+      visit: 'View',
+      soon: 'Soon',
+      products: [
+        { name: 'Ulgen', text: 'The free, open source charting terminal for crypto traders.', href: chartLink(), external: false, soon: false },
+        { name: 'CryptoWizard', text: 'A data-driven algorithmic trading engine that takes emotion out of the market.', href: ROUTES.cryptowizard.en, external: false, soon: true },
+        { name: 'NovaCont', text: 'Escrow rails on Base and TON with an auditable dispute process.', href: NOVACONT_URL, external: true, soon: false },
+        { name: 'NovaCTI', text: 'A cyber threat intelligence platform that joins open source intelligence and infrastructure signals.', href: `${NOVA_URL}platforms/novacti`, external: true, soon: false },
+      ],
+      contactH: 'Contact',
+      contact: 'For a project, a partnership or a question, write to Nova directly.',
+      site: 'novatechnology.app',
+    };
+---
+<div class="about">
+  <section class="about-hero about-hero--split">
+    <img class="about-plate" src="/home/hero-plate-1600.webp" srcset="/home/hero-plate-1600.webp 1600w, /home/hero-plate.webp 2752w" sizes="100vw" alt="" decoding="async" />
+    <div class="wrap about-hero-in">
+      <div>
+        <p class="about-eyebrow">{C.eyebrow}</p>
+        <h1>{C.title}</h1>
+        <p class="about-lead">{C.lead}</p>
+      </div>
+      <div class="about-hero-art">
+        <span class="nova-mark about-hero-mark" role="img" aria-label="Nova"></span>
+        <small lang="en">Technology</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap about-row">
+    <h2>{C.doH}</h2>
+    <ol class="about-rules">
+      {C.do.map(([h, p], i) => (
+        <li>
+          <span class="about-num">{String(i + 1).padStart(2, '0')}</span>
+          <h3>{h}</h3>
+          <p>{p}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="wrap about-row">
+    <h2>{C.productsH}</h2>
+    <div class="about-cards">
+      {C.products.map((p) => (
+        <a class="about-card" href={p.href} {...(p.external ? { target: '_blank', rel: 'noopener' } : {})}>
+          <div class="about-card-top">
+            <h3>{p.name}</h3>
+            {p.soon && <span class="badge">{C.soon}</span>}
+          </div>
+          <p>{p.text}</p>
+          <span class="about-card-go">{C.visit}{p.external ? ' ↗' : ' →'}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="wrap about-row about-made">
+    <h2>{C.contactH}</h2>
+    <div class="about-text">
+      <p>{C.contact}</p>
+      <dl class="about-contact">
+        <div><dt>{tr ? 'E-posta' : 'Email'}</dt><dd><a href="mailto:support@novatechnology.app">support@novatechnology.app</a></dd></div>
+        <div><dt>Telegram</dt><dd><a href="https://t.me/NovaContLiteSupport" target="_blank" rel="noopener">@NovaContLiteSupport</a></dd></div>
+      </dl>
+      <div class="about-cta">
+        <a class="btn btn-primary btn-lg" href={NOVA_URL} target="_blank" rel="noopener">{C.site} ↗</a>
+      </div>
+    </div>
+  </section>
+</div>
