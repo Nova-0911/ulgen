@@ -63,6 +63,20 @@ function registerContributions(): void {
   registerLayoutMenu();
   registerAccount();
   registerInstall();
+  // The panel toggles live on the right rail on the desktop, so the topbar's own 'panels'
+  // stay hidden there. On a phone the rail is gone and the panels' rows in the three-dots
+  // menu are the only way in, and those rows go with 'panels': it shows on mobile only.
+  registerWidgetAttachment({
+    id: 'ulgen.mobile-panels',
+    mount: (ctx) => {
+      const shell = ctx.host.closest<HTMLElement>('[data-layout]');
+      const sync = (): void => ctx.topbar.setVisible('panels', shell?.dataset.layout === 'mobile');
+      sync();
+      const watch = new MutationObserver(sync);
+      if (shell) watch.observe(shell, { attributes: true, attributeFilter: ['data-layout'] });
+      return () => watch.disconnect();
+    },
+  });
   // Status strip under the bottom bar: latency meter + connection state.
   registerWidgetAttachment({
     id: 'ulgen.status',
@@ -100,12 +114,17 @@ function registerContributions(): void {
       const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
       // The watchlist opens by default, as traders expect, but only once the first
       // candles are painted and the main thread is idle: it never delays first paint.
-      // A site link (`?open=paper`) opens its panel instead.
+      // A site link (`?open=paper`) opens its panel instead. On a phone a panel covers the
+      // whole chart, so there the chart comes first and the list waits in the menu.
       const offOpen = ctx.chart.on('load:end', ({ bars }) => {
         if (bars === 0) return;
         offOpen();
         const target = takeOpenTarget();
-        whenIdle(() => (target ? applyOpenTarget(ctx, target) : ctx.togglePanel(WATCHLIST_PANEL, true)));
+        const mobile = ctx.host.closest<HTMLElement>('[data-layout]')?.dataset.layout === 'mobile';
+        whenIdle(() => {
+          if (target) applyOpenTarget(ctx, target);
+          else if (!mobile) ctx.togglePanel(WATCHLIST_PANEL, true);
+        });
       });
       return () => {
         offOpen();
@@ -185,8 +204,9 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, PAPER_PANEL, ALERTS_PANEL, MOVERS_PANEL, NEWS_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
     topbar: {
       left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, CREATE_ALERT_ACTION, 'undo-redo', 'actions'],
-      // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.
-      right: [LAYOUT_ACTION, 'actions', 'screenshot', SETTINGS_ACTION, 'fullscreen', INSTALL_ACTION, ACCOUNT_ACTION],
+      // 'panels' is listed for the phone's menu rows only: ulgen.mobile-panels hides the
+      // toggles on the desktop, where they live on the right rail (sidebar).
+      right: [LAYOUT_ACTION, 'actions', 'panels', 'screenshot', SETTINGS_ACTION, 'fullscreen', INSTALL_ACTION, ACCOUNT_ACTION],
     },
     // The open layout (charts, drawings, indicators, settings) and the preferences all
     // layouts share. Synchronous, so it is restored before the first paint.

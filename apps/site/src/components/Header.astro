@@ -1,10 +1,12 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { BRAND } from '@ulgen/core';
+import { ARTICLES, learnPath } from '../lib/articles.ts';
 import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, type Route, ROUTES, T } from '../lib/i18n.ts';
 import { NAV_TEXT, navMenus, type NavItem, type NavMenu } from '../lib/nav.ts';
 import { SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
+import type { FindData } from '../scripts/search.ts';
 import { icon } from '../lib/ui-icons.ts';
 import Logo from './Logo.astro';
 
@@ -20,7 +22,6 @@ const { lang, route, alternate, over = false } = Astro.props;
 const t = T[lang];
 const n = NAV_TEXT[lang];
 const menus = navMenus(lang);
-const symbols = SITE_SYMBOLS.map((s) => ({ s: s.symbol, n: displayName(s, lang), b: s.base }));
 const crypto = SITE_SYMBOLS.filter((s) => s.kind === 'crypto');
 const metals = SITE_SYMBOLS.filter((s) => s.kind === 'commodity');
 const cards = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSDT', 'XAGUSDT', 'BNBUSDT'];
@@ -45,16 +46,30 @@ const marketsItems: NavItem[] = [
   { icon: 'grid', title: n.heat, href: `${ROUTES.markets[lang]}#heat` },
   { icon: 'news', title: n.marketsNews, href: ROUTES.news[lang] },
 ];
+// The search's pages: every live menu entry once (the markets first), soon ones left out.
+const seen = new Set<string>();
+const findPages = [...marketsItems, ...navItems(menus.products), ...navItems(menus.community), ...navItems(menus.more)]
+  .filter((i) => i.href && !i.soon && !seen.has(i.href) && seen.add(i.href))
+  .map((i) => [i.title, i.sub ?? '', i.href!, Boolean(i.external)] as const);
+const find: FindData = {
+  chart: chartLink(),
+  syms: SITE_SYMBOLS.map((s) => [s.symbol, displayName(s, lang), symbolHref(lang, s.symbol)] as const),
+  pages: findPages,
+  learn: ARTICLES.map((a) => [a.title[lang], a.tag[lang], learnPath(lang, a.slug)] as const),
+  text: lang === 'tr'
+    ? { symbols: 'Semboller', popular: 'Popüler', pages: 'Sayfalar', learn: 'Eğitim', none: '“{q}” için sonuç yok.', futures: 'Vadeli' }
+    : { symbols: 'Symbols', popular: 'Popular', pages: 'Pages', learn: 'Learn', none: 'No results for “{q}”.', futures: 'Futures' },
+};
+const keys = lang === 'tr' ? { move: 'gezin', open: 'aç', close: 'kapat', cancel: 'Kapat' } : { move: 'move', open: 'open', close: 'close', cancel: 'Close' };
 ---
 <header class:list={['top', { over }]} data-lang={lang} data-login={ROUTES.login[lang]}>
   <div class="top-in">
     <a class="brand" href={ROUTES.home[lang]} aria-label={BRAND.name}><span class="brand-mark"><Logo /></span><span>{BRAND.name}</span></a>
-    <form class="search" role="search" data-lang={lang} data-symbols={JSON.stringify(symbols)}>
+    <button class="search" type="button" data-find-open aria-haspopup="dialog" aria-controls="find">
       <Fragment set:html={icon('search', 18)} />
-      <input type="search" name="q" placeholder={t.search} autocomplete="off" aria-label={t.search} />
+      <span class="search-ph">{t.search}</span>
       <kbd>/</kbd>
-      <ul class="search-list" hidden></ul>
-    </form>
+    </button>
 
     <nav class="nav" aria-label={n.menu}>
       {[menus.products, menus.community].map((m) => (
@@ -119,6 +134,7 @@ const marketsItems: NavItem[] = [
     </nav>
 
     <div class="top-end">
+      <button class="icon-btn find-btn" type="button" data-find-open aria-haspopup="dialog" aria-controls="find" aria-label={t.search}><Fragment set:html={icon('search', 21)} /></button>
       <a class="lang" href={alternate} hreflang={lang === 'tr' ? 'en' : 'tr'}><Fragment set:html={icon('globe', 20)} />{lang === 'tr' ? 'TR' : 'EN'}</a>
       <button class="icon-btn theme-btn" type="button" aria-label={t.theme} title={t.theme}><Fragment set:html={icon('moon', 20)} /></button>
       <div class="nav-item account">
@@ -163,9 +179,22 @@ const marketsItems: NavItem[] = [
   </div>
 </header>
 
+<div class="find" id="find" hidden data-find={JSON.stringify(find)}>
+  <div class="find-back" data-find-close></div>
+  <div class="find-box" role="dialog" aria-modal="true" aria-label={t.search}>
+    <div class="find-bar">
+      <Fragment set:html={icon('search', 20)} />
+      <input type="search" placeholder={t.search} autocomplete="off" spellcheck="false" enterkeyhint="go" aria-controls="find-list" aria-label={t.search} />
+      <button class="find-esc" type="button" data-find-close aria-label={keys.close}><span class="find-k">Esc</span><span class="find-x">{keys.cancel}</span></button>
+    </div>
+    <div class="find-list" id="find-list" role="listbox"></div>
+    <div class="find-foot"><span><kbd>↑</kbd><kbd>↓</kbd>{keys.move}</span><span><kbd>↵</kbd>{keys.open}</span><span><kbd>Esc</kbd>{keys.close}</span></div>
+  </div>
+</div>
+
 <script>
   import { startMenus } from '../scripts/menus.ts';
-  import { symbolPathFor } from '../scripts/search.ts';
+  import { startFind } from '../scripts/search.ts';
   // Theme: the same key as the chart app (one origin in production).
   for (const b of document.querySelectorAll('.theme-btn')) {
     b.addEventListener('click', () => {
@@ -190,13 +219,7 @@ const marketsItems: NavItem[] = [
     window.addEventListener('scroll', sync, { passive: true });
     window.addEventListener('resize', sync);
   }
-  // `/` focuses the search, as on trading sites.
-  const input = document.querySelector<HTMLInputElement>('.search input');
-  window.addEventListener('keydown', (e) => {
-    if (e.key !== '/' || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    e.preventDefault();
-    input?.focus();
-  });
-  symbolPathFor(document.querySelector<HTMLFormElement>('form.search'));
+  // The search dialog: the pill, the phone's icon, `/` and Ctrl+K open it.
+  startFind();
   startMenus();
 </script>

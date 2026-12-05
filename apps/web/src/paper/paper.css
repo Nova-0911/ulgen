@@ -19,8 +19,9 @@
   font: inherit; font-weight: 600; cursor: pointer;
 }
 .ulgen-pp-types button[aria-pressed='true'] { border-color: var(--vela-accent); color: var(--vela-fg-bright); }
-.ulgen-pp-sides button[data-side='buy'][aria-pressed='true'] { background: var(--vela-up); border-color: var(--vela-up); color: #fff; }
-.ulgen-pp-sides button[data-side='sell'][aria-pressed='true'] { background: var(--vela-down); border-color: var(--vela-down); color: #fff; }
+/* The side reads from a coloured outline and text, never a filled slab. */
+.ulgen-pp-sides button[data-side='buy'][aria-pressed='true'] { background: color-mix(in srgb, var(--vela-up) 10%, transparent); border-color: var(--vela-up); color: var(--vela-up); }
+.ulgen-pp-sides button[data-side='sell'][aria-pressed='true'] { background: color-mix(in srgb, var(--vela-down) 10%, transparent); border-color: var(--vela-down); color: var(--vela-down); }
 .ulgen-pp-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ulgen-pp-field > span { color: var(--vela-fg-muted); font-size: 11px; }
 .ulgen-pp-field input, .ulgen-pp-field select {
@@ -31,9 +32,11 @@
 .ulgen-pp-hint { color: var(--vela-fg-muted); font-size: 10.5px; min-height: 1em; }
 .ulgen-pp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ulgen-pp-check { display: flex; align-items: center; gap: 6px; color: var(--vela-fg-muted); cursor: pointer; }
-.ulgen-pp-submit { padding: 9px; border: 0; border-radius: 6px; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-.ulgen-pp-submit[data-side='buy'] { background: var(--vela-up); }
-.ulgen-pp-submit[data-side='sell'] { background: var(--vela-down); }
+.ulgen-pp-submit { padding: 9px; border: 1px solid; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; transition: background .12s; }
+.ulgen-pp-submit[data-side='buy'] { border-color: var(--vela-up); color: var(--vela-up); background: color-mix(in srgb, var(--vela-up) 12%, transparent); }
+.ulgen-pp-submit[data-side='sell'] { border-color: var(--vela-down); color: var(--vela-down); background: color-mix(in srgb, var(--vela-down) 12%, transparent); }
+.ulgen-pp-submit[data-side='buy']:hover { background: color-mix(in srgb, var(--vela-up) 22%, transparent); }
+.ulgen-pp-submit[data-side='sell']:hover { background: color-mix(in srgb, var(--vela-down) 22%, transparent); }
 .ulgen-pp-submit:disabled { opacity: 0.6; cursor: progress; }
 .ulgen-pp-list { flex: 1; min-height: 120px; }
 .ulgen-pp-row { padding: 8px 10px; border-bottom: 1px solid var(--vela-border); cursor: pointer; }
