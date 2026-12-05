@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { bindText } from '../../i18n/dom.ts';
+import { numberInput, readNumber } from '../../ui/number-input.ts';
 import { M } from '../../i18n/messages.ts';
 import { onLangChange, t } from '../../i18n/t.ts';
 import type { SymbolMeta } from '@ulgen/exchanges';
@@ -29,7 +30,7 @@ export class OrderFlowView {
   private readonly deps: OrderFlowDeps;
   private readonly root = document.createElement('div');
   private readonly groupSelect = document.createElement('select');
-  private readonly minInput = document.createElement('input');
+  private readonly minInput = numberInput();
   private readonly dom: CanvasSurface;
   private readonly tapeSurface: CanvasSurface;
   private readonly tape = new TapeBuffer();
@@ -69,9 +70,6 @@ export class OrderFlowView {
     const filterText = document.createElement('span');
     filterText.dataset.t = 'bookMin';
     filter.append(filterText);
-    this.minInput.type = 'number';
-    this.minInput.min = '0';
-    this.minInput.step = '1000';
     this.minInput.placeholder = '0';
     this.minInput.dataset.tAria = 'bookMinLabel';
     filter.append(this.minInput);
@@ -98,7 +96,7 @@ export class OrderFlowView {
       this.sync();
     });
     this.minInput.addEventListener('input', () => {
-      const v = Number(this.minInput.value);
+      const v = readNumber(this.minInput.value);
       this.minNotional = Number.isFinite(v) && v > 0 ? v : 0;
       this.tapeSurface.requestDraw();
     });

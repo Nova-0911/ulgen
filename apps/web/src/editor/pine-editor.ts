@@ -36,17 +36,18 @@ const MIN_HEIGHT = 140;
 const DEFAULT_HEIGHT = 300;
 const SAVE_DEBOUNCE_MS = 400;
 
+/** Colours are CSS variables (index.css), so the code follows the dark and light themes. */
 const pineHighlight = HighlightStyle.define([
-  { tag: t.keyword, color: '#c792ea' },
-  { tag: [t.typeName, t.namespace], color: '#82aaff' },
-  { tag: [t.atom, t.bool, t.number], color: '#f78c6c' },
-  { tag: t.string, color: '#c3e88d' },
-  { tag: t.comment, color: '#6b7280', fontStyle: 'italic' },
-  { tag: t.meta, color: '#7f8ea3' },
-  { tag: [t.function(t.propertyName), t.function(t.variableName), t.standard(t.function(t.variableName))], color: '#ffcb6b' },
-  { tag: t.standard(t.variableName), color: '#89ddff' },
-  { tag: t.propertyName, color: '#b2ccd6' },
-  { tag: t.operator, color: '#89ddff' },
+  { tag: t.keyword, color: 'var(--ulgen-code-keyword)' },
+  { tag: [t.typeName, t.namespace], color: 'var(--ulgen-code-type)' },
+  { tag: [t.atom, t.bool, t.number], color: 'var(--ulgen-code-number)' },
+  { tag: t.string, color: 'var(--ulgen-code-string)' },
+  { tag: t.comment, color: 'var(--ulgen-code-comment)', fontStyle: 'italic' },
+  { tag: t.meta, color: 'var(--ulgen-code-meta)' },
+  { tag: [t.function(t.propertyName), t.function(t.variableName), t.standard(t.function(t.variableName))], color: 'var(--ulgen-code-function)' },
+  { tag: t.standard(t.variableName), color: 'var(--ulgen-code-builtin)' },
+  { tag: t.propertyName, color: 'var(--ulgen-code-property)' },
+  { tag: t.operator, color: 'var(--ulgen-code-builtin)' },
 ]);
 
 const editorTheme = EditorView.theme(
@@ -136,11 +137,11 @@ export class PineEditor {
     const spacer = document.createElement('span');
     spacer.style.flex = '1';
     bar.append(this.picker, this.nameInput, del, spacer, this.status, this.applyBtn, close);
-    this.offText = bindText(this.el);
 
     const body = document.createElement('div');
     body.className = 'ulgen-pe-body';
     this.el.append(resize, bar, body);
+    this.offText = bindText(this.el);
 
     this.view = new EditorView({
       parent: body,

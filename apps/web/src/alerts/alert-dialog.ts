@@ -16,6 +16,7 @@ import { Dialog } from '@luxalgo/vela/ui';
 import type { TickerBoard } from '../feed/tickers.ts';
 import { EXPIRY_CHOICES, describeRule, labels, suggestCondition } from './describe.ts';
 import { M } from '../i18n/messages.ts';
+import { numberInput, readNumber } from '../ui/number-input.ts';
 import { t } from '../i18n/t.ts';
 import { playSound, requestNotifications } from './deliver.ts';
 import { newAlertId, useAlerts } from './store.ts';
@@ -72,10 +73,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   symbol.autocomplete = 'off';
   const text = labels();
   const condition = select<AlertCondition>(ALERT_CONDITIONS, (c) => text.condition[c], edit?.condition ?? 'crosses');
-  const price = document.createElement('input');
-  price.type = 'number';
-  price.step = 'any';
-  price.min = '0';
+  const price = numberInput();
   const startPrice = edit?.price ?? init.price;
   if (startPrice !== undefined) price.value = String(startPrice);
   const frequency = select<AlertFrequency>(ALERT_FREQUENCIES, (f) => text.frequency[f], edit?.frequency ?? 'once');
@@ -115,7 +113,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
 
   const ticker = (): string => symbol.value.trim().toUpperCase();
   const updatePlaceholder = (): void => {
-    const p = Number(price.value);
+    const p = readNumber(price.value);
     message.placeholder = Number.isFinite(p) && p > 0
       ? describeRule({ symbol: ticker(), condition: condition.value as AlertCondition, price: p }, meta.get(ticker())?.priceDecimals)
       : t(M.dialogMessageOptional);
@@ -130,7 +128,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   };
   /** Above the last price ⇒ crossing up, below ⇒ crossing down, until the user picks. */
   function suggest(last: number | undefined): void {
-    if (!conditionTouched) condition.value = suggestCondition(Number(price.value), last);
+    if (!conditionTouched) condition.value = suggestCondition(readNumber(price.value), last);
   }
   const watchSymbol = (): void => {
     release?.();
@@ -173,7 +171,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
       id: edit?.id ?? newAlertId(),
       symbol: s,
       condition: condition.value,
-      price: Number(price.value),
+      price: readNumber(price.value),
       frequency: frequency.value,
       barTimeframe: barTf.value,
       ...(expiresAt !== undefined ? { expiresAt } : {}),

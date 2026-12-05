@@ -5,6 +5,30 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: #0b0e12; color: #d6dbe3; }
 html[data-theme='light'] body { background: #ffffff; color: #131722; }
 
+/* Pine editor syntax colours (editor/pine-editor.ts), per theme. */
+:root {
+  --ulgen-code-keyword: #c792ea;
+  --ulgen-code-type: #82aaff;
+  --ulgen-code-number: #f78c6c;
+  --ulgen-code-string: #c3e88d;
+  --ulgen-code-comment: #6b7280;
+  --ulgen-code-meta: #7f8ea3;
+  --ulgen-code-function: #ffcb6b;
+  --ulgen-code-builtin: #89ddff;
+  --ulgen-code-property: #b2ccd6;
+}
+html[data-theme='light'] {
+  --ulgen-code-keyword: #8b3fbf;
+  --ulgen-code-type: #2f5fbf;
+  --ulgen-code-number: #c2511f;
+  --ulgen-code-string: #3d7a1f;
+  --ulgen-code-comment: #8a8f98;
+  --ulgen-code-meta: #6b7686;
+  --ulgen-code-function: #a65d00;
+  --ulgen-code-builtin: #0b7a99;
+  --ulgen-code-property: #4a5a6a;
+}
+
 /* Status strip under Vela's bottom bar (shell/workspace.ts). */
 .ulgen-status {
   display: flex;
