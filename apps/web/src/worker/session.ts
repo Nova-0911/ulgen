@@ -171,6 +171,10 @@ export class SymbolSession {
   /** The store is contiguous up to the live stream (after a cache catch-up, later than headReady). */
   private caughtUp = deferred();
   private backfillDone = deferred();
+  /** A second timeframe was asked for: the trade backfill runs (it is skipped until then). */
+  private secondsWanted = false;
+  /** The current epoch's backfill, waiting for a second timeframe. */
+  private deferredBackfill: (() => void) | undefined;
   /** True from a cache restore until its hole to the present is filled: emission is held. */
   private catchingUp = false;
   /** While catching up: the newest trade time the store is confirmed to. */
@@ -230,11 +234,12 @@ export class SymbolSession {
    * now, without waiting for the backfill; the chart pages back with `loadRange`.
    */
   async load(reqId: number, tf: Timeframe, immediate: boolean): Promise<void> {
+    if (isSecondTimeframe(tf)) this.wantSeconds();
     const epoch = this.epoch;
     await this.headReady.promise;
     if (epoch !== this.epoch || this.stopped) return this.fail(reqId, 'reseeded');
 
-    if (!immediate && !this.backfillDone.done) {
+    if (!immediate && this.secondsWanted && !this.backfillDone.done) {
       await this.waitFor(this.backfillDone.promise, this.cfg.loadWaitMs);
     }
     if (!isSecondTimeframe(tf)) await this.ensureKlinesCover(tf);
@@ -247,6 +252,7 @@ export class SymbolSession {
 
   async loadRange(reqId: number, tf: Timeframe, to: number | undefined, limit: number | undefined): Promise<void> {
     if (isSecondTimeframe(tf)) {
+      this.wantSeconds();
       // Second history lives in memory (deeper history: IndexedDB / the 1s archive later).
       // Answer once the backfill is done; the next call then gets an empty answer, which
       // tells the chart the history begins here.
@@ -268,6 +274,7 @@ export class SymbolSession {
   }
 
   subscribe(subId: number, tf: Timeframe): void {
+    if (isSecondTimeframe(tf)) this.wantSeconds();
     this.subs.set(subId, tf);
     void this.caughtUp.promise.then(() => {
       if (!this.subs.has(subId)) return;
@@ -351,6 +358,44 @@ export class SymbolSession {
         return;
       }
       const sample = restored?.trades ?? head.trades;
+      if (!this.secondsWanted) {
+        // Only second charts need the trade history behind the head page; candles of 1m
+        // and up come from klines. Wait for one: a busy market's backfill is ~50 pages of
+        // weight 20, half of Binance's per-minute budget for every page load.
+        this.deferredBackfill = () => void this.backfill(epoch, newest, sample);
+        this.refreshHybrid();
+        void this.caughtUp.promise.then(() => this.prefetchKlines(epoch));
+        return;
+      }
+      await this.backfill(epoch, newest, sample);
+    } catch (err) {
+      if (epoch !== this.epoch) return;
+      if (restored && this.catchingUp) {
+        // The cache was shown but its hole could not be filled: start over from the network.
+        this.reseed(`cache catch-up failed: ${String(err)}`);
+        return;
+      }
+      this.d.logger.warn('seed failed; continuing with what is loaded', String(err));
+      this.headReady.resolve();
+      this.caughtUp.resolve();
+      this.finishBackfill(epoch);
+    }
+  }
+
+  /** A second timeframe was asked for: seed its history (once per session). */
+  private wantSeconds(): void {
+    if (this.secondsWanted) return;
+    this.secondsWanted = true;
+    const run = this.deferredBackfill;
+    this.deferredBackfill = undefined;
+    run?.();
+  }
+
+  /** Trades back to `seedMs` before the newest, by id in parallel; then backfillDone. */
+  private async backfill(epoch: number, newest: Trade, sample: readonly Trade[]): Promise<void> {
+    try {
+      const oldest = this.oldest;
+      if (!oldest || epoch !== this.epoch) return this.finishBackfill(epoch);
       const spanS = Math.max(0.001, (sample.at(-1)!.time - sample[0]!.time) / 1000);
       const res = await backfillById({
         headFirstId: oldest.id,
@@ -371,14 +416,7 @@ export class SymbolSession {
       this.d.logger.info('seed backfill done', { pages: res.pages, reachedTarget: res.reachedTarget, trades: this.trades.size });
     } catch (err) {
       if (epoch !== this.epoch) return;
-      if (restored && this.catchingUp) {
-        // The cache was shown but its hole could not be filled: start over from the network.
-        this.reseed(`cache catch-up failed: ${String(err)}`);
-        return;
-      }
-      this.d.logger.warn('seed failed; continuing with what is loaded', String(err));
-      this.headReady.resolve();
-      this.caughtUp.resolve();
+      this.d.logger.warn('seed backfill failed; continuing with what is loaded', String(err));
     }
     this.finishBackfill(epoch);
   }
@@ -504,7 +542,7 @@ export class SymbolSession {
     if (epoch !== this.epoch) return;
     this.backfillDone.resolve();
     this.refreshHybrid();
-    void this.caughtUp.promise.then(() => this.prefetchKlines(epoch));
+    void this.caughtUp.promise.then(() => this.prefetchKlines(epoch)); // skips what is already fetched
   }
 
   private reseed(reason: string): void {
@@ -522,6 +560,7 @@ export class SymbolSession {
     this.confirmedTo = Number.POSITIVE_INFINITY;
     this.headReady = deferred();
     this.caughtUp = deferred();
+    this.deferredBackfill = undefined;
     const waiting = this.backfillDone;
     this.backfillDone = deferred();
     waiting.resolve(); // loadRange calls waiting on the old epoch see it changed and fail

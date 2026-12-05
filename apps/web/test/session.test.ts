@@ -51,7 +51,9 @@ class FakeAdapter implements ExchangeAdapter {
   holdPages(): void {
     this.pageGate = new Promise((r) => (this.releasePages = r));
   }
+  pageCalls = 0;
   async tradesFromId(_s: string, fromId: number): Promise<TradeBatch> {
+    this.pageCalls++;
     await this.pageGate;
     return { trades: this.all.slice(fromId, fromId + PAGE), qtyDecimals: 1, complete: true };
   }
@@ -265,17 +267,38 @@ describe('SymbolSession: tape', () => {
 });
 
 describe('SymbolSession: 1m', () => {
-  it('uses klines before the trade-confirmed range and trade bars after it', async () => {
+  const kl = (t: number): Bar => ({ time: t, open: 1, high: 1, low: 1, close: 1, volume: 999, buyVolume: 0, sellVolume: 999, trades: 1 });
+  const minutes = [T0 - 120_000, T0 - 60_000, T0, T0 + 60_000, T0 + 120_000, T0 + 180_000, T0 + 240_000];
+
+  it('fetches no trade backfill while only 1m and up are shown (klines carry the history)', async () => {
     const all = market(3_000); // 300 s
     const { out, s, adapter } = setup(all, 180_000);
-    const kl = (t: number): Bar => ({ time: t, open: 1, high: 1, low: 1, close: 1, volume: 999, buyVolume: 0, sellVolume: 999, trades: 1 });
-    adapter.klines = [T0 - 120_000, T0 - 60_000, T0, T0 + 60_000, T0 + 120_000, T0 + 180_000, T0 + 240_000].map(kl);
+    adapter.klines = minutes.map(kl);
     s.start();
     await s.load(1, '1m' as Timeframe, false);
+    await settle();
     const loaded = ofType(out, 'loaded').find((m) => m.reqId === 1)!.bars;
+    expect(times(loaded)).toEqual(minutes);
+    expect(Array.from(loaded.volume).slice(0, -1)).toEqual([999, 999, 999, 999, 999, 999]);
+    expect(adapter.pageCalls).toBe(0);
+
+    // A second chart asks: the backfill runs now, once.
+    await s.load(2, '1s' as Timeframe, true);
+    await settle();
+    expect(adapter.pageCalls).toBeGreaterThan(0);
+  });
+
+  it('uses klines before the trade-confirmed range and trade bars after it, once seconds are seeded', async () => {
+    const all = market(3_000); // 300 s
+    const { out, s, adapter } = setup(all, 180_000);
+    adapter.klines = minutes.map(kl);
+    s.start();
+    await s.load(1, '1s' as Timeframe, true);
+    await s.load(2, '1m' as Timeframe, false);
+    const loaded = ofType(out, 'loaded').find((m) => m.reqId === 2)!.bars;
     // Target 299.9 s − 180 s = 119.9 s; the backfill page that crosses it starts at 110 s,
     // so the minute at 120 s is complete from trades and older minutes come from klines.
-    expect(times(loaded)).toEqual([T0 - 120_000, T0 - 60_000, T0, T0 + 60_000, T0 + 120_000, T0 + 180_000, T0 + 240_000]);
+    expect(times(loaded)).toEqual(minutes);
     expect(Array.from(loaded.volume)).toEqual([999, 999, 999, 999, 300, 300, 300]);
   });
 });
