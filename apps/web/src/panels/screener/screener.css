@@ -31,7 +31,7 @@
 .ulgen-scr-head button:hover, .ulgen-scr-head button[aria-sort='ascending'], .ulgen-scr-head button[aria-sort='descending'] { color: var(--vela-fg-bright); }
 .ulgen-scr-row { height: 30px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .ulgen-scr-row:hover { background: var(--vela-hover); }
-.ulgen-scr-row[data-active] { background: color-mix(in srgb, var(--vela-accent) 14%, transparent); box-shadow: inset 2px 0 var(--vela-accent); }
+.ulgen-scr-row[data-active] { background: var(--vela-selected-bg); box-shadow: inset 2px 0 var(--vela-fg-bright); }
 .ulgen-scr-row > span { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vela-fg-bright); }
 .ulgen-scr-row > .ulgen-scr-sym { display: flex; align-items: center; gap: 6px; text-align: left; font-weight: 600; }
 .ulgen-scr-row [data-dir='up'] { color: var(--vela-up); }

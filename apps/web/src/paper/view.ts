@@ -13,6 +13,7 @@ import { formatPrice } from '../panels/watchlist/format.ts';
 import type { PaperClient } from './client.ts';
 import { replayActive } from '../replay/strip.ts';
 import type { PaperFailure } from '../worker/paper.ts';
+import '../panels/market/market.css'; // the shared panel tabs (.ulgen-mk-tabs)
 import './paper.css';
 
 const LEVERAGES = [1, 2, 3, 5, 10, 20, 25, 50, 75, 100, 125] as const;

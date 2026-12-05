@@ -14,8 +14,19 @@ const painted = new Promise<void>((resolve) => {
   open = resolve;
 });
 
+/** The boot screen (index.html) fades out and is removed. */
+function hideBoot(): void {
+  const boot = document.getElementById('boot');
+  if (!boot) return;
+  boot.classList.add('gone');
+  setTimeout(() => boot.remove(), 300);
+}
+// Never hold the screen: without candles (offline), the app shows after the gate's wait.
+setTimeout(hideBoot, GATE_TIMEOUT_MS);
+
 /** Called once the first candles are on screen. */
 export function markFirstPaint(): void {
+  hideBoot();
   open();
 }
 
