@@ -15,6 +15,7 @@ import { PAPER_PANEL, registerPaper } from '../paper/register.ts';
 import { registerReplay } from '../replay/register.ts';
 import { registerFlowIndicators } from '../flow/indicators.ts';
 import { registerFootprint } from '../footprint/register.ts';
+import { registerScreener } from '../panels/screener/register.ts';
 import { applyOpenTarget, takeOpenTarget } from './deep-link.ts';
 import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
@@ -52,6 +53,7 @@ function registerContributions(): void {
   registerOrderFlow();
   registerAlerts();
   registerMarketPanels();
+  registerScreener();
   registerPaper();
   registerReplay();
   registerFlowIndicators();

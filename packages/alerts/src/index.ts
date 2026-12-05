@@ -51,3 +51,4 @@ export {
 export { IndicatorAlertEngine, seriesKey, type IndicatorEngineDeps, type IndicatorEvent } from './indicator-engine.ts';
 export { MAX_HISTORY_BARS, buildIndicator, type IndicatorCalc, type Ohlc, type Reading } from './indicators/build.ts';
 export { AlertEngine, TRADE_FRESH_MS, type AlertEngineDeps, type AlertEvent } from './engine.ts';
+export { RATINGS, TECHNICALS_MIN_BARS, lastReading, rate, technicals, type Rating, type Technicals, type Votes } from './technicals.ts';

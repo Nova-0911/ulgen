@@ -16,6 +16,7 @@ import { Collector } from './collector/collector.ts';
 import { createDb, migrate } from './db.ts';
 import { FOREKS, NewsPoller } from './news/poller.ts';
 import { NewsStore } from './news/store.ts';
+import { ScreenerService } from './screener/service.ts';
 
 /** Migrations sit next to the code: apps/server/migrations, or beside the bundle in the image. */
 const MIGRATIONS = process.env.MIGRATIONS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
@@ -61,9 +62,19 @@ async function main(): Promise<void> {
     onTrade: (symbol, trade) => service.onTrade(symbol, trade),
   });
 
+  const screener = new ScreenerService({
+    sources: {
+      tickers: () => binance.rest.tickers24h(),
+      marks: () => binance.rest.premiumIndexAll(),
+      hourly: (symbol, limit) => binance.fetchKlines(symbol, '1h', { limit }),
+    },
+    logger,
+  });
+
   app = buildApp({
     config,
     db,
+    screener,
     bars: {
       status: (symbol) => (config.COLLECTOR ? collector?.status(symbol) : undefined),
       range: (symbol, from, to) => bars.range(symbol, from, to),
@@ -81,6 +92,7 @@ async function main(): Promise<void> {
   await service.load();
   if (config.COLLECTOR) collector.setSymbols(new Set([...DEFAULT_WATCHLIST, ...service.symbols()]));
   await app.listen({ host: config.HOST, port: config.PORT });
+  screener.start();
   let news: NewsPoller | undefined;
   if (config.NEWS_FOREKS) {
     const newsStore = new NewsStore(db);
@@ -95,6 +107,7 @@ async function main(): Promise<void> {
     app.log.info(`${signal}: shutting down`);
     await app.close();
     news?.stop();
+    screener.stop();
     service.stop();
     await collector.stop();
     await notifier?.idle();

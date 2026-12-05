@@ -143,3 +143,18 @@ describe('fillGap', () => {
     expect(res.complete).toBe(false);
   });
 });
+
+describe('BinanceRest.premiumIndexAll', () => {
+  it('reads every row and skips malformed ones', async () => {
+    const { http } = fakeHttp({
+      '/fapi/v1/premiumIndex': () => ({
+        body: [
+          { symbol: 'BTCUSDT', markPrice: '43000.5', indexPrice: '43001.0', estimatedSettlePrice: '43000.0', lastFundingRate: '-0.00012000', interestRate: '0.0001', nextFundingTime: 1_800_000, time: 1_700_000 },
+          { symbol: 'ODD', markPrice: '', indexPrice: '1', lastFundingRate: '0', nextFundingTime: 0, time: 0 },
+        ],
+      }),
+    });
+    const rows = await new BinanceRest(http, new FakeRuntime()).premiumIndexAll();
+    expect(rows).toEqual([{ symbol: 'BTCUSDT', mark: 43000.5, index: 43001, fundingRate: -0.00012, nextFundingTime: 1_800_000, eventTime: 1_700_000 }]);
+  });
+});

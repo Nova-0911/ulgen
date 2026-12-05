@@ -2,7 +2,7 @@
 
 import { type Bar, type Trade, addUnits, decimalsOf, fromUnits, toUnits } from '@ulgen/core';
 import type { z } from 'zod';
-import type { ClockSample, OpenInterest, Ticker } from '../adapter.ts';
+import type { ClockSample, MarkPrice, OpenInterest, Ticker } from '../adapter.ts';
 import type { HttpGet, Runtime } from '../transport.ts';
 import {
   type RestAggTrade,
@@ -15,6 +15,8 @@ import {
   restDepthSchema,
   serverTimeSchema,
   openInterestSchema,
+  premiumIndexAllSchema,
+  premiumIndexRowSchema,
   allTickers24hSchema,
   ticker24hSchema,
   tickers24hSchema,
@@ -193,6 +195,19 @@ export class BinanceRest {
   /** Every symbol's rolling 24h ticker (weight 40): the market movers. */
   async tickers24h(): Promise<Ticker[]> {
     return (await this.get('/fapi/v1/ticker/24hr', allTickers24hSchema)).map(toTicker);
+  }
+
+  /** Mark price, index and funding of every contract (weight 10). Malformed rows are skipped. */
+  async premiumIndexAll(): Promise<MarkPrice[]> {
+    const rows = await this.get('/fapi/v1/premiumIndex', premiumIndexAllSchema);
+    const out: MarkPrice[] = [];
+    for (const row of rows) {
+      const r = premiumIndexRowSchema.safeParse(row);
+      if (!r.success) continue;
+      const p = r.data;
+      out.push({ symbol: p.symbol, mark: Number(p.markPrice), index: Number(p.indexPrice), fundingRate: Number(p.lastFundingRate), nextFundingTime: p.nextFundingTime, eventTime: p.time });
+    }
+    return out;
   }
 
   /** One contract's current open interest, in base units (weight 1). */

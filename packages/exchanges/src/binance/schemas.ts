@@ -156,6 +156,18 @@ export type WsMarkPrice = z.infer<typeof wsMarkPriceSchema>;
 /** GET /fapi/v1/openInterest?symbol=X (weight 1). */
 export const openInterestSchema = z.object({ symbol: z.string(), openInterest: decimal, time: int });
 
+/** One row of GET /fapi/v1/premiumIndex without a symbol (weight 10; checked live 2026-12-06). */
+export const premiumIndexRowSchema = z.object({
+  symbol: z.string(),
+  markPrice: decimal,
+  indexPrice: decimal,
+  lastFundingRate: signedDecimal,
+  nextFundingTime: int,
+  time: int,
+});
+/** The all-symbol answer: rows are checked one by one, so one odd contract cannot sink the rest. */
+export const premiumIndexAllSchema = z.array(z.unknown());
+
 /** One [price, quantity] level, both decimal strings. */
 const levelSchema = z.tuple([decimal, decimal]);
 

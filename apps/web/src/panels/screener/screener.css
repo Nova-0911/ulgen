@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The screener side panel. Colours come from Vela's theme variables. */
+.ulgen-scr { display: flex; flex-direction: column; height: 100%; font-size: 12px; color: var(--vela-fg); }
+.ulgen-scr-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--vela-border); }
+.ulgen-scr select, .ulgen-scr input {
+  height: 26px; padding: 0 6px; border: 1px solid var(--vela-border); border-radius: 6px;
+  background: var(--vela-bg); color: var(--vela-fg-bright); font: inherit;
+}
+.ulgen-scr-preset { flex: 1; min-width: 0; }
+.ulgen-scr-count { color: var(--vela-fg-muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ulgen-scr-filters { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--vela-border); }
+.ulgen-scr-filters[hidden] { display: none; }
+.ulgen-scr-filter { display: grid; grid-template-columns: minmax(0, 1fr) 56px 72px 24px; gap: 6px; }
+.ulgen-scr-x, .ulgen-scr-add {
+  border: 0; border-radius: 6px; background: transparent; color: var(--vela-fg-muted); font: inherit; cursor: pointer;
+}
+.ulgen-scr-x:hover, .ulgen-scr-add:hover:not(:disabled) { background: var(--vela-hover); color: var(--vela-fg-bright); }
+.ulgen-scr-add { align-self: flex-start; padding: 4px 8px; font-weight: 600; color: var(--vela-accent); }
+.ulgen-scr-add:disabled { opacity: 0.5; cursor: default; }
+.ulgen-scr-table { flex: 1; overflow: auto; }
+.ulgen-scr-grid {
+  display: grid; align-items: center; gap: 8px; padding: 0 10px; min-width: 660px;
+  grid-template-columns: minmax(100px, 1.3fr) minmax(76px, 1fr) repeat(6, minmax(54px, 1fr)) 72px;
+}
+.ulgen-scr-head { position: sticky; top: 0; z-index: 1; height: 28px; background: var(--vela-bg); border-bottom: 1px solid var(--vela-border); }
+.ulgen-scr-head button {
+  padding: 0; border: 0; background: transparent; color: var(--vela-fg-muted); font: inherit; font-size: 11px;
+  text-align: right; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ulgen-scr-head button:first-child { text-align: left; }
+.ulgen-scr-head button:hover, .ulgen-scr-head button[aria-sort='ascending'], .ulgen-scr-head button[aria-sort='descending'] { color: var(--vela-fg-bright); }
+.ulgen-scr-row { height: 30px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.ulgen-scr-row:hover { background: var(--vela-hover); }
+.ulgen-scr-row[data-active] { background: color-mix(in srgb, var(--vela-accent) 14%, transparent); box-shadow: inset 2px 0 var(--vela-accent); }
+.ulgen-scr-row > span { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vela-fg-bright); }
+.ulgen-scr-row > .ulgen-scr-sym { display: flex; align-items: center; gap: 6px; text-align: left; font-weight: 600; }
+.ulgen-scr-row [data-dir='up'] { color: var(--vela-up); }
+.ulgen-scr-row [data-dir='down'] { color: var(--vela-down); }
+.ulgen-scr-row [data-dir='flat'] { color: var(--vela-fg); }
+.ulgen-scr-rating { font-weight: 600; font-size: 11px; }
+.ulgen-scr-rating[data-rating='buy'], .ulgen-scr-rating[data-rating='strong-buy'] { color: var(--vela-up) !important; }
+.ulgen-scr-rating[data-rating='sell'], .ulgen-scr-rating[data-rating='strong-sell'] { color: var(--vela-down) !important; }
+.ulgen-scr-rating[data-rating='neutral'] { color: var(--vela-fg-muted) !important; }
