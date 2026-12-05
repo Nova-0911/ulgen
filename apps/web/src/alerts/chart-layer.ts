@@ -66,12 +66,15 @@ export function registerAlertLines(): void {
           const w = coords.width;
           g.font = '11px system-ui, sans-serif';
           g.textBaseline = 'middle';
+          // Monochrome, like the rest: white lines on the dark chart, black on the light one.
+          const light = document.documentElement.dataset.theme === 'light';
+          const ink = light ? BRAND.colors.lightAccent : BRAND.colors.accent;
           for (const a of alerts) {
             const y = Math.round(coords.priceToY(a.price, scale, bounds)) + 0.5;
             if (!Number.isFinite(y) || y < bounds.top || y > bounds.top + bounds.height) continue;
             const label = `🔔 ${formatPrice(a.price, decimals(a.symbol))}`;
             const tw = g.measureText(label).width + 10;
-            g.strokeStyle = BRAND.colors.accent;
+            g.strokeStyle = ink;
             g.globalAlpha = 0.85;
             g.lineWidth = 1;
             g.setLineDash([4, 4]);
@@ -81,11 +84,11 @@ export function registerAlertLines(): void {
             g.stroke();
             g.setLineDash([]);
             g.globalAlpha = 1;
-            g.fillStyle = BRAND.colors.accent;
+            g.fillStyle = ink;
             g.beginPath();
             g.roundRect(w - tw - 4, y - 8, tw, 16, 3);
             g.fill();
-            g.fillStyle = '#111';
+            g.fillStyle = light ? '#ffffff' : '#000000';
             g.fillText(label, w - tw + 1, y);
           }
         },
