@@ -68,7 +68,7 @@ const L = {
     <div class="login-art-txt">
       <p class="login-pitch">{L.pitch}</p>
       <ul>
-        {L.points.map(([ic, txt]) => <li><span set:html={icon(ic as 'bell', 20)} />{txt}</li>)}
+        {L.points.map(([, txt]) => <li>{txt}</li>)}
       </ul>
     </div>
   </div>
