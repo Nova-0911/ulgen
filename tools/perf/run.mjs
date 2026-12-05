@@ -124,7 +124,8 @@ try {
   const reload = [];
   if (!liveOnly) {
     await waitForWeight();
-    const ctx = await browser.newContext();
+    // --sw block: the same reloads without our service worker (A/B its cost).
+    const ctx = await browser.newContext({ serviceWorkers: args.sw === 'block' ? 'block' : 'allow' });
     const page = await ctx.newPage();
     await page.goto(url);
     await measure(page);

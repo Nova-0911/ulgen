@@ -296,6 +296,7 @@ export const TR: Readonly<Record<string, string>> = {
   'ulgen.screener.empty': 'Eşleşen piyasa yok.',
   'ulgen.screener.offline': 'Tarayıcı sunucumuza ihtiyaç duyar; şu an ulaşılamıyor.',
   'ulgen.screener.note': 'Binance USDⓈ-M vadesiz kontratlar. Fiyat ve fonlama 30 sn’de bir yenilenir; saatlik sütunlar yaklaşık altı dakikada tüm piyasayı dolaşır.',
+  'ulgen.pwa.install': 'Uygulamayı yükle',
   'ulgen.movers.title': 'Piyasa hareketleri',
   'ulgen.movers.gainers': 'Yükselenler',
   'ulgen.movers.losers': 'Düşenler',

@@ -19,7 +19,7 @@ export const symbolPath = (lang: Lang, symbol: string): string => (lang === 'tr'
  *  checkout without apps/site/.env (a fresh clone, a worktree) still links the dev app. */
 export const CHART_URL = import.meta.env.PUBLIC_CHART_URL ?? (import.meta.env.DEV ? 'http://localhost:5173/' : '/chart/');
 /** What a chart link can open beside the chart (the app's `?open=`). */
-export type ChartPanel = 'watchlist' | 'orderflow' | 'paper' | 'alerts' | 'movers' | 'news' | 'pine';
+export type ChartPanel = 'watchlist' | 'orderflow' | 'paper' | 'alerts' | 'movers' | 'news' | 'pine' | 'screener';
 export const chartLink = (symbol?: string, open?: ChartPanel): string => {
   const q = new URLSearchParams();
   if (symbol) q.set('symbol', symbol);

@@ -7,6 +7,7 @@ import { MOVERS_PANEL, NEWS_PANEL } from '../panels/market/register.ts';
 import { ORDERFLOW_PANEL } from '../panels/orderflow/register.ts';
 import { WATCHLIST_PANEL } from '../panels/watchlist/register.ts';
 import { PAPER_PANEL } from '../paper/register.ts';
+import { SCREENER_PANEL } from '../panels/screener/register.ts';
 
 /**
  * `?open=<target>` links from the site: the chart opens with that panel (or the Pine
@@ -20,6 +21,7 @@ export const OPEN_TARGETS = {
   alerts: ALERTS_PANEL,
   movers: MOVERS_PANEL,
   news: NEWS_PANEL,
+  screener: SCREENER_PANEL,
   pine: 'pine',
 } as const;
 

@@ -33,6 +33,7 @@ import { markFirstPaint } from '../startup.ts';
 import { registerPinePersistence } from '../layouts/pine-persistence.ts';
 import { LAYOUT_ACTION, bindLayouts, registerLayoutMenu } from '../layouts/menu.ts';
 import { ACCOUNT_ACTION, bindAccount, registerAccount } from '../account/register.ts';
+import { INSTALL_ACTION, bindInstall, registerInstall } from '../pwa/register.ts';
 
 let registered = false;
 
@@ -61,6 +62,7 @@ function registerContributions(): void {
   registerAppMenu('ulgen-logo');
   registerLayoutMenu();
   registerAccount();
+  registerInstall();
   // Status strip under the bottom bar: latency meter + connection state.
   registerWidgetAttachment({
     id: 'ulgen.status',
@@ -184,7 +186,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     topbar: {
       left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, CREATE_ALERT_ACTION, 'undo-redo', 'actions'],
       // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.
-      right: [LAYOUT_ACTION, 'actions', 'screenshot', SETTINGS_ACTION, 'fullscreen', ACCOUNT_ACTION],
+      right: [LAYOUT_ACTION, 'actions', 'screenshot', SETTINGS_ACTION, 'fullscreen', INSTALL_ACTION, ACCOUNT_ACTION],
     },
     // The open layout (charts, drawings, indicators, settings) and the preferences all
     // layouts share. Synchronous, so it is restored before the first paint.
@@ -197,6 +199,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const offAlertKey = bindAlerts(ws, alertsContext);
   const offLayouts = bindLayouts(ws);
   const offAccount = bindAccount(ws);
+  const offInstall = bindInstall(ws);
 
   // First pixels of candles: Vela's load:end with bars (ready() may resolve later).
   const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
@@ -232,6 +235,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     offAlertKey();
     offLayouts();
     offAccount();
+    offInstall();
     offAppMenu();
     destroy();
   };

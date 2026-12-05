@@ -303,6 +303,7 @@ export const M = {
   scrEmpty: msg('ulgen.screener.empty', 'No market matches.'),
   scrOffline: msg('ulgen.screener.offline', 'The screener needs our server, which is not reachable.'),
   scrNote: msg('ulgen.screener.note', 'Binance USDⓈ-M perpetuals. Prices and funding refresh every 30 s; hourly columns cycle through the market in about six minutes.'),
+  pwaInstall: msg('ulgen.pwa.install', 'Install app'),
   moversTitle: msg('ulgen.movers.title', 'Market movers'),
   moversGainers: msg('ulgen.movers.gainers', 'Gainers'),
   moversLosers: msg('ulgen.movers.losers', 'Losers'),
