@@ -1,0 +1,96 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BRAND } from '@ulgen/core';
+import { chartLink, type Lang } from '../lib/i18n.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = lang === 'tr';
+
+const C = tr
+  ? {
+      eyebrow: 'Hakkımızda',
+      title: 'Grafik herkesin hakkı.',
+      lead: 'Ulgen, kripto trader’lar için açık kaynaklı ve ücretsiz bir grafik terminali. Saniye mumları, emir akışı, sunucuda çalışan alarmlar, kâğıt işlem: başka yerlerde ücretli paketlerin arkasında duran araçlar burada herkese açık.',
+      nameH: 'Neden Ulgen?',
+      name: [
+        'Ülgen, Altay ve eski Türk inançlarında göğün en yüksek katında oturan, ışığın ve iyiliğin tanrısıdır. Her şeyi yukarıdan, bir bakışta görür.',
+        'Biz de piyasaya oradan bakmak istedik: gürültünün üstünden, her şeyi aynı anda gören bir yerden. Adı yazarken Ü’yü bıraktık; dünyanın her klavyesinde aynı yazılsın diye.',
+      ],
+      rulesH: 'İlkelerimiz',
+      rules: [
+        ['Önce hız', 'Veri doğrudan borsadan gelir, araya katman koymayız. Grafiğin bir saniyeden kısa sürede açılması bizim için hedef değil, kural.'],
+        ['Grafik ücretsiz', 'Grafik, indikatörler, saniye mumları, orderflow ve kâğıt işlem hesap olmadan da çalışır. Hesap yalnızca alarmlar için gerekir.'],
+        ['Kod açık', 'Ulgen AGPL-3.0 lisanslı. Ne yaptığımızı herkes görebilir, inceleyebilir, katkı verebilir.'],
+        ['Şifre tutmayız', 'Giriş Telegram ile yapılır. Saklayacağımız, sızdırabileceğimiz bir şifre yok.'],
+        ['Tavsiye vermeyiz', 'Ulgen bir araç, danışman değil. Kararı her zaman sen verirsin.'],
+      ],
+      madeH: 'Bize ulaş',
+      made: 'Ulgen’i Nova geliştiriyor. Hata bildirmek, öneride bulunmak ya da koda katkı vermek için GitHub’dayız.',
+      chart: 'Grafiği aç',
+      code: 'Kaynak kodu',
+    }
+  : {
+      eyebrow: 'About us',
+      title: 'Charts belong to everyone.',
+      lead: 'Ulgen is a free, open source charting terminal for crypto traders. Second candles, order flow, server-side alerts, paper trading: tools that sit behind paid plans elsewhere are open to everyone here.',
+      nameH: 'Why Ulgen?',
+      name: [
+        'In Altai and old Turkic belief, Ülgen is the god of light and goodness who sits on the highest layer of the sky. He sees everything from above, at a glance.',
+        'That is where we wanted to look at the market from: above the noise, seeing everything at once. We dropped the Ü from the name so it is spelled the same on every keyboard in the world.',
+      ],
+      rulesH: 'What we hold to',
+      rules: [
+        ['Speed first', 'Data comes straight from the exchange, with no layer in between. A chart that opens in under a second is not a goal for us, it is a rule.'],
+        ['The chart is free', 'Charts, indicators, second candles, order flow and paper trading work without an account. You only need one for alerts.'],
+        ['Open code', 'Ulgen is licensed under AGPL-3.0. Anyone can see, inspect and contribute to what we build.'],
+        ['No passwords', 'You sign in with Telegram. We keep no password to store or leak.'],
+        ['No advice', 'Ulgen is a tool, not an advisor. The decision is always yours.'],
+      ],
+      madeH: 'Get in touch',
+      made: 'Ulgen is built by Nova. To report a bug, suggest something or contribute code, find us on GitHub.',
+      chart: 'Open the chart',
+      code: 'Source code',
+    };
+---
+<div class="about">
+  <section class="about-hero">
+    <img class="about-plate" src="/home/hero-plate-1600.webp" srcset="/home/hero-plate-1600.webp 1600w, /home/hero-plate.webp 2752w" sizes="100vw" alt="" decoding="async" />
+    <div class="wrap about-hero-in">
+      <p class="about-eyebrow">{C.eyebrow}</p>
+      <h1>{C.title}</h1>
+      <p class="about-lead">{C.lead}</p>
+    </div>
+  </section>
+
+  <section class="wrap about-row">
+    <h2>{C.nameH}</h2>
+    <div class="about-text">{C.name.map((p) => <p>{p}</p>)}</div>
+  </section>
+
+  <section class="wrap about-row">
+    <h2>{C.rulesH}</h2>
+    <ol class="about-rules">
+      {C.rules.map(([h, p], i) => (
+        <li>
+          <span class="about-num">{String(i + 1).padStart(2, '0')}</span>
+          <h3>{h}</h3>
+          <p>{p}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="wrap about-row about-made">
+    <h2>{C.madeH}</h2>
+    <div class="about-text">
+      <p>{C.made}</p>
+      <div class="about-cta">
+        <a class="btn btn-primary btn-lg" href={chartLink()}>{C.chart}</a>
+        <a class="btn btn-line btn-lg" href={BRAND.repository} rel="noopener">{C.code}</a>
+      </div>
+    </div>
+  </section>
+</div>

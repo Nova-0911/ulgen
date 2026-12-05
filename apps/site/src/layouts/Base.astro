@@ -17,8 +17,13 @@ interface Props {
   alternate: string;
   /** The header floats over a dark hero until the page scrolls. */
   over?: boolean;
+  /** The share card (public/og/, made by tools/og/render.mjs); by default the route's. */
+  og?: string;
 }
 const { lang, title, description, route, alternate, over = false } = Astro.props;
+const CARDS = new Set(['markets', 'news', 'learn', 'login', 'about', 'nova', 'cryptowizard']);
+const ogImage = new URL(Astro.props.og ?? `/og/${lang}/${route && CARDS.has(route) ? route : 'home'}.jpg`, Astro.site).href;
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 const full = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
 ---
 <!doctype html>
@@ -29,6 +34,19 @@ const full = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     <title>{full}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#000000" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={BRAND.name} />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content={lang === 'tr' ? 'tr_TR' : 'en_US'} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={full} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
     <link rel="alternate" hreflang={lang === 'tr' ? 'en' : 'tr'} href={alternate} />
     <link rel="preconnect" href="https://fapi.binance.com" crossorigin />
     <link rel="preconnect" href="https://fstream.binance.com" />
