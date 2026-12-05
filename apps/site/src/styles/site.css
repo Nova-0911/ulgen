@@ -273,9 +273,7 @@ html.sheet-open { overflow: hidden; }
 .login-art::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgb(0 0 0 / .1) 30%, rgb(0 0 0 / .92) 88%); }
 .login-art-txt { position: absolute; z-index: 2; left: clamp(28px, 5vw, 72px); right: clamp(28px, 5vw, 72px); bottom: clamp(28px, 6vh, 64px); }
 .login-pitch { margin: 0 0 22px; font: 800 clamp(30px, 3.2vw, 48px)/1.05 var(--font-display); letter-spacing: -.03em; }
-.login-art-txt ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; color: rgb(255 255 255 / .8); font-size: 15px; }
-.login-art-txt li { display: flex; align-items: center; gap: 12px; }
-.login-art-txt li span { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.login-art-txt ul { display: grid; gap: 8px; max-width: 520px; margin: 0; padding: 0; list-style: none; color: rgb(255 255 255 / .8); font-size: 15px; }
 .login-side { display: grid; place-items: center; padding: 48px 24px; background: var(--bg); }
 .login-card { width: min(420px, 100%); }
 .login-card h1 { margin: 0; color: var(--bright); font: 800 34px/1.1 var(--font-display); letter-spacing: -.025em; }
