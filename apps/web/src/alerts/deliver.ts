@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../i18n/messages.ts';
+import { t } from '../i18n/t.ts';
 import type { AlertSound } from '@ulgen/alerts';
 import { BRAND } from '@ulgen/core';
 
@@ -103,7 +105,7 @@ export function deliver(text: string, sound: AlertSound, toast: (message: string
   playSound(sound);
   toast(`🔔 ${text}`);
   if (document.visibilityState !== 'visible') {
-    notify(`${BRAND.name} alert`, text);
+    notify(t(M.notifyTitle, { name: BRAND.name }), text);
     flashTitle(text);
   }
 }

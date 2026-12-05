@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../i18n/messages.ts';
+import { t } from '../i18n/t.ts';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerIcon, registerWidgetAction } from '@luxalgo/vela/plugin';
 import { DropdownMenu } from '@luxalgo/vela/ui';
@@ -48,13 +50,13 @@ function menuItems(): Array<{ id: string; label: string; separatorBefore?: boole
   if (me.user) {
     return [
       { id: 'who', label: me.user.username ? `@${me.user.username}` : me.user.name, disabled: true },
-      { id: 'logout', label: 'Log out', separatorBefore: true },
+      { id: 'logout', label: t(M.accountLogOut), separatorBefore: true },
     ];
   }
   const items = [];
-  if (me.login.telegram) items.push({ id: 'telegram', label: 'Log in with Telegram' });
-  if (me.login.dev) items.push({ id: 'dev', label: 'Developer login…' });
-  if (items.length === 0) items.push({ id: 'none', label: 'Login is not set up on this server', disabled: true });
+  if (me.login.telegram) items.push({ id: 'telegram', label: t(M.accountTelegram) });
+  if (me.login.dev) items.push({ id: 'dev', label: t(M.accountDev) });
+  if (items.length === 0) items.push({ id: 'none', label: t(M.accountNotSetUp), disabled: true });
   return items;
 }
 
@@ -62,19 +64,19 @@ async function runItem(id: string, ctx: WidgetContext): Promise<void> {
   if (id === 'telegram') {
     window.location.assign(TELEGRAM_LOGIN_URL);
   } else if (id === 'dev') {
-    const name = await askText(ctx.host, 'Developer login', 'dev', 'Log in', 'User name');
+    const name = await askText(ctx.host, t(M.accountDevTitle), 'dev', t(M.accountLogIn), t(M.accountUserName));
     if (!name) return;
     try {
       await devLogin(name);
       setMe(await fetchMe());
-      ctx.toast(`Logged in as ${name}`, 'success');
+      ctx.toast(t(M.accountLoggedInAs, { name }), 'success');
     } catch (err) {
       ctx.toast((err as Error).message, 'error');
     }
   } else if (id === 'logout') {
     await logout().catch(() => {});
     setMe(await fetchMe());
-    ctx.toast('Logged out', 'info');
+    ctx.toast(t(M.accountLoggedOut), 'info');
   }
 }
 
@@ -82,7 +84,7 @@ function register(): void {
   registerWidgetAction({
     id: ACCOUNT_ACTION,
     target: 'topbar',
-    label: me?.user ? me.user.name : 'Log in',
+    label: me?.user ? me.user.name : M.accountLogIn,
     icon: 'ulgen-account',
     when: () => me !== undefined,
     run: (ctx) => {
@@ -120,7 +122,7 @@ export function bindAccount(ws: VelaWorkspace): () => void {
       if (url.searchParams.get('login') === 'failed') {
         url.searchParams.delete('login');
         history.replaceState(history.state, '', url);
-        ws.toast('Telegram login did not complete. Please try again.', 'error');
+        ws.toast(t(M.accountTelegramFailed), 'error');
       }
     });
   return () => {

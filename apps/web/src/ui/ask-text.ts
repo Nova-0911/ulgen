@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../i18n/messages.ts';
+import { t } from '../i18n/t.ts';
 import { Dialog } from '@luxalgo/vela/ui';
 
 /** A small dialog asking for one line of text; resolves undefined when cancelled. */
@@ -16,7 +18,7 @@ export function askText(host: HTMLElement, title: string, initial: string, actio
     actions.className = 'ulgen-af-actions';
     const cancel = document.createElement('button');
     cancel.type = 'button';
-    cancel.textContent = 'Cancel';
+    cancel.textContent = t(M.cancel);
     const ok = document.createElement('button');
     ok.type = 'submit';
     ok.className = 'ulgen-af-primary';

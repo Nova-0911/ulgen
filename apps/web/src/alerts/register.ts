@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../i18n/messages.ts';
 import type { PriceAlert } from '@ulgen/alerts';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerDrawingAction, registerIcon, registerSidePanel, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
@@ -46,8 +47,8 @@ export function bindAlerts(ws: VelaWorkspace, ctx: () => WidgetContext | undefin
   return ws.keymap.register({
     id: 'alerts.create',
     keys: 'alt+a',
-    label: 'Create an alert',
-    category: 'Alerts',
+    label: M.actionCreateAlert,
+    category: M.alertsTitle,
     run: () => {
       const c = ctx();
       if (c) void openDialog(c, {});
@@ -66,7 +67,7 @@ export function registerAlerts(): void {
 
   registerSidePanel({
     id: ALERTS_PANEL,
-    title: 'Alerts',
+    title: M.alertsTitle,
     icon: 'ulgen-bell',
     order: 30,
     width: 300,
@@ -109,7 +110,7 @@ export function registerAlerts(): void {
   registerWidgetAction({
     id: CREATE_ALERT_ACTION,
     target: 'topbar',
-    label: 'Alert',
+    label: M.actionAlert,
     icon: 'ulgen-bell-plus',
     align: 'left',
     run: (ctx) => void openDialog(ctx, {}),
@@ -119,7 +120,7 @@ export function registerAlerts(): void {
   registerWidgetAction({
     id: 'ulgen.alert.context-body',
     target: 'context:body',
-    label: 'Add alert here…',
+    label: M.actionAddAlertHere,
     icon: 'ulgen-bell-plus',
     order: -1000,
     when: (ctx) => ctx.pointer?.paneKind === 'price' && ctx.pointer.price !== null,
@@ -128,7 +129,7 @@ export function registerAlerts(): void {
   registerWidgetAction({
     id: 'ulgen.alert.context-axis',
     target: 'context:price-axis',
-    label: 'Add alert…',
+    label: M.actionAddAlertDots,
     icon: 'ulgen-bell-plus',
     order: -1000,
     run: (ctx) => void openDialog(ctx, {}),
@@ -137,7 +138,7 @@ export function registerAlerts(): void {
   registerDrawingAction({
     id: 'ulgen.alert.drawing',
     icon: 'ulgen-bell-plus',
-    label: 'Add alert',
+    label: M.actionAddAlert,
     when: (d) => d.type === 'hline' || d.type === 'hray',
     run: (ctx, d) => void openDialog(ctx, { price: d.anchors[0]?.price }),
   });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../../i18n/messages.ts';
 import { registerIcon, registerSidePanel } from '@luxalgo/vela/plugin';
 import type { Root } from 'react-dom/client';
 import { client, provider, tickers } from '../../feed/boot.ts';
@@ -26,7 +27,7 @@ export function registerWatchlist(): void {
   registerIcon('ulgen-watchlist', WATCHLIST_ICON);
   registerSidePanel({
     id: WATCHLIST_PANEL,
-    title: 'Watchlist',
+    title: M.watchlistTitle,
     icon: 'ulgen-watchlist',
     order: 10,
     width: 280,

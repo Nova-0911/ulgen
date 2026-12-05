@@ -18,6 +18,7 @@ import { LOGO_ICON_SVG } from './brand.ts';
 import { bareTicker } from '../panels/watchlist/format.ts';
 import { savedTheme, themeFor } from './theme.ts';
 import { M } from '../i18n/messages.ts';
+import { bindText } from '../i18n/dom.ts';
 import { numberFormatters } from '../i18n/numbers.ts';
 import { currentLang, onLangChange, t } from '../i18n/t.ts';
 import { layouts } from './layouts.ts';
@@ -69,7 +70,9 @@ function registerContributions(): void {
       attribution.href = 'https://velacharts.dev';
       attribution.target = '_blank';
       attribution.rel = 'noopener';
-      attribution.textContent = 'Charts by Vela';
+      // Vela's own Turkish pack words its mark "Grafik altyapısı: Vela"; ours matches.
+      // The name and the link stay in every language (Vela's NOTICE).
+      attribution.dataset.t = 'chartsByVela';
       strip.append(attribution, meter, status);
       const unmountMeter = latency.mount(meter, help);
       const offStatus = client.on('status', (s) => {
@@ -78,6 +81,7 @@ function registerContributions(): void {
         status.dataset.state = s.state;
       });
       const offLang = onLangChange(showState);
+      const offText = bindText(strip);
       const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
       // The watchlist opens by default, as traders expect, but only once the first
       // candles are painted and the main thread is idle: it never delays first paint.
@@ -91,6 +95,7 @@ function registerContributions(): void {
         unmountMeter();
         offStatus();
         offLang();
+        offText();
         undock();
       };
     },

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
 import { LayoutLibrary } from '../src/layouts/library.ts';
-import { CONFLICT_SUFFIX, type LayoutApi, LayoutSync, type PutAnswer } from '../src/layouts/sync.ts';
+import { conflictSuffix, type LayoutApi, LayoutSync, type PutAnswer } from '../src/layouts/sync.ts';
 import type { Layout } from '../src/shell/layout-storage.ts';
 import type { KvStore } from '../src/storage/idb.ts';
 
@@ -125,7 +125,7 @@ describe('layout sync', () => {
     const lib = await s.library.list();
     expect(lib.find((l) => l.id === 'shared')!.state).toEqual(L('shared', 0, 'Scalp', 'OTHER').state);
     const copy = lib.find((l) => l.id === 'copy-1')!;
-    expect(copy.name).toBe(`Scalp${CONFLICT_SUFFIX}`);
+    expect(copy.name).toBe(`Scalp${conflictSuffix()}`);
     expect(copy.state).toEqual(L('x', 0, 'x', 'LOCAL').state);
     expect(s.open().id).toBe('copy-1'); // the open chart continues as the copy
     await vi.waitFor(() => expect(server.rows.has('copy-1')).toBe(true));

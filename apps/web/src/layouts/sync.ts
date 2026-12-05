@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import { type Layout, layoutSchema } from '../shell/layout-storage.ts';
 import type { LayoutLibrary } from './library.ts';
+import { M } from '../i18n/messages.ts';
+import { t } from '../i18n/t.ts';
 
 /**
  * With an account, saved layouts live on the server too, so every device sees them.
@@ -47,7 +49,8 @@ export interface LayoutSyncDeps {
   readonly debounceMs?: number;
 }
 
-export const CONFLICT_SUFFIX = ' (conflict copy)';
+/** Appended to this device's version of a layout changed elsewhere too. */
+export const conflictSuffix = (): string => ` (${t(M.layoutConflictCopy)})`;
 
 export class LayoutSync {
   private readonly d: LayoutSyncDeps;
@@ -156,13 +159,13 @@ export class LayoutSync {
       await this.keepBoth(layout);
     } else if (answer !== 'failed' && !this.warned.has(answer)) {
       this.warned.add(answer);
-      this.d.notify(answer === 'too-large' ? `Layout "${layout.name}" is too large to sync.` : 'Too many layouts to sync: delete some.');
+      this.d.notify(answer === 'too-large' ? t(M.layoutSyncTooLarge, { name: layout.name }) : t(M.layoutSyncLimit));
     }
   }
 
   /** The server holds a newer version: it keeps the id, ours becomes a copy. */
   private async keepBoth(mine: Layout): Promise<void> {
-    const copy: Layout = { ...mine, id: this.newId(), name: `${mine.name}${CONFLICT_SUFFIX}`, updatedAt: this.now() };
+    const copy: Layout = { ...mine, id: this.newId(), name: `${mine.name}${conflictSuffix()}`, updatedAt: this.now() };
     const wasOpen = this.d.current().id === mine.id;
     await this.d.library.put(copy); // sent like any new layout
     if (wasOpen) this.d.adoptOpen(copy);
@@ -174,7 +177,7 @@ export class LayoutSync {
       // Deleted on the server after our version: the deletion stands.
       await this.d.library.remove(mine.id);
     }
-    this.d.notify(`"${mine.name}" was changed on another device too: your version is saved as "${copy.name}".`);
+    this.d.notify(t(M.layoutSyncConflict, { name: mine.name, copy: copy.name }));
   }
 }
 

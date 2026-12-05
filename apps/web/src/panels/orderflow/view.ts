@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { bindText } from '../../i18n/dom.ts';
+import { M } from '../../i18n/messages.ts';
+import { onLangChange, t } from '../../i18n/t.ts';
 import type { SymbolMeta } from '@ulgen/exchanges';
 import type { BookMessage, TapeMessage, WorkerClient } from '../../feed/worker-client.ts';
 import { formatPrice } from '../watchlist/format.ts';
@@ -52,35 +55,37 @@ export class OrderFlowView {
     this.root.className = 'ulgen-of';
     const domHead = document.createElement('div');
     domHead.className = 'ulgen-of-head';
-    domHead.innerHTML = '<span>Price</span><span>Size</span><span>Total</span>';
+    domHead.innerHTML = '<span data-t="bookPrice"></span><span data-t="bookSize"></span><span data-t="bookTotal"></span>';
     const domHost = document.createElement('div');
     domHost.className = 'ulgen-of-dom';
     const tapeHead = document.createElement('div');
     tapeHead.className = 'ulgen-of-head';
-    tapeHead.innerHTML = '<span>Time</span><span>Price</span><span>Size</span>';
+    tapeHead.innerHTML = '<span data-t="bookTime"></span><span data-t="bookPrice"></span><span data-t="bookSize"></span>';
     const tapeHost = document.createElement('div');
     tapeHost.className = 'ulgen-of-tape';
     const filter = document.createElement('label');
     filter.className = 'ulgen-of-filter';
-    filter.title = 'Hide prints under this notional (price × size, in quote currency)';
-    filter.textContent = 'Min $';
+    filter.dataset.tTitle = 'bookMinHint';
+    const filterText = document.createElement('span');
+    filterText.dataset.t = 'bookMin';
+    filter.append(filterText);
     this.minInput.type = 'number';
     this.minInput.min = '0';
     this.minInput.step = '1000';
     this.minInput.placeholder = '0';
-    this.minInput.setAttribute('aria-label', 'Minimum print notional');
+    this.minInput.dataset.tAria = 'bookMinLabel';
     filter.append(this.minInput);
     const tapeBar = document.createElement('div');
     tapeBar.className = 'ulgen-of-tape-bar';
     const tapeTitle = document.createElement('span');
-    tapeTitle.textContent = 'Time & Sales';
+    tapeTitle.dataset.t = 'bookTape';
     tapeBar.append(tapeTitle, filter);
     this.root.append(domHead, domHost, tapeBar, tapeHead, tapeHost);
     body.append(this.root);
 
     this.groupSelect.className = 'ulgen-of-group';
-    this.groupSelect.title = 'Group price levels';
-    this.groupSelect.setAttribute('aria-label', 'Price grouping');
+    this.groupSelect.dataset.tTitle = 'bookGroup';
+    this.groupSelect.dataset.tAria = 'bookGroupLabel';
     headerSlot.append(this.groupSelect);
 
     this.palette = readPalette(body);
@@ -98,6 +103,9 @@ export class OrderFlowView {
       this.tapeSurface.requestDraw();
     });
     this.offs.push(
+      bindText(this.root),
+      bindText(headerSlot),
+      onLangChange(() => this.dom.requestDraw()),
       deps.client.on('book', (m) => {
         if (m.symbol !== this.symbol) return;
         this.book = m;
@@ -221,13 +229,13 @@ export class OrderFlowView {
     if (!b) {
       ctx.fillStyle = c.muted;
       ctx.textAlign = 'center';
-      ctx.fillText(this.visible ? 'Loading order book…' : '', w / 2, top + (levels / 2) * ROW_H);
+      ctx.fillText(this.visible ? t(M.bookLoading) : '', w / 2, top + (levels / 2) * ROW_H);
       return;
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = c.muted;
     const spread = b.bestAsk - b.bestBid; // ungrouped: the real spread
-    ctx.fillText(b.synced ? (Number.isFinite(spread) ? `spread ${this.price(spread)}` : '') : 'resyncing…', w - PAD, midY + ROW_H / 2);
+    ctx.fillText(b.synced ? (Number.isFinite(spread) ? t(M.bookSpread, { value: this.price(spread) }) : '') : t(M.bookResync), w - PAD, midY + ROW_H / 2);
 
     let max = 0;
     for (let i = 0; i < levels; i++) max = Math.max(max, b.bidQty[i] ?? 0, b.askQty[i] ?? 0);

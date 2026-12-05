@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../../i18n/messages.ts';
 import { registerIcon, registerSidePanel } from '@luxalgo/vela/plugin';
 import { client, provider } from '../../feed/boot.ts';
 import { bareTicker } from '../watchlist/format.ts';
@@ -24,7 +25,7 @@ export function registerOrderFlow(): void {
   registerIcon('ulgen-orderflow', ORDERFLOW_ICON);
   registerSidePanel({
     id: ORDERFLOW_PANEL,
-    title: 'Order book',
+    title: M.bookTitle,
     icon: 'ulgen-orderflow',
     order: 20,
     width: 300,

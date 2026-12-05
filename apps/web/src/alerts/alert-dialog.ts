@@ -14,7 +14,9 @@ import { TIMEFRAMES, type Timeframe } from '@ulgen/core';
 import type { SymbolMeta } from '@ulgen/exchanges';
 import { Dialog } from '@luxalgo/vela/ui';
 import type { TickerBoard } from '../feed/tickers.ts';
-import { CONDITION_LABEL, EXPIRY_CHOICES, FREQUENCY_LABEL, SOUND_LABEL, describeRule, suggestCondition } from './describe.ts';
+import { EXPIRY_CHOICES, describeRule, labels, suggestCondition } from './describe.ts';
+import { M } from '../i18n/messages.ts';
+import { t } from '../i18n/t.ts';
 import { playSound, requestNotifications } from './deliver.ts';
 import { newAlertId, useAlerts } from './store.ts';
 
@@ -68,27 +70,31 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   symbol.value = edit?.symbol ?? init.symbol;
   symbol.spellcheck = false;
   symbol.autocomplete = 'off';
-  const condition = select<AlertCondition>(ALERT_CONDITIONS, (c) => CONDITION_LABEL[c], edit?.condition ?? 'crosses');
+  const text = labels();
+  const condition = select<AlertCondition>(ALERT_CONDITIONS, (c) => text.condition[c], edit?.condition ?? 'crosses');
   const price = document.createElement('input');
   price.type = 'number';
   price.step = 'any';
   price.min = '0';
   const startPrice = edit?.price ?? init.price;
   if (startPrice !== undefined) price.value = String(startPrice);
-  const frequency = select<AlertFrequency>(ALERT_FREQUENCIES, (f) => FREQUENCY_LABEL[f], edit?.frequency ?? 'once');
+  const frequency = select<AlertFrequency>(ALERT_FREQUENCIES, (f) => text.frequency[f], edit?.frequency ?? 'once');
   const barTf = select<string>(TIMEFRAMES, (t) => t, edit?.barTimeframe ?? init.timeframe ?? '1m');
-  const expiryChoices = edit?.expiresAt ? [{ id: 'keep', label: `Keep (${new Date(edit.expiresAt).toLocaleString()})`, ms: null }, ...EXPIRY_CHOICES] : EXPIRY_CHOICES;
+  const expiryChoices = [
+    ...(edit?.expiresAt ? [{ id: 'keep', label: t(M.expiryKeep, { time: new Date(edit.expiresAt).toLocaleString() }), ms: null }] : []),
+    ...EXPIRY_CHOICES.map((c) => ({ ...c, label: t(c.label) })),
+  ];
   const expiry = select<string>(expiryChoices.map((c) => c.id), (id) => expiryChoices.find((c) => c.id === id)!.label, edit?.expiresAt ? 'keep' : 'never');
   const message = document.createElement('textarea');
   message.rows = 2;
   message.maxLength = 500;
   message.value = edit?.message ?? '';
-  const sound = select<AlertSound>(ALERT_SOUNDS, (s) => SOUND_LABEL[s], edit?.sound ?? 'chime');
+  const sound = select<AlertSound>(ALERT_SOUNDS, (s) => text.sound[s], edit?.sound ?? 'chime');
   const preview = document.createElement('button');
   preview.type = 'button';
   preview.className = 'ulgen-af-preview';
   preview.textContent = '▶';
-  preview.title = 'Play';
+  preview.title = t(M.dialogPlay);
   preview.onclick = () => playSound(sound.value as AlertSound);
   const soundBox = document.createElement('div');
   soundBox.className = 'ulgen-af-inline';
@@ -98,9 +104,9 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   error.setAttribute('role', 'alert');
   const hint = document.createElement('div');
   hint.className = 'ulgen-af-hint';
-  hint.textContent = 'Alerts run while this tab is open. Telegram alerts come with accounts.';
+  hint.textContent = t(M.dialogHint);
 
-  const barRow = field('Bar', barTf);
+  const barRow = field(t(M.dialogBar), barTf);
   const syncBarRow = (): void => {
     barRow.hidden = frequency.value !== 'once-per-bar';
   };
@@ -112,7 +118,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
     const p = Number(price.value);
     message.placeholder = Number.isFinite(p) && p > 0
       ? describeRule({ symbol: ticker(), condition: condition.value as AlertCondition, price: p }, meta.get(ticker())?.priceDecimals)
-      : 'Message (optional)';
+      : t(M.dialogMessageOptional);
   };
   // The last price fills the level (and suggests the side) until the user types one.
   const fillFromTicker = (): void => {
@@ -158,7 +164,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   const save = (): void => {
     const s = ticker();
     if (meta.size > 0 && !meta.has(s)) {
-      error.textContent = `Unknown symbol: ${s || '(empty)'}`;
+      error.textContent = t(M.dialogUnknownSymbol, { symbol: s || t(M.dialogEmpty) });
       return;
     }
     const choice = expiryChoices.find((c) => c.id === expiry.value);
@@ -179,7 +185,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
     };
     const parsed = priceAlertSchema.safeParse(draft);
     if (!parsed.success) {
-      error.textContent = !(draft.price > 0) ? 'Enter a price above zero.' : 'Check the fields.';
+      error.textContent = t(!(draft.price > 0) ? M.dialogPriceAboveZero : M.dialogCheckFields);
       return;
     }
     const store = useAlerts.getState();
@@ -198,22 +204,22 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   const submit = document.createElement('button');
   submit.type = 'submit';
   submit.className = 'ulgen-af-primary';
-  submit.textContent = edit ? 'Save' : 'Create';
+  submit.textContent = t(edit ? M.save : M.create);
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.textContent = 'Cancel';
+  cancel.textContent = t(M.cancel);
   const actions = document.createElement('div');
   actions.className = 'ulgen-af-actions';
   actions.append(cancel, submit);
   body.append(
-    field('Symbol', symbol),
-    field('Condition', condition),
-    field('Price', price),
-    field('Trigger', frequency),
+    field(t(M.fieldSymbol), symbol),
+    field(t(M.fieldCondition), condition),
+    field(t(M.fieldPrice), price),
+    field(t(M.fieldTrigger), frequency),
     barRow,
-    field('Expires', expiry),
-    field('Message', message),
-    field('Sound', soundBox),
+    field(t(M.fieldExpires), expiry),
+    field(t(M.fieldMessage), message),
+    field(t(M.fieldSound), soundBox),
     error,
     hint,
     actions,
@@ -221,7 +227,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
 
   const dialog = new Dialog({
     host: deps.host,
-    title: edit ? `Edit alert on ${edit.symbol}` : `Create alert on ${init.symbol}`,
+    title: edit ? t(M.dialogEditTitle, { symbol: edit.symbol }) : t(M.dialogCreateTitle, { symbol: init.symbol }),
     align: 'center',
     content: body,
     initialFocusEl: () => price,

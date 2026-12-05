@@ -25,16 +25,19 @@ export function layoutFile(layout: Layout): string {
 }
 
 /** The layout in an imported file, or why it is not one. */
-export function parseLayoutFile(text: string): { ok: true; layout: Layout } | { ok: false; error: string } {
-  if (text.length > MAX_LAYOUT_FILE_BYTES) return { ok: false, error: 'The file is too large.' };
+/** Why a file is not a layout (the menu words it). */
+export type LayoutFileError = 'too-large' | 'not-json' | 'not-layout';
+
+export function parseLayoutFile(text: string): { ok: true; layout: Layout } | { ok: false; error: LayoutFileError } {
+  if (text.length > MAX_LAYOUT_FILE_BYTES) return { ok: false, error: 'too-large' };
   let doc: unknown;
   try {
     doc = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'The file is not JSON.' };
+    return { ok: false, error: 'not-json' };
   }
   const parsed = fileSchema.safeParse(doc);
-  return parsed.success ? { ok: true, layout: parsed.data.layout } : { ok: false, error: 'The file is not a layout.' };
+  return parsed.success ? { ok: true, layout: parsed.data.layout } : { ok: false, error: 'not-layout' };
 }
 
 /** "BTCUSDT · 1m" for a layout's first chart, if it has one. */

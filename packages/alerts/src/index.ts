@@ -17,6 +17,7 @@ export {
 } from './rules.ts';
 export { conditionMet, stepAlert, type AlertRuntime, type StepResult } from './evaluate.ts';
 export {
+  ALERT_LANGS,
   CONDITION_LABEL,
   FREQUENCY_LABEL,
   SOUND_LABEL,
@@ -25,6 +26,8 @@ export {
   describeIndicatorFiring,
   describeIndicatorRule,
   describeRule,
+  alertLabels,
+  type AlertLang,
 } from './describe.ts';
 export {
   CROSS_CONDITIONS,

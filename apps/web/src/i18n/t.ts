@@ -33,6 +33,6 @@ export async function setLang(next: Lang): Promise<void> {
   lang = next;
   saveLang(next);
   translator = createTranslator({ locale: next });
-  document.documentElement.lang = next;
+  if (typeof document !== 'undefined') document.documentElement.lang = next;
   for (const fn of listeners) fn(next);
 }

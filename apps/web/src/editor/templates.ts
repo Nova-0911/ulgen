@@ -4,16 +4,19 @@
  * Starting points for a new script. Written for Ülgen (AGPL-3.0-or-later, like the
  * rest of the repo); none is copied from another product's built-ins.
  */
+import type { MessageDescriptor } from '@luxalgo/vela';
+import { M } from '../i18n/messages.ts';
+
 export interface PineTemplate {
   readonly id: string;
-  readonly label: string;
+  readonly label: MessageDescriptor;
   readonly source: string;
 }
 
 export const PINE_TEMPLATES: readonly PineTemplate[] = [
   {
     id: 'blank',
-    label: 'Blank indicator',
+    label: M.tplBlank,
     source: `//@version=5
 indicator("My indicator", overlay=true)
 
@@ -22,7 +25,7 @@ plot(close, "Close", color=color.orange)
   },
   {
     id: 'ma-cross',
-    label: 'Moving average cross',
+    label: M.tplMaCross,
     source: `//@version=5
 indicator("MA cross", overlay=true)
 
@@ -41,7 +44,7 @@ plotshape(ta.crossunder(fast, slow), "Cross down", shape.triangledown, location.
   },
   {
     id: 'oscillator',
-    label: 'Oscillator with bands',
+    label: M.tplOscillator,
     source: `//@version=5
 indicator("Momentum oscillator", overlay=false)
 

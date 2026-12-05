@@ -99,3 +99,17 @@ describe('IndicatorAlertEngine', () => {
     expect(describeIndicatorFiring(cross)).toBe('BTCUSDT 1m EMA(9) crossed down EMA(21)');
   });
 });
+
+describe('alert texts in Turkish', () => {
+  it('builds whole sentences, verb last', async () => {
+    const { describeFiring, describeRule } = await import('../src/describe.ts');
+    const p = { symbol: 'BTCUSDT', condition: 'crosses-up' as const, price: 51_200 };
+    expect(describeRule(p, 1, 'tr')).toBe('BTCUSDT 51,200.0 seviyesini yukarı kesiyor');
+    expect(describeFiring(p, 1, 'tr')).toBe('BTCUSDT 51,200.0 seviyesini yukarı kesti');
+    expect(describeFiring({ ...p, condition: 'below' }, 1, 'tr')).toBe('BTCUSDT 51,200.0 altında');
+    const rsi = alert({ rule: { type: 'rsi', length: 14, level: 70, condition: 'crosses-up' }, timeframe: '5m' });
+    expect(describeIndicatorFiring(rsi, 71.234, 'tr')).toBe('BTCUSDT 5m RSI(14) 70 seviyesini yukarı kesti (71.23)');
+    const cross = alert({ rule: { type: 'ma-cross', fast: { ma: 'ema', length: 9 }, slow: { ma: 'ema', length: 21 }, condition: 'crosses-down' } });
+    expect(describeIndicatorFiring(cross, undefined, 'tr')).toBe('BTCUSDT 1m EMA(9) EMA(21) ortalamasını aşağı kesti');
+  });
+});

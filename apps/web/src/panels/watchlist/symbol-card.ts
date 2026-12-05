@@ -4,6 +4,9 @@ import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchang
 import type { TickerBoard } from '../../feed/tickers.ts';
 import type { WorkerClient } from '../../feed/worker-client.ts';
 import { assetName } from '../../provider/asset-names.ts';
+import { bindText, type MessageKey } from '../../i18n/dom.ts';
+import { M } from '../../i18n/messages.ts';
+import { onLangChange, t } from '../../i18n/t.ts';
 import { formatChange, formatCompact, formatCountdown, formatFunding, formatPrice, formatSignedPrice } from './format.ts';
 
 export interface SymbolCardDeps {
@@ -45,19 +48,19 @@ export class SymbolCard {
     this.deps = deps;
     this.el = document.createElement('section');
     this.el.className = 'ulgen-card';
-    this.el.setAttribute('aria-label', 'Symbol details');
+    this.el.dataset.tAria = 'cardLabel';
     this.el.innerHTML =
-      '<div class="ulgen-card-head"><span class="ulgen-card-sym"></span><span class="ulgen-card-badge">Perp</span></div>' +
+      '<div class="ulgen-card-head"><span class="ulgen-card-sym"></span><span class="ulgen-card-badge" data-t="cardPerp"></span></div>' +
       '<div class="ulgen-card-name"></div>' +
       '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span></div>' +
       '<dl class="ulgen-card-grid">' +
-      row('24h high', 'high') +
-      row('24h low', 'low') +
-      row('24h volume', 'volume') +
-      row('Mark', 'mark') +
-      row('Index', 'index') +
-      '<div><dt>Funding</dt><dd><span data-f="funding">–</span> <span class="ulgen-card-muted" data-f="countdown"></span></dd></div>' +
-      '<div class="ulgen-card-wide"><dt>Open interest</dt><dd><span data-f="oi">–</span> <span class="ulgen-card-muted" data-f="oiValue"></span></dd></div>' +
+      row('cardHigh', 'high') +
+      row('cardLow', 'low') +
+      row('cardVolume', 'volume') +
+      row('cardMark', 'mark') +
+      row('cardIndex', 'index') +
+      '<div><dt data-t="cardFunding"></dt><dd><span data-f="funding">–</span> <span class="ulgen-card-muted" data-f="countdown"></span></dd></div>' +
+      '<div class="ulgen-card-wide"><dt data-t="cardOi"></dt><dd><span data-f="oi">–</span> <span class="ulgen-card-muted" data-f="oiValue"></span></dd></div>' +
       '</dl>';
     const q = (sel: string) => this.el.querySelector<HTMLElement>(sel)!;
     this.sym = q('.ulgen-card-sym');
@@ -74,6 +77,8 @@ export class SymbolCard {
       () => {},
     );
     this.offs.push(
+      bindText(this.el),
+      onLangChange(() => this.setMeta()),
       deps.tickers.onUpdate((rows) => {
         for (const t of rows) if (t.symbol === this.symbol) this.paintTicker(t);
       }),
@@ -134,7 +139,7 @@ export class SymbolCard {
   private setMeta(): void {
     this.meta = this.metaMap.get(this.symbol);
     const m = this.meta;
-    this.name.textContent = m ? `${assetName(m.base)} / ${assetName(m.quote)} perpetual · Binance` : 'Perpetual · Binance';
+    this.name.textContent = m ? t(M.cardName, { base: assetName(m.base), quote: assetName(m.quote) }) : t(M.cardNameUnknown);
   }
 
   private get decimals(): number | undefined {
@@ -191,6 +196,6 @@ export class SymbolCard {
   }
 }
 
-function row(label: string, field: Field): string {
-  return `<div><dt>${label}</dt><dd data-f="${field}">–</dd></div>`;
+function row(label: MessageKey, field: Field): string {
+  return `<div><dt data-t="${label}"></dt><dd data-f="${field}">–</dd></div>`;
 }

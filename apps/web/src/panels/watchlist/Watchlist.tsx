@@ -5,11 +5,14 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { TickerBoard } from '../../feed/tickers.ts';
 import { formatChange, formatPrice, groupSections, matchSymbols } from './format.ts';
 import { useWatchlist } from './store.ts';
+import { M } from '../../i18n/messages.ts';
+import { useLang } from '../../i18n/react.ts';
+import { t } from '../../i18n/t.ts';
 
 type Kind = SymbolMeta['kind'];
 const SECTION_ORDER: readonly Kind[] = ['crypto', 'commodity'];
 /** Section headings. Commodities are gold and silver only for now (see the adapter's TRADFI). */
-const SECTION_LABEL: Readonly<Record<Kind, string>> = { crypto: 'Crypto', commodity: 'Metals' };
+const SECTION_LABEL = { crypto: M.sectionCrypto, commodity: M.sectionMetals } as const satisfies Record<Kind, unknown>;
 
 interface Cells {
   readonly last: HTMLSpanElement;
@@ -30,6 +33,7 @@ export interface WatchlistProps {
  * React (ARCHITECTURE.md: market data never enters React state).
  */
 export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) {
+  useLang(); // re-render in a new language
   const list = useWatchlist((s) => s.symbols);
   const add = useWatchlist((s) => s.add);
   const remove = useWatchlist((s) => s.remove);
@@ -94,9 +98,9 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
       <div className="ulgen-wl-add">
         <input
           value={query}
-          placeholder="Add symbol"
+          placeholder={t(M.watchlistAdd)}
           spellCheck={false}
-          aria-label="Add symbol to watchlist"
+          aria-label={t(M.watchlistAddLabel)}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') commit(matches[0]);
@@ -114,9 +118,9 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
         )}
       </div>
       <div className="ulgen-wl-head">
-        <span>Symbol</span>
-        <span>Last</span>
-        <span>Chg%</span>
+        <span>{t(M.watchlistSymbol)}</span>
+        <span>{t(M.watchlistLast)}</span>
+        <span>{t(M.watchlistChg)}</span>
       </div>
       <div className="ulgen-wl-rows">
         {sections.map(({ kind, symbols }) => {
@@ -132,7 +136,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
                 <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
                   <path d="M2.5 3.5 5 6l2.5-2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                {SECTION_LABEL[kind]}
+                {t(SECTION_LABEL[kind])}
                 <span className="ulgen-wl-count">{symbols.length}</span>
               </button>
               {!folded &&
@@ -161,7 +165,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
                 <button
                   type="button"
                   className="ulgen-wl-remove"
-                  aria-label={`Remove ${s}`}
+                  aria-label={t(M.watchlistRemove, { symbol: s })}
                   onClick={(e) => {
                     e.stopPropagation();
                     remove(s);

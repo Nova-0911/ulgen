@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { M } from '../i18n/messages.ts';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerIcon, registerLegendAction, registerWidgetAction } from '@luxalgo/vela/plugin';
 import { idb } from '../storage/idb.ts';
@@ -55,7 +56,7 @@ export function registerPineEditor(): void {
   registerWidgetAction({
     id: PINE_EDITOR_ACTION,
     target: 'topbar',
-    label: 'Pine Editor',
+    label: M.pineEditor,
     icon: 'ulgen-pine',
     mobile: 'menu',
     run: (ctx) => {
@@ -66,7 +67,7 @@ export function registerPineEditor(): void {
   registerLegendAction({
     id: 'ulgen.pine-edit',
     icon: 'ulgen-pine',
-    tooltip: 'Edit in Pine Editor',
+    tooltip: M.pineEditIn,
     when: (i) => i.language === 'pine' && i.source !== undefined,
     run: (ctx, i) => {
       const source = i.source;

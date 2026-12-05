@@ -20,6 +20,9 @@ import { BUILTIN_FUNCTIONS, BUILTIN_VARS, NAMESPACES, pineLanguage } from './pin
 import { locateError, scriptTitle } from './pine-meta.ts';
 import type { PineScript, ScriptStore } from './script-store.ts';
 import { PINE_TEMPLATES } from './templates.ts';
+import { bindText, type MessageKey } from '../i18n/dom.ts';
+import { M } from '../i18n/messages.ts';
+import { t as tx } from '../i18n/t.ts';
 
 /** What the editor needs from the shell (a Vela WidgetContext satisfies it). */
 export interface EditorHost {
@@ -86,6 +89,7 @@ export class PineEditor {
   private readonly nameInput = document.createElement('input');
   private readonly applyBtn = document.createElement('button');
   private readonly status = document.createElement('span');
+  private readonly offText: () => void;
   /** Script id → the chart indicator it runs as. */
   private readonly bound = new Map<string, string>();
   private script: PineScript;
@@ -103,34 +107,36 @@ export class PineEditor {
     this.el.style.height = `${store.height ?? DEFAULT_HEIGHT}px`;
     const resize = document.createElement('div');
     resize.className = 'ulgen-pe-resize';
-    resize.title = 'Drag to resize';
+    resize.dataset.tTitle = 'pineResize';
     resize.addEventListener('pointerdown', (e) => this.startResize(e, resize));
 
     const bar = document.createElement('div');
     bar.className = 'ulgen-pe-bar';
     this.picker.className = 'ulgen-pe-picker';
-    this.picker.setAttribute('aria-label', 'Open script');
+    this.picker.dataset.tAria = 'pineOpenScript';
     this.picker.addEventListener('change', () => this.onPick(this.picker.value));
     this.nameInput.className = 'ulgen-pe-name';
     this.nameInput.spellcheck = false;
-    this.nameInput.setAttribute('aria-label', 'Script name');
+    this.nameInput.dataset.tAria = 'pineScriptName';
     this.nameInput.addEventListener('change', () => {
       const s = this.store.update(this.script.id, { name: this.nameInput.value });
       if (s) this.script = s;
       this.renderPicker();
     });
-    const del = this.button('Delete', 'Delete this script', () => this.deleteScript());
+    const del = this.button('pineDelete', 'pineDeleteHint', () => this.deleteScript());
     del.classList.add('ulgen-pe-quiet');
     this.status.className = 'ulgen-pe-status';
     this.status.setAttribute('role', 'status');
     this.applyBtn.className = 'ulgen-pe-apply';
     this.applyBtn.title = 'Ctrl+Enter';
     this.applyBtn.addEventListener('click', () => void this.apply());
-    const close = this.button('×', 'Close the editor', () => this.onClose());
+    const close = this.button(undefined, 'pineClose', () => this.onClose());
+    close.textContent = '×';
     close.classList.add('ulgen-pe-close');
     const spacer = document.createElement('span');
     spacer.style.flex = '1';
     bar.append(this.picker, this.nameInput, del, spacer, this.status, this.applyBtn, close);
+    this.offText = bindText(this.el);
 
     const body = document.createElement('div');
     body.className = 'ulgen-pe-body';
@@ -158,12 +164,13 @@ export class PineEditor {
     this.flushSave();
     const existing = this.store.findBySource(source);
     // The declared title first: Vela's row title is a generic "Indicator" for scripts added without a name.
-    const s = existing ?? this.store.create(scriptTitle(source) || title || 'Chart script', source);
+    const s = existing ?? this.store.create(scriptTitle(source) || title || tx(M.pineChartScript), source);
     this.bound.set(s.id, indicatorId);
     this.show(s);
   }
 
   destroy(): void {
+    this.offText();
     this.flushSave();
     this.offError?.();
     this.view.destroy();
@@ -193,7 +200,7 @@ export class PineEditor {
         editorTheme,
         keymap.of([
           { key: 'Mod-Enter', run: () => (void this.apply(), true), preventDefault: true },
-          { key: 'Mod-s', run: () => (this.flushSave(), this.setStatus('Saved', 'ok'), true), preventDefault: true },
+          { key: 'Mod-s', run: () => (this.flushSave(), this.setStatus(tx(M.pineSaved), 'ok'), true), preventDefault: true },
           ...closeBracketsKeymap,
           ...defaultKeymap,
           ...searchKeymap,
@@ -231,11 +238,11 @@ export class PineEditor {
 
   private createFromTemplate(id: string): PineScript {
     const tpl = PINE_TEMPLATES.find((x) => x.id === id) ?? PINE_TEMPLATES[0]!;
-    return this.store.create(scriptTitle(tpl.source) ?? tpl.label, tpl.source);
+    return this.store.create(scriptTitle(tpl.source) ?? tx(tpl.label), tpl.source);
   }
 
   private deleteScript(): void {
-    if (!confirm(`Delete "${this.script.name}"? Indicators already on the chart stay.`)) return;
+    if (!confirm(tx(M.pineConfirmDelete, { name: this.script.name }))) return;
     this.bound.delete(this.script.id);
     this.store.remove(this.script.id);
     this.show(this.store.open ?? this.createFromTemplate(PINE_TEMPLATES[0]!.id));
@@ -257,14 +264,14 @@ export class PineEditor {
 
   private renderPicker(): void {
     const mine = document.createElement('optgroup');
-    mine.label = 'My scripts';
+    mine.label = tx(M.pineMyScripts);
     for (const s of this.store.list()) {
       const o = new Option(s.name, s.id, false, s.id === this.script.id);
       mine.append(o);
     }
     const fresh = document.createElement('optgroup');
-    fresh.label = 'New from template';
-    for (const tpl of PINE_TEMPLATES) fresh.append(new Option(tpl.label, `template:${tpl.id}`));
+    fresh.label = tx(M.pineFromTemplate);
+    for (const tpl of PINE_TEMPLATES) fresh.append(new Option(tx(tpl.label), `template:${tpl.id}`));
     this.picker.replaceChildren(mine, fresh);
     this.picker.value = this.script.id;
     this.nameInput.value = this.script.name;
@@ -285,7 +292,7 @@ export class PineEditor {
 
   private renderButton(): void {
     const on = this.boundHandle() !== undefined;
-    this.applyBtn.textContent = on ? 'Update on chart' : 'Add to chart';
+    this.applyBtn.textContent = tx(on ? M.pineUpdate : M.pineAdd);
   }
 
   private async apply(): Promise<void> {
@@ -294,19 +301,19 @@ export class PineEditor {
     const script = this.script;
     const handle = this.boundHandle();
     if (handle) {
-      this.setStatus('Updating…', 'busy');
+      this.setStatus(tx(M.pineUpdating), 'busy');
       const r = await handle.updateCode(source);
       if (script !== this.script) return; // switched scripts meanwhile
-      if (r.ok) this.setStatus('Updated', 'ok');
-      else this.showError(r.error ?? new Error('update failed'), source, 'previous version still running');
+      if (r.ok) this.setStatus(tx(M.pineUpdated), 'ok');
+      else this.showError(r.error ?? new Error('update failed'), source, tx(M.pinePrevRunning));
       return;
     }
     const id = `ulgen-pine-${script.id.slice(0, 8)}-${Date.now().toString(36)}`;
-    this.setStatus('Adding…', 'busy');
+    this.setStatus(tx(M.pineAdding), 'busy');
     this.host.addIndicator({ name: script.name, script: source, id, language: 'pine' });
     const added = this.host.chart.indicators().find((h) => h.id === id);
     if (!added) {
-      this.setStatus('The chart did not take the script', 'error');
+      this.setStatus(tx(M.pineNotTaken), 'error');
       return;
     }
     this.bound.set(script.id, id);
@@ -314,10 +321,10 @@ export class PineEditor {
     this.offError?.();
     const offs = [
       added.on('error', ({ error }) => {
-        if (this.script === script) this.showError(error, source, 'not running');
+        if (this.script === script) this.showError(error, source, tx(M.pineNotRunning));
       }),
       added.on('ready', () => {
-        if (this.script === script) this.setStatus('Added to chart', 'ok');
+        if (this.script === script) this.setStatus(tx(M.pineAdded), 'ok');
       }),
     ];
     this.offError = () => offs.forEach((off) => off());
@@ -328,7 +335,7 @@ export class PineEditor {
     const span = locateError(source, error.message);
     const diags: Diagnostic[] = span ? [{ from: span.from, to: span.to, severity: 'error', message: msg }] : [];
     if (this.view.state.doc.toString() === source) this.view.dispatch(setDiagnostics(this.view.state, diags));
-    this.setStatus(`${span ? `Line ${span.line}: ` : ''}${msg} (${suffix})`, 'error');
+    this.setStatus(`${span ? tx(M.pineLine, { line: span.line }) : ''}${msg} (${suffix})`, 'error');
   }
 
   private setStatus(text: string, kind: 'idle' | 'busy' | 'ok' | 'error'): void {
@@ -340,12 +347,12 @@ export class PineEditor {
 
   // ---- chrome -------------------------------------------------------------------------
 
-  private button(label: string, title: string, onClick: () => void): HTMLButtonElement {
+  private button(label: MessageKey | undefined, title: MessageKey, onClick: () => void): HTMLButtonElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'ulgen-pe-btn';
-    b.textContent = label;
-    b.title = title;
+    if (label) b.dataset.t = label;
+    b.dataset.tTitle = title;
     b.addEventListener('click', onClick);
     return b;
   }

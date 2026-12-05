@@ -14,6 +14,9 @@ import { layouts } from '../shell/layouts.ts';
 import { idb } from '../storage/idb.ts';
 import { afterFirstPaint } from '../startup.ts';
 import { askText } from '../ui/ask-text.ts';
+import { M } from '../i18n/messages.ts';
+import { onLangChange, t } from '../i18n/t.ts';
+import { DEFAULT_LAYOUT_NAME } from '../shell/layout-storage.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { LayoutLibrary, MAX_LAYOUT_FILE_BYTES, layoutFile, layoutMarket, parseLayoutFile } from './library.ts';
 import { LayoutSync, httpLayoutApi } from './sync.ts';
@@ -63,6 +66,11 @@ async function saveNow(): Promise<void> {
   layouts.adapter().set('', JSON.stringify(workspace.getState()));
   await library.put(layouts.current());
 }
+
+const FILE_ERROR = { 'too-large': M.layoutFileTooLarge, 'not-json': M.layoutFileNotJson, 'not-layout': M.layoutFileNotLayout } as const;
+
+/** The default name is stored as is; it reads in the interface language. */
+const displayName = (name: string): string => (name === DEFAULT_LAYOUT_NAME ? t(M.layoutUnnamed) : name);
 
 function refreshLabel(): void {
   registerAction();
@@ -131,7 +139,7 @@ function blankState(): LayoutState {
 
 /** Asks for a name. Resolves with it, or undefined when cancelled. */
 async function rename(ctx: WidgetContext): Promise<void> {
-  const name = await askText(ctx.host, 'Rename layout', layouts.current().name, 'Rename', 'Layout name');
+  const name = await askText(ctx.host, t(M.layoutRenameTitle), displayName(layouts.current().name), t(M.layoutRename), t(M.layoutName));
   if (!name) return;
   layouts.rename(name);
   await library.put(layouts.current());
@@ -140,18 +148,18 @@ async function rename(ctx: WidgetContext): Promise<void> {
 
 async function copy(ctx: WidgetContext): Promise<void> {
   await saveNow();
-  const name = await askText(ctx.host, 'Make a copy', await library.freeName(`${layouts.current().name} copy`), 'Copy', 'Layout name');
+  const name = await askText(ctx.host, t(M.layoutCopyTitle), await library.freeName(t(M.layoutCopyName, { name: displayName(layouts.current().name) })), t(M.layoutCopy), t(M.layoutName));
   if (!name) return;
   const cur = layouts.current();
   // The chart stays as it is; from now on it saves into the copy.
   layouts.open({ ...cur, id: crypto.randomUUID(), name, updatedAt: Date.now() });
   await library.put(layouts.current());
   refreshLabel();
-  ctx.toast(`Now editing "${name}"`, 'info');
+  ctx.toast(t(M.layoutNowEditing, { name }), 'info');
 }
 
 async function create(ctx: WidgetContext): Promise<void> {
-  const name = await askText(ctx.host, 'New layout', await library.freeName('Unnamed'), 'Create', 'Layout name');
+  const name = await askText(ctx.host, t(M.layoutNewTitle), await library.freeName(t(M.layoutUnnamed)), t(M.create), t(M.layoutName));
   if (!name) return;
   await switchTo({ ...layouts.blank(name), state: blankState() });
 }
@@ -178,19 +186,19 @@ function importFile(ctx: WidgetContext): void {
     const file = input.files?.[0];
     if (!file) return;
     if (file.size > MAX_LAYOUT_FILE_BYTES) {
-      ctx.toast('The file is too large.', 'error');
+      ctx.toast(t(M.layoutFileTooLarge), 'error');
       return;
     }
     const r = parseLayoutFile(await file.text());
     if (!r.ok) {
-      ctx.toast(r.error, 'error');
+      ctx.toast(t(FILE_ERROR[r.error]), 'error');
       return;
     }
     // Always a new layout: an import never overwrites one the user has.
     const layout: Layout = { ...r.layout, id: crypto.randomUUID(), name: await library.freeName(r.layout.name), updatedAt: Date.now() };
     await library.put(layout);
     await switchTo(layout);
-    ctx.toast(`Imported "${layout.name}"`, 'success');
+    ctx.toast(t(M.layoutImported, { name: layout.name }), 'success');
   };
   input.click();
 }
@@ -203,15 +211,15 @@ async function openList(ctx: WidgetContext): Promise<void> {
   const body = document.createElement('div');
   body.className = 'ulgen-ll';
   const search = document.createElement('input');
-  search.placeholder = 'Search';
+  search.placeholder = t(M.layoutSearch);
   search.spellcheck = false;
-  search.setAttribute('aria-label', 'Search layouts');
+  search.setAttribute('aria-label', t(M.layoutSearchLabel));
   const list = document.createElement('div');
   list.className = 'ulgen-ll-list';
   body.append(search, list);
   const dialog = new Dialog({
     host: ctx.host,
-    title: 'Open layout',
+    title: t(M.layoutOpenTitle),
     align: 'center',
     content: body,
     initialFocusEl: () => search,
@@ -248,8 +256,8 @@ async function openList(ctx: WidgetContext): Promise<void> {
           del.type = 'button';
           del.className = 'ulgen-ll-del';
           del.textContent = '×';
-          del.title = 'Delete';
-          del.setAttribute('aria-label', `Delete layout ${l.name}`);
+          del.title = t(M.layoutDelete);
+          del.setAttribute('aria-label', t(M.layoutDeleteNamed, { name: displayName(l.name) }));
           del.onclick = async () => {
             await library.remove(l.id);
             void render();
@@ -262,7 +270,7 @@ async function openList(ctx: WidgetContext): Promise<void> {
     if (all.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'ulgen-ll-empty';
-      empty.textContent = q ? 'No layout matches.' : 'No saved layouts yet.';
+      empty.textContent = t(q ? M.layoutNoMatch : M.layoutNone);
       list.append(empty);
     }
   };
@@ -277,11 +285,11 @@ function registerAction(): void {
   registerWidgetAction({
     id: LAYOUT_ACTION,
     target: 'topbar',
-    label: layouts.current().name,
+    label: displayName(layouts.current().name),
     icon: 'ulgen-layout',
     run: (ctx) => {
       const run: Record<MenuId, () => void> = {
-        save: () => void saveNow().then(() => ctx.toast('Layout saved', 'success')),
+        save: () => void saveNow().then(() => ctx.toast(t(M.layoutSaved), 'success')),
         rename: () => void rename(ctx),
         copy: () => void copy(ctx),
         new: () => void create(ctx),
@@ -295,13 +303,13 @@ function registerAction(): void {
         side: 'bottom',
         align: 'end',
         items: [
-          { id: 'save', label: 'Save layout', hint: 'Ctrl+S' },
-          { id: 'rename', label: 'Rename…' },
-          { id: 'copy', label: 'Make a copy…' },
-          { id: 'new', label: 'New layout…', separatorBefore: true },
-          { id: 'open', label: 'Open layout…' },
-          { id: 'export', label: 'Export to file', separatorBefore: true },
-          { id: 'import', label: 'Import from file…' },
+          { id: 'save', label: t(M.layoutMenuSave), hint: 'Ctrl+S' },
+          { id: 'rename', label: t(M.layoutMenuRename) },
+          { id: 'copy', label: t(M.layoutMenuCopy) },
+          { id: 'new', label: t(M.layoutMenuNew), separatorBefore: true },
+          { id: 'open', label: t(M.layoutMenuOpen) },
+          { id: 'export', label: t(M.layoutMenuExport), separatorBefore: true },
+          { id: 'import', label: t(M.layoutMenuImport) },
         ],
         onSelect: (id) => run[id as MenuId]?.(),
       });
@@ -344,7 +352,7 @@ export function bindLayouts(ws: VelaWorkspace): () => void {
     if (document.visibilityState === 'visible') void sync?.pull();
   };
   document.addEventListener('visibilitychange', onVisible);
-  const save = (): void => void saveNow().then(() => ws.toast('Layout saved', 'success'));
+  const save = (): void => void saveNow().then(() => ws.toast(t(M.layoutSaved), 'success'));
   // Vela's keymap sees keys only while the chart has focus; Ctrl+S must work anywhere on
   // the page and never open the browser's "save page" dialog. Caught first (capture on
   // window) and stopped, so the keymap entry below only lists it in the shortcuts panel.
@@ -355,8 +363,10 @@ export function bindLayouts(ws: VelaWorkspace): () => void {
     save();
   };
   addEventListener('keydown', onKey, true);
-  const offKey = ws.keymap.register({ id: 'layout.save', keys: 'mod+s', label: 'Save layout', category: 'Layouts', run: save });
+  const offKey = ws.keymap.register({ id: 'layout.save', keys: 'mod+s', label: M.layoutMenuSave, category: M.layoutsCategory, run: save });
+  const offLang = onLangChange(refreshLabel); // "Unnamed" reads in the new language
   return () => {
+    offLang();
     removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVisible);
     offAccount();
