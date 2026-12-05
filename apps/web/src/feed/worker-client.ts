@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { Movers } from '../worker/movers.ts';
 import type { Bar } from '@ulgen/core';
 import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 import type { BarColumns, MainToWorker, WorkerToMain } from '../protocol.ts';
@@ -34,6 +35,7 @@ export class WorkerClient {
     mark: new Set<(m: MarkPrice) => void>(),
     openInterest: new Set<(oi: OpenInterest) => void>(),
     overview: new Set<(m: Extract<WorkerToMain, { type: 'overview' }>) => void>(),
+    movers: new Set<(m: Movers) => void>(),
     alertFired: new Set<(m: AlertFiredMessage) => void>(),
     alertExpired: new Set<(id: string) => void>(),
   };
@@ -128,6 +130,9 @@ export class WorkerClient {
         break;
       case 'overview':
         for (const fn of this.listeners.overview) fn(m);
+        break;
+      case 'movers':
+        for (const fn of this.listeners.movers) fn(m.movers);
         break;
       case 'clock':
         this.clockOffsetMs = m.offsetMs;

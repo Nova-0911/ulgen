@@ -120,6 +120,9 @@ export const ticker24hSchema = z.object({
   closeTime: int,
 });
 
+/** GET /fapi/v1/ticker/24hr without a symbol: every symbol's row. */
+export const allTickers24hSchema = z.array(ticker24hSchema);
+
 /** WebSocket <symbol>@miniTicker payload (rolling 24h window). */
 export const wsMiniTickerSchema = z.object({
   e: z.literal('24hrMiniTicker'),

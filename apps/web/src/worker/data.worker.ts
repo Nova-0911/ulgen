@@ -10,6 +10,7 @@ import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
 import { SymbolDirectory } from './symbols.ts';
 import { overview } from './overview.ts';
+import { rankMovers, type Movers } from './movers.ts';
 
 /**
  * Data Worker: WebSockets, JSON parsing, tick→bar aggregation, order book, clock sync.
@@ -193,6 +194,43 @@ function watchDetails(symbol: string | null): void {
   oiTimer = setInterval(pollOpenInterest, OI_POLL_MS);
 }
 
+// ---- market movers --------------------------------------------------------------------
+
+/** One all-symbols 24h ticker request (weight 40) this often while the movers panel is open. */
+const MOVERS_POLL_MS = 60_000;
+let moversTimer: ReturnType<typeof setInterval> | undefined;
+let lastMovers: Movers | undefined;
+let moversInFlight = false;
+
+async function pollMovers(): Promise<void> {
+  if (moversInFlight || moversTimer === undefined) return;
+  moversInFlight = true;
+  try {
+    // Only what the chart can open (the symbol list is cached; it is fetched once otherwise).
+    const [rows, list] = await Promise.all([adapter.rest.tickers24h(), symbols.list()]);
+    const known = new Set(list.map((m) => m.symbol));
+    lastMovers = rankMovers(rows, (s) => known.has(s), Date.now());
+    if (moversTimer !== undefined) post({ type: 'movers', movers: lastMovers });
+  } catch (err) {
+    logger.debug('movers failed', String(err));
+  } finally {
+    moversInFlight = false;
+  }
+}
+
+function watchMovers(on: boolean): void {
+  if (!on) {
+    if (moversTimer !== undefined) clearInterval(moversTimer);
+    moversTimer = undefined;
+    return;
+  }
+  if (moversTimer !== undefined) return;
+  moversTimer = setInterval(() => void pollMovers(), MOVERS_POLL_MS);
+  // A fresh answer is shown at once; an older one too, while the new request runs.
+  if (lastMovers) post({ type: 'movers', movers: lastMovers });
+  if (!lastMovers || Date.now() - lastMovers.at > MOVERS_POLL_MS / 2) void startupGate.then(pollMovers);
+}
+
 // ---- order book (DOM) and tape --------------------------------------------------------
 
 const book = new BookFeed({ adapter, runtime, logger, post });
@@ -298,6 +336,9 @@ scope.addEventListener('message', (e) => {
       break;
     case 'watchTape':
       watchTape(m.symbol);
+      break;
+    case 'watchMovers':
+      watchMovers(m.on);
       break;
   }
 });

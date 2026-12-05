@@ -10,6 +10,7 @@ import { ORDERFLOW_PANEL, registerOrderFlow } from '../panels/orderflow/register
 import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
+import { MOVERS_PANEL, NEWS_PANEL, registerMarketPanels } from '../panels/market/register.ts';
 import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
@@ -45,6 +46,7 @@ function registerContributions(): void {
   registerWatchlist();
   registerOrderFlow();
   registerAlerts();
+  registerMarketPanels();
   registerAppMenu('ulgen-logo');
   registerLayoutMenu();
   registerAccount();
@@ -165,7 +167,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     providers: { binance: () => provider },
     // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
     // inspection panels (object tree, data window) anchored at the bottom.
-    sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, ALERTS_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
+    sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, ALERTS_PANEL, MOVERS_PANEL, NEWS_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
     topbar: {
       left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, CREATE_ALERT_ACTION, 'undo-redo', 'actions'],
       // The panel toggles live on the right rail (sidebar), so 'panels' is not listed.

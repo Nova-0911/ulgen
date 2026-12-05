@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { Movers } from './worker/movers.ts';
 import type { Overview } from './worker/overview.ts';
 import type { PriceAlert } from '@ulgen/alerts';
 import type { Bar, Timeframe } from '@ulgen/core';
@@ -50,7 +51,9 @@ export type MainToWorker =
   /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
   | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
   /** Stream this symbol's live trades for the tape (null = none). */
-  | { readonly type: 'watchTape'; readonly symbol: string | null };
+  | { readonly type: 'watchTape'; readonly symbol: string | null }
+  /** Rank the market's movers about once a minute while on (one weight-40 request each). */
+  | { readonly type: 'watchMovers'; readonly on: boolean };
 
 /** Tape rows, flattened [time, price, qty, side, ...]: side 1 = buyer aggressor, -1 = seller. */
 export const TAPE_STRIDE = 4;
@@ -93,6 +96,8 @@ export type WorkerToMain =
   | { readonly type: 'openInterest'; readonly oi: OpenInterest }
   /** Performance and technical summary of the detailed symbol, from daily bars. */
   | { readonly type: 'overview'; readonly symbol: string; readonly overview: Overview }
+  /** The market's 24h gainers, losers and most active symbols. */
+  | { readonly type: 'movers'; readonly movers: Movers }
   /** A grouped order book ladder (at most ~20 per second), best level first on each side. */
   | {
       readonly type: 'book';

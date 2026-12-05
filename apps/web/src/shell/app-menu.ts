@@ -9,6 +9,7 @@ import { LANGS, type Lang } from '../i18n/lang.ts';
 import { LANG_NAME, M } from '../i18n/messages.ts';
 import { currentLang, onLangChange, setLang, t } from '../i18n/t.ts';
 import { applyThemeMode, savedTheme, themeFor } from './theme.ts';
+import { siteUrl, type SitePage } from '../panels/market/site.ts';
 
 export const APP_MENU_ACTION = 'ulgen.menu';
 export const SETTINGS_ACTION = 'ulgen.settings';
@@ -22,6 +23,12 @@ const SETTINGS_ICON =
   '</svg>';
 
 type MenuId = 'about' | 'shortcuts' | 'settings' | 'notices' | 'theme';
+const SITE_PAGES: ReadonlyArray<[SitePage, keyof typeof M]> = [
+  ['home', 'menuSite'],
+  ['markets', 'menuMarkets'],
+  ['news', 'menuNews'],
+  ['learn', 'menuLearn'],
+];
 
 /** Set by createWorkspace: the keymap lives on the workspace, not on the action context. */
 let workspace: VelaWorkspace | undefined;
@@ -118,7 +125,9 @@ export function registerAppMenu(logoIcon: string): void {
         side: 'bottom',
         align: 'start',
         items: [
-          { id: 'about', label: t(M.menuAbout, { name: BRAND.name }) },
+          // Our public site, a new tab each: the chart keeps running here.
+          ...SITE_PAGES.map(([page, key]) => ({ id: `site:${page}`, label: t(M[key]) })),
+          { id: 'about', label: t(M.menuAbout, { name: BRAND.name }), separatorBefore: true },
           { id: 'settings', label: t(M.menuChartSettings), separatorBefore: true },
           { id: 'shortcuts', label: t(M.menuShortcuts), hint: '?' },
           { id: 'theme', label: t(M.menuDarkTheme), toggle: true, checked: savedTheme() === 'dark', separatorBefore: true },
@@ -132,6 +141,7 @@ export function registerAppMenu(logoIcon: string): void {
         ],
         onSelect: (id) => {
           if (id.startsWith('lang:')) void setLang(id.slice(5) as Lang);
+          else if (id.startsWith('site:')) window.open(siteUrl(id.slice(5) as SitePage, currentLang()), '_blank', 'noopener');
           else run[id as MenuId]?.();
         },
       });

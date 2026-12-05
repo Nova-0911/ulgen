@@ -15,6 +15,7 @@ import {
   restDepthSchema,
   serverTimeSchema,
   openInterestSchema,
+  allTickers24hSchema,
   ticker24hSchema,
   tickers24hSchema,
 } from './schemas.ts';
@@ -186,17 +187,12 @@ export class BinanceRest {
 
   /** One symbol's rolling 24h ticker (weight 1). */
   async ticker24h(symbol: string): Promise<Ticker> {
-    const t = await this.get(`/fapi/v1/ticker/24hr${query({ symbol })}`, ticker24hSchema);
-    return {
-      symbol: t.symbol,
-      last: Number(t.lastPrice),
-      open: Number(t.openPrice),
-      high: Number(t.highPrice),
-      low: Number(t.lowPrice),
-      volume: Number(t.volume),
-      quoteVolume: Number(t.quoteVolume),
-      eventTime: t.closeTime,
-    };
+    return toTicker(await this.get(`/fapi/v1/ticker/24hr${query({ symbol })}`, ticker24hSchema));
+  }
+
+  /** Every symbol's rolling 24h ticker (weight 40): the market movers. */
+  async tickers24h(): Promise<Ticker[]> {
+    return (await this.get('/fapi/v1/ticker/24hr', allTickers24hSchema)).map(toTicker);
   }
 
   /** One contract's current open interest, in base units (weight 1). */
@@ -287,4 +283,17 @@ export async function fillGap(
     next = last.id + 1;
   }
   return { trades, qtyDecimals, complete: next > toId };
+}
+
+function toTicker(t: z.infer<typeof ticker24hSchema>): Ticker {
+  return {
+    symbol: t.symbol,
+    last: Number(t.lastPrice),
+    open: Number(t.openPrice),
+    high: Number(t.highPrice),
+    low: Number(t.lowPrice),
+    volume: Number(t.volume),
+    quoteVolume: Number(t.quoteVolume),
+    eventTime: t.closeTime,
+  };
 }
