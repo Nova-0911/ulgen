@@ -2,7 +2,7 @@
 import { BINANCE_FAPI, BINANCE_FSTREAM } from '@ulgen/exchanges';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { coinIcons } from './coin-icons.plugin.ts';
+import { coinIcons } from '../../tools/coin-icons.ts';
 import { type Plugin, defineConfig, loadEnv } from 'vite';
 import { DEFAULT_TIMEFRAME, SYMBOL_KEY, SYMBOL_PATTERN, TIMEFRAME_KEY, migrateLegacyStorage } from './src/boot-keys.ts';
 
@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const symbol = (env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
   return {
-    plugins: [react(), tailwindcss(), coinIcons(), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
+    plugins: [react(), tailwindcss(), coinIcons(import.meta.url), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
     worker: { format: 'es' },
     // The API server (apps/server) in development; in production Caddy serves both on one origin.
     server: { proxy: { '/api': API_PROXY } },

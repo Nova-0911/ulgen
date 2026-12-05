@@ -1,0 +1,12 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import SymbolPage from '../../../components/SymbolPage.astro';
+import Base from '../../../layouts/Base.astro';
+import { SITE_SYMBOLS, type SiteSymbol, displayName } from '../../../lib/symbols.ts';
+
+export function getStaticPaths() {
+  return SITE_SYMBOLS.map((sym) => ({ params: { symbol: sym.symbol }, props: { sym } }));
+}
+const { sym } = Astro.props as { sym: SiteSymbol };
+---
+<Base lang="en" title={`${displayName(sym, 'en')} (${sym.symbol})`} description={sym.about.en} alternate={`/sembol/${sym.symbol}/`}><SymbolPage lang="en" sym={sym} /></Base>

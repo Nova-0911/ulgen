@@ -1,0 +1,12 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import ArticlePage from '../../components/ArticlePage.astro';
+import Base from '../../layouts/Base.astro';
+import { ARTICLES, type Article } from '../../lib/articles.ts';
+
+export function getStaticPaths() {
+  return ARTICLES.map((article) => ({ params: { slug: article.slug }, props: { article } }));
+}
+const { article } = Astro.props as { article: Article };
+---
+<Base lang="tr" route="learn" title={article.title.tr} description={article.summary.tr} alternate={`/en/learn/${article.slug}/`}><ArticlePage lang="tr" article={article} /></Base>

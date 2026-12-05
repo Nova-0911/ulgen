@@ -1,0 +1,21 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Article } from '../lib/articles.ts';
+import { chartLink, type Lang, ROUTES, T } from '../lib/i18n.ts';
+interface Props {
+  lang: Lang;
+  article: Article;
+}
+const { lang, article } = Astro.props;
+const t = T[lang];
+---
+<div class="wrap">
+  <article class="prose section">
+    <a href={ROUTES.learn[lang]} style="color:var(--accent);font-weight:600">← {t.learnTitle}</a>
+    <p class="muted" style="margin:24px 0 8px;text-transform:uppercase;font-size:13px;font-weight:700;letter-spacing:.06em">{article.tag[lang]}</p>
+    <h1 style="font-size:42px;letter-spacing:-.03em">{article.title[lang]}</h1>
+    {article.body[lang].map((p) => (p.startsWith('## ') ? <h2>{p.slice(3)}</h2> : <p>{p}</p>))}
+    <p style="margin-top:36px"><a class="btn btn-accent btn-lg" href={chartLink()}>{t.heroCta}</a></p>
+    <p class="muted" style="font-size:13px">{t.disclaimer}</p>
+  </article>
+</div>

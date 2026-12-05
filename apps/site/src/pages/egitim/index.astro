@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/LearnIndex.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES, T } from '../../lib/i18n.ts';
+---
+<Base lang="tr" route="learn" title={T.tr.learnTitle} description={T.tr.learnText} alternate={ROUTES.learn.en}><Page lang="tr" /></Base>

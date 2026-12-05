@@ -1,0 +1,17 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { type Lang, T } from '../lib/i18n.ts';
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = T[lang];
+---
+<div class="wrap">
+  <div class="page-head"><h1>{t.newsTitle}</h1><p>{t.newsText}</p></div>
+  <div class="section"><div class="news-list" data-news="50" data-lang={lang} data-empty={t.newsEmpty}><p class="muted">{t.loading}</p></div></div>
+</div>
+<script>
+  import { loadNews } from '../scripts/news.ts';
+  void loadNews();
+</script>

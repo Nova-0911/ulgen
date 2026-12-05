@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev": "pnpm --filter @ulgen/web dev",
+    "site": "pnpm --filter @ulgen/site dev",
     "smoke": "pnpm --filter @ulgen/exchanges smoke",
     "perf": "node tools/perf/run.mjs",
     "perf:seam": "node tools/perf/seam-check.mjs",

@@ -1,0 +1,41 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { type Lang, T } from '../lib/i18n.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = T[lang];
+---
+<div class="wrap">
+  <div class="page-head"><h1>{t.marketsTitle}</h1><p>{t.marketsText}</p></div>
+  <div class="toolbar" data-lang={lang}>
+    <div class="tabs" role="group">
+      <button type="button" data-view="table" aria-pressed="true">{t.table}</button>
+      <button type="button" data-view="heat" aria-pressed="false">{t.heatmap}</button>
+    </div>
+    <input class="filter" type="search" placeholder={t.filter} aria-label={t.filter} />
+  </div>
+  <div data-pane="heat" hidden><div class="heat"></div></div>
+  <div data-pane="table">
+    <table class="market">
+      <thead>
+        <tr>
+          <th data-sort="symbol">{t.symbol}</th>
+          <th data-sort="last">{t.price}</th>
+          <th data-sort="changePct">{t.change}</th>
+          <th data-sort="high">{t.high}</th>
+          <th data-sort="low">{t.low}</th>
+          <th data-sort="quoteVolume">{t.volume} ▾</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="6" class="muted">{t.loading}</td></tr></tbody>
+    </table>
+  </div>
+  <div style="height:64px"></div>
+</div>
+<script>
+  import { startMarkets } from '../scripts/markets.ts';
+  startMarkets();
+</script>

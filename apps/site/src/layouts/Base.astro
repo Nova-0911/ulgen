@@ -1,0 +1,43 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BRAND } from '@ulgen/core';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import type { Lang, Route } from '../lib/i18n.ts';
+import '../styles/site.css';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  route?: Route;
+  /** The same page in the other language. */
+  alternate: string;
+}
+const { lang, title, description, route, alternate } = Astro.props;
+const full = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
+---
+<!doctype html>
+<html lang={lang} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={BRAND.colors.background} />
+    <link rel="alternate" hreflang={lang === 'tr' ? 'en' : 'tr'} href={alternate} />
+    <link rel="preconnect" href="https://fapi.binance.com" crossorigin />
+    <link rel="preconnect" href="https://fstream.binance.com" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('ulgen:theme') === 'light') document.documentElement.dataset.theme = 'light';
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <Header lang={lang} route={route} alternate={alternate} />
+    <main><slot /></main>
+    <Footer lang={lang} />
+  </body>
+</html>

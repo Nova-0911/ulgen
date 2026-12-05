@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import MarketsPage from '../../../components/MarketsPage.astro';
+import Base from '../../../layouts/Base.astro';
+import { ROUTES, T } from '../../../lib/i18n.ts';
+---
+<Base lang="en" route="markets" title={T.en.navMarkets} description={T.en.marketsText} alternate={ROUTES.markets.tr}><MarketsPage lang="en" /></Base>

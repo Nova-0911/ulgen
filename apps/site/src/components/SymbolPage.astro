@@ -1,0 +1,67 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { logoHtml } from '../lib/icons.ts';
+import { chartLink, type Lang, symbolPath, T } from '../lib/i18n.ts';
+import { SITE_SYMBOLS, type SiteSymbol, displayName } from '../lib/symbols.ts';
+
+interface Props {
+  lang: Lang;
+  sym: SiteSymbol;
+}
+const { lang, sym } = Astro.props;
+const t = T[lang];
+const perf = lang === 'tr' ? ['1H', '1A', '3A', '6A', 'YBB', '1Y'] : ['1W', '1M', '3M', '6M', 'YTD', '1Y'];
+const ranges = lang === 'tr' ? [['1G', '15m', 96], ['1H', '2h', 84], ['1A', '8h', 90], ['1Y', '1d', 365]] : [['1D', '15m', 96], ['1W', '2h', 84], ['1M', '8h', 90], ['1Y', '1d', 365]];
+const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol);
+---
+<div class="wrap" data-symbol={sym.symbol}>
+  <div class="sym-head">
+    <Fragment set:html={logoHtml(sym.symbol, 56)} />
+    <div>
+      <h1>{displayName(sym, lang)} <span class="muted" style="font-weight:600">{sym.symbol}</span></h1>
+      <div class="sub">Binance · {t.perpetual}</div>
+    </div>
+    <a class="btn btn-accent btn-lg" style="margin-left:auto" href={chartLink(sym.symbol)}>{t.openInChart}</a>
+  </div>
+  <div class="sym-price"><span class="big num" data-f="last">–</span><span class="chg num" data-f="chg">–</span><span class="live-dot">{t.liveNow}</span></div>
+  <div class="sym-grid">
+    <div class="panel sym-chart">
+      <div class="ranges">{ranges.map(([label, iv, n], i) => <button type="button" data-iv={iv} data-n={n} aria-pressed={String(i === 0)}>{label}</button>)}</div>
+      <canvas aria-hidden="true"></canvas>
+    </div>
+    <div style="display:grid;gap:20px;align-content:start">
+      <div class="panel">
+        <dl class="kv">
+          <div><dt>{t.high}</dt><dd class="num" data-f="high">–</dd></div>
+          <div><dt>{t.low}</dt><dd class="num" data-f="low">–</dd></div>
+          <div><dt>{t.volume}</dt><dd class="num" data-f="vol">–</dd></div>
+          <div><dt>{t.change}</dt><dd class="num" data-f="chg2">–</dd></div>
+        </dl>
+      </div>
+      <div class="panel">
+        <h3>{t.performance}</h3>
+        <div class="perf">{perf.map((p, i) => <div data-perf={i}><b class="num">–</b><span>{p}</span></div>)}</div>
+      </div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="sym-grid">
+      <div class="prose">
+        <h2 style="margin-top:0">{lang === 'tr' ? `${displayName(sym, lang)} hakkında` : `About ${displayName(sym, lang)}`}</h2>
+        <p>{sym.about[lang]}</p>
+        <h2>{t.latestNews}</h2>
+        <div class="news-list" data-news="8" data-symbol={sym.symbol} data-lang={lang} data-empty={t.newsEmpty}></div>
+      </div>
+      <div class="panel" style="align-self:start">
+        <h3>{t.related}</h3>
+        <div class="rows">
+          {others.map((o) => <a href={symbolPath(lang, o.symbol)} data-other={o.symbol}><Fragment set:html={logoHtml(o.symbol, 24)} /><b>{displayName(o, lang)}</b><span class="num" data-f="last">–</span><span class="chip num" data-f="chg">–</span></a>)}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  import { startSymbol } from '../scripts/symbol.ts';
+  startSymbol();
+</script>

@@ -1,0 +1,56 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BRAND } from '@ulgen/core';
+import { chartLink, type Lang, type Route, ROUTES, T } from '../lib/i18n.ts';
+import { SITE_SYMBOLS, displayName } from '../lib/symbols.ts';
+import Logo from './Logo.astro';
+
+interface Props {
+  lang: Lang;
+  route?: Route;
+  /** The same page in the other language. */
+  alternate: string;
+}
+const { lang, route, alternate } = Astro.props;
+const t = T[lang];
+const nav: Array<[Route, string]> = [
+  ['markets', t.navMarkets],
+  ['news', t.navNews],
+  ['learn', t.navLearn],
+];
+const symbols = SITE_SYMBOLS.map((s) => ({ s: s.symbol, n: displayName(s, lang), b: s.base }));
+---
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href={ROUTES.home[lang]}><span class="brand-mark"><Logo /></span><span>{BRAND.name}</span></a>
+    <form class="search" role="search" data-lang={lang} data-symbols={JSON.stringify(symbols)}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input type="search" name="q" placeholder={t.search} autocomplete="off" aria-label={t.search} />
+      <ul class="search-list" hidden></ul>
+    </form>
+    <nav class="nav">
+      <a href={chartLink()}>{t.navChart}</a>
+      {nav.map(([r, label]) => <a href={ROUTES[r][lang]} aria-current={r === route ? 'page' : undefined}>{label}</a>)}
+    </nav>
+    <div class="top-end">
+      <a class="lang" href={alternate} hreflang={lang === 'tr' ? 'en' : 'tr'}>{lang === 'tr' ? 'EN' : 'TR'}</a>
+      <button class="icon-btn theme-btn" type="button" aria-label={t.theme} title={t.theme}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+      </button>
+      <a class="btn btn-accent" href={chartLink()}>{t.openChart}</a>
+    </div>
+  </div>
+</header>
+
+<script>
+  import { symbolPathFor } from '../scripts/search.ts';
+  // Theme: the same key as the chart app (one origin in production).
+  document.querySelector('.theme-btn')?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('ulgen:theme', next);
+    } catch {}
+  });
+  symbolPathFor(document.querySelector<HTMLFormElement>('form.search'));
+</script>

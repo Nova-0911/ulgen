@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/NewsPage.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES, T } from '../../lib/i18n.ts';
+---
+<Base lang="tr" route="news" title={T.tr.newsTitle} description={T.tr.newsText} alternate={ROUTES.news.en}><Page lang="tr" /></Base>

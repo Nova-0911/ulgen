@@ -1,0 +1,92 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { logoHtml } from '../lib/icons.ts';
+import { chartLink, type Lang, ROUTES, symbolPath, T } from '../lib/i18n.ts';
+import { SITE_SYMBOLS, displayName } from '../lib/symbols.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = T[lang];
+const summary = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'XAUUSDT', 'XAGUSDT'].map((s) => SITE_SYMBOLS.find((x) => x.symbol === s)!);
+const icons = ['⚡', '∞', '🔔', '📊', '🔌', '⟨/⟩'];
+const stats = lang === 'tr'
+  ? [['1 sn', 'en küçük mum'], ['∞', 'indikatör ve alarm'], ['0 ₺', 'ücret']]
+  : [['1 s', 'smallest candle'], ['∞', 'indicators and alerts'], ['$0', 'price']];
+const [title1, ...rest] = t.heroTitle.split(' ');
+---
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>{title1} <em>{rest.slice(0, -1).join(' ')}</em> {rest.at(-1)}</h1>
+      <p>{t.heroText}</p>
+      <div class="hero-actions">
+        <a class="btn btn-accent btn-lg" href={chartLink()}>{t.heroCta}</a>
+        <a class="btn btn-lg" href={ROUTES.markets[lang]}>{t.heroSecondary}</a>
+      </div>
+      <div class="stats">
+        {stats.map(([v, l]) => <div><b>{v}</b><span>{l}</span></div>)}
+      </div>
+    </div>
+    <a class="hero-chart" href={chartLink('BTCUSDT')} data-hero="BTCUSDT">
+      <div class="hero-chart-head">
+        <Fragment set:html={logoHtml('BTCUSDT', 32)} />
+        <div><b>BTCUSDT</b><div class="muted">Bitcoin · 15m</div></div>
+        <div class="hero-chart-price"><span class="big num" data-f="last">–</span><span class="num" data-f="chg">–</span></div>
+      </div>
+      <canvas aria-hidden="true"></canvas>
+      <span class="live-dot">{t.liveNow}</span>
+    </a>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>{t.summary}</h2><a href={ROUTES.markets[lang]}>{t.seeAll} →</a></div>
+    <div class="cards">
+      {summary.map((s) => (
+        <a class="card" href={symbolPath(lang, s.symbol)} data-card={s.symbol}>
+          <div class="card-head"><Fragment set:html={logoHtml(s.symbol, 28)} /><div><b>{displayName(s, lang)}</b><small>{s.symbol}</small></div></div>
+          <span class="price num" data-f="last">–</span>
+          <span class="num" data-f="chg">–</span>
+          <canvas aria-hidden="true"></canvas>
+        </a>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="wrap movers" data-lang={lang}>
+    <div class="panel"><h3>{t.gainers}</h3><div class="rows" data-movers="gainers"><p class="muted">{t.loading}</p></div></div>
+    <div class="panel"><h3>{t.losers}</h3><div class="rows" data-movers="losers"><p class="muted">{t.loading}</p></div></div>
+    <div class="panel"><h3>{t.active}</h3><div class="rows" data-movers="active"><p class="muted">{t.loading}</p></div></div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head"><h2>{t.latestNews}</h2><a href={ROUTES.news[lang]}>{t.seeAll} →</a></div>
+    <div class="news-list" data-news="6" data-lang={lang} data-empty={t.newsEmpty}></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>{t.featuresTitle}</h2></div>
+    <div class="features">
+      {t.features.map(([h, p], i) => <div class="feature"><i>{icons[i]}</i><h3>{h}</h3><p>{p}</p></div>)}
+    </div>
+    <div class="cta">
+      <h2>{t.ctaTitle}</h2>
+      <p>{t.ctaText}</p>
+      <a class="btn btn-accent btn-lg" href={chartLink()}>{t.heroCta}</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { startHome } from '../scripts/home.ts';
+  startHome();
+</script>

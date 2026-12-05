@@ -1,0 +1,23 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { ARTICLES, learnPath } from '../lib/articles.ts';
+import { type Lang, T } from '../lib/i18n.ts';
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = T[lang];
+---
+<div class="wrap">
+  <div class="page-head"><h1>{t.learnTitle}</h1><p>{t.learnText}</p></div>
+  <div class="section articles">
+    {ARTICLES.map((a) => (
+      <a class="article-card" href={learnPath(lang, a.slug)}>
+        <span class="tag">{a.tag[lang]}</span>
+        <h3>{a.title[lang]}</h3>
+        <p>{a.summary[lang]}</p>
+        <span style="color:var(--accent);font-weight:600">{t.readMore} →</span>
+      </a>
+    ))}
+  </div>
+</div>
