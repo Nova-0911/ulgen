@@ -72,7 +72,7 @@ export function render() {
     const license = licenseOf(p);
     let text;
     if (license.startsWith('AGPL-')) {
-      text = 'GNU Affero General Public License v3.0: the same text as Ülgen\'s own LICENSE.';
+      text = 'GNU Affero General Public License v3.0: the same text as Ulgen\'s own LICENSE.';
     } else {
       const licenses = filesLike(p.dir, /^(licen[cs]e|copying)(\.|$)/i);
       if (!licenses.length) throw new Error(`${p.name}@${p.version}: no license file`);

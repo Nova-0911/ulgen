@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * Ülgen's mark: a sun rising over the horizon (Ülgen is the Turkic sky deity of light).
+ * Ulgen's mark: a sun rising over the horizon (Ulgen is the Turkic sky deity of light).
  * Our own drawing, single colour via currentColor for the icon slot.
  */
 export const LOGO_ICON_SVG =

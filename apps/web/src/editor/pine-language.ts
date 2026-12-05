@@ -3,7 +3,7 @@
 import { type StreamParser, StreamLanguage, type StringStream } from '@codemirror/language';
 
 /**
- * Pine Script highlighting, written for Ülgen from the language's public reference
+ * Pine Script highlighting, written for Ulgen from the language's public reference
  * (keywords, types, namespaces): a small stream tokenizer, no grammar copied from
  * another editor. Token names are CodeMirror tag paths (`tag.modifier…`).
  */

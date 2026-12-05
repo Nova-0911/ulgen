@@ -113,7 +113,7 @@ export function liveTickers(onRows: (rows: Ticker[]) => void): () => void {
   };
 }
 
-const klineRow = z.tuple([num, num, num, num, num]).rest(z.unknown());
+const klineRow = z.tuple([num, num, num, num, num, num]).rest(z.unknown());
 
 export interface Candle {
   readonly time: number;
@@ -121,6 +121,8 @@ export interface Candle {
   readonly high: number;
   readonly low: number;
   readonly close: number;
+  /** In the base asset. */
+  readonly volume: number;
 }
 
 /** Up to 99 klines cost weight 1. */
@@ -130,7 +132,7 @@ export async function fetchKlines(symbol: string, interval: string, limit: numbe
   return z
     .array(klineRow)
     .parse(await res.json())
-    .map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
+    .map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }));
 }
 
 export function formatCompact(v: number): string {
@@ -138,11 +140,90 @@ export function formatCompact(v: number): string {
 }
 
 export function formatPct(v: number): string {
-  return `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+  // A true minus sign: the hyphen sits low and narrow next to tabular digits.
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%`;
 }
 
 /** Price with sensible decimals for its size (the site has no symbol filters). */
 export function formatLast(v: number): string {
   const d = v >= 1000 ? 1 : v >= 100 ? 2 : v >= 1 ? 3 : v >= 0.01 ? 5 : 7;
   return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+const fundingRow = z.object({ symbol: z.string(), lastFundingRate: num, nextFundingTime: num });
+
+export interface Funding {
+  readonly symbol: string;
+  /** Per funding interval, as a fraction (0.0001 = 0.01 %). */
+  readonly rate: number;
+  readonly next: number;
+}
+
+/** Funding of every contract (premiumIndex without a symbol: weight 10). */
+export async function fetchFunding(): Promise<Map<string, Funding>> {
+  const res = await fetch(`${REST}/fapi/v1/premiumIndex`);
+  if (!res.ok) throw new Error(`funding: HTTP ${res.status}`);
+  const out = new Map<string, Funding>();
+  for (const raw of z.array(z.unknown()).parse(await res.json())) {
+    const r = fundingRow.safeParse(raw);
+    if (r.success) out.set(r.data.symbol, { symbol: r.data.symbol, rate: r.data.lastFundingRate, next: r.data.nextFundingTime });
+  }
+  return out;
+}
+
+const wsKline = z.object({ data: z.object({ k: z.object({ t: num, o: num, h: num, l: num, c: num, v: num }) }) });
+
+/** The forming candle of one market, several times a second. Reconnects; returns the stop. */
+export function liveKline(symbol: string, interval: string, onCandle: (c: Candle) => void): () => void {
+  let ws: WebSocket | undefined;
+  let stopped = false;
+  let delay = 1_000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const open = () => {
+    ws = new WebSocket(`wss://fstream.binance.com/market/stream?streams=${symbol.toLowerCase()}@kline_${interval}`);
+    ws.onopen = () => {
+      delay = 1_000;
+    };
+    ws.onmessage = (e) => {
+      const m = wsKline.safeParse(JSON.parse(String(e.data)));
+      if (!m.success) return;
+      const k = m.data.data.k;
+      onCandle({ time: k.t, open: k.o, high: k.h, low: k.l, close: k.c, volume: k.v });
+    };
+    ws.onclose = () => {
+      if (stopped) return;
+      timer = setTimeout(open, delay);
+      delay = Math.min(delay * 2, 30_000);
+    };
+  };
+  open();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    ws?.close();
+  };
+}
+
+const premiumRow = z.object({ markPrice: num, indexPrice: num, lastFundingRate: num, nextFundingTime: num });
+
+export interface Premium {
+  readonly mark: number;
+  readonly index: number;
+  readonly rate: number;
+  readonly next: number;
+}
+
+/** Mark, index and funding of one contract (weight 1). */
+export async function fetchPremium(symbol: string): Promise<Premium> {
+  const res = await fetch(`${REST}/fapi/v1/premiumIndex?symbol=${symbol}`);
+  if (!res.ok) throw new Error(`premium: HTTP ${res.status}`);
+  const r = premiumRow.parse(await res.json());
+  return { mark: r.markPrice, index: r.indexPrice, rate: r.lastFundingRate, next: r.nextFundingTime };
+}
+
+/** Open interest of one contract, in contracts (weight 1). */
+export async function fetchOpenInterest(symbol: string): Promise<number> {
+  const res = await fetch(`${REST}/fapi/v1/openInterest?symbol=${symbol}`);
+  if (!res.ok) throw new Error(`open interest: HTTP ${res.status}`);
+  return z.object({ openInterest: num }).parse(await res.json()).openInterest;
 }

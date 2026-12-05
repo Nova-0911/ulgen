@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/LoginPage.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES } from '../../lib/i18n.ts';
+---
+<Base lang="tr" route="login" title="Giriş yap" description="Telegram hesabınla tek tıkla giriş yap; alarmların Telegram’a gelsin." alternate={ROUTES.login.en}><Page lang="tr" /></Base>

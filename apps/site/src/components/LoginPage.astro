@@ -1,0 +1,102 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { chartLink, type Lang } from '../lib/i18n.ts';
+import { icon } from '../lib/ui-icons.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+/**
+ * Logging in: one account, made on the first Telegram login (the server has no passwords).
+ * The chart works without an account; alerts need one, since they reach Telegram.
+ */
+const L = {
+  tr: {
+    title: 'Giriş yap ya da hesap aç',
+    sub: 'Tek tıkla, Telegram hesabınla. Şifre yok.',
+    telegram: 'Telegram ile devam et',
+    telegramOff: 'Telegram girişi bu sunucuda şu an kapalı.',
+    noServer: 'Hesap sunucusuna ulaşılamadı. Grafiği yine de hesapsız kullanabilirsin.',
+    first: 'İlk girişte hesabın kendiliğinden açılır.',
+    or: 'ya da',
+    guest: 'Hesapsız devam et',
+    guestNote: 'Grafik, indikatörler ve kâğıt işlem hesap olmadan da çalışır. Alarmlar için giriş gerekir.',
+    failed: 'Giriş tamamlanamadı. Telegram’da onayladığından emin olup tekrar dene.',
+    hello: 'Hoş geldin',
+    signedIn: 'Giriş yaptın. Alarmların bu hesapla Telegram’a gelir.',
+    open: 'Grafiği aç',
+    logout: 'Çıkış yap',
+    legal: 'Ulgen yatırım tavsiyesi vermez. Grafikler ve fikirler yalnızca bilgi içindir.',
+    pitch: 'Piyasa önce burada görünür.',
+    points: [
+      ['bell', 'Alarmların sunucuda çalışır, tarayıcı kapalıyken bile Telegram’a gelir.'],
+      ['shield', 'Şifre tutmayız. Kimliğini Telegram doğrular.'],
+      ['candles', 'Grafik her zaman ücretsiz, hesapla ya da hesapsız.'],
+    ],
+  },
+  en: {
+    title: 'Log in or create an account',
+    sub: 'One click with your Telegram account. No password.',
+    telegram: 'Continue with Telegram',
+    telegramOff: 'Telegram login is off on this server right now.',
+    noServer: 'The account server could not be reached. You can still use the chart without an account.',
+    first: 'Your account is created on your first login.',
+    or: 'or',
+    guest: 'Continue without an account',
+    guestNote: 'The chart, indicators and paper trading work without an account. Alerts need one.',
+    failed: 'The login did not finish. Make sure you confirmed it in Telegram, then try again.',
+    hello: 'Welcome',
+    signedIn: 'You are logged in. Your alerts reach Telegram with this account.',
+    open: 'Open the chart',
+    logout: 'Log out',
+    legal: 'Ulgen gives no investment advice. Charts and ideas are for information only.',
+    pitch: 'See the market here first.',
+    points: [
+      ['bell', 'Your alerts run on our server and reach Telegram even with the browser closed.'],
+      ['shield', 'We keep no passwords. Telegram confirms who you are.'],
+      ['candles', 'The chart is always free, with or without an account.'],
+    ],
+  },
+}[lang];
+---
+<section class="login" data-lang={lang} data-text={JSON.stringify({ telegramOff: L.telegramOff, noServer: L.noServer, hello: L.hello })}>
+  <div class="login-art" aria-hidden="true">
+    <img class="login-plate" src="/home/hero-plate-1600.webp" width="1600" height="893" alt="" decoding="async" />
+    <img class="login-statue" src="/home/hero-statue-1600.webp" width="463" height="663" alt="" decoding="async" />
+    <div class="login-art-txt">
+      <p class="login-pitch">{L.pitch}</p>
+      <ul>
+        {L.points.map(([ic, txt]) => <li><span set:html={icon(ic as 'bell', 20)} />{txt}</li>)}
+      </ul>
+    </div>
+  </div>
+
+  <div class="login-side">
+    <div class="login-card">
+      <div data-view="out">
+        <h1>{L.title}</h1>
+        <p class="login-sub">{L.sub}</p>
+        <p class="login-alert" data-failed hidden>{L.failed}</p>
+        <a class="btn btn-primary btn-lg login-tg" href="/api/auth/telegram/start" data-telegram><Fragment set:html={icon('send', 20)} />{L.telegram}</a>
+        <p class="login-note" data-tg-note>{L.first}</p>
+        <div class="login-or"><span>{L.or}</span></div>
+        <a class="btn btn-ghost btn-lg login-guest" href={chartLink()}>{L.guest}</a>
+        <p class="login-note">{L.guestNote}</p>
+      </div>
+      <div data-view="in" hidden>
+        <div class="login-me" data-me></div>
+        <p class="login-sub">{L.signedIn}</p>
+        <a class="btn btn-primary btn-lg login-tg" href={chartLink()}>{L.open}</a>
+        <button class="btn btn-ghost btn-lg login-guest" type="button" data-logout-page>{L.logout}</button>
+      </div>
+      <p class="login-legal">{L.legal}</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { startLogin } from '../scripts/login.ts';
+  startLogin();
+</script>

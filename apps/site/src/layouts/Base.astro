@@ -1,5 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import '@fontsource-variable/inter';
+import '@fontsource-variable/plus-jakarta-sans';
 import { BRAND } from '@ulgen/core';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
@@ -13,30 +15,33 @@ interface Props {
   route?: Route;
   /** The same page in the other language. */
   alternate: string;
+  /** The header floats over a dark hero until the page scrolls. */
+  over?: boolean;
 }
-const { lang, title, description, route, alternate } = Astro.props;
+const { lang, title, description, route, alternate, over = false } = Astro.props;
 const full = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
 ---
 <!doctype html>
-<html lang={lang} data-theme="dark">
+<html lang={lang} data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{full}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content={BRAND.colors.background} />
+    <meta name="theme-color" content="#000000" />
     <link rel="alternate" hreflang={lang === 'tr' ? 'en' : 'tr'} href={alternate} />
     <link rel="preconnect" href="https://fapi.binance.com" crossorigin />
     <link rel="preconnect" href="https://fstream.binance.com" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline>
+      // Light pages unless the visitor chose dark (same key as the chart app).
       try {
-        if (localStorage.getItem('ulgen:theme') === 'light') document.documentElement.dataset.theme = 'light';
+        if (localStorage.getItem('ulgen:theme') === 'dark') document.documentElement.dataset.theme = 'dark';
       } catch (e) {}
     </script>
   </head>
-  <body>
-    <Header lang={lang} route={route} alternate={alternate} />
+  <body class:list={{ 'has-over': over }}>
+    <Header lang={lang} route={route} alternate={alternate} over={over} />
     <main><slot /></main>
     <Footer lang={lang} />
   </body>

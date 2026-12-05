@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Ülgen server stack. Settings come from .env (copy .env.example). The host is shared,
+# Ulgen server stack. Settings come from .env (copy .env.example). The host is shared,
 # so every service has CPU and memory limits.
 #
 #   docker compose up -d db          # database only (server run with `pnpm --filter @ulgen/server dev`)

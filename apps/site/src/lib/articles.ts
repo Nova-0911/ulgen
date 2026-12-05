@@ -25,7 +25,7 @@ export const ARTICLES: readonly Article[] = [
         '## Fitiller ne anlatır?',
         'Uzun bir üst fitil, fiyatın yükseldiğini ama orada tutunamadığını gösterir. Uzun bir alt fitil ise düşüşün alıcılarca karşılandığını anlatır. Tek bir mum tek başına sinyal değildir; ardışık mumlara ve hacme birlikte bak.',
         '## Zaman aralığı seçimi',
-        'Scalping yapıyorsan saniye ve dakika mumları anlık hareketi gösterir. Daha büyük resmi görmek için saatlik ve günlük mumlara geç. Ülgen’de 1, 5, 15 ve 30 saniyelik mumlar ücretsizdir.',
+        'Scalping yapıyorsan saniye ve dakika mumları anlık hareketi gösterir. Daha büyük resmi görmek için saatlik ve günlük mumlara geç. Ulgen’de 1, 5, 15 ve 30 saniyelik mumlar ücretsizdir.',
       ],
       en: [
         'Each candle sums up how price moved during the interval you chose (1 second, 1 minute, 1 day…). The body spans the open and the close; the wicks show the highest and lowest price in that interval.',
@@ -34,7 +34,7 @@ export const ARTICLES: readonly Article[] = [
         '## What wicks tell you',
         'A long upper wick shows price went up but could not hold there. A long lower wick shows a drop that buyers absorbed. One candle alone is not a signal; read candles in sequence, together with volume.',
         '## Picking an interval',
-        'For scalping, second and minute candles show the moment-to-moment move. Switch to hourly and daily candles for the bigger picture. On Ülgen, 1, 5, 15 and 30 second candles are free.',
+        'For scalping, second and minute candles show the moment-to-moment move. Switch to hourly and daily candles for the bigger picture. On Ulgen, 1, 5, 15 and 30 second candles are free.',
       ],
     },
   },
@@ -50,7 +50,7 @@ export const ARTICLES: readonly Article[] = [
         'RSI’ın 70’in üstüne çıkması fiyatın kısa vadede hızlı yükseldiğini (aşırı alım), 30’un altına inmesi ise hızlı düştüğünü (aşırı satım) gösterir. Güçlü trendlerde RSI uzun süre bu bölgelerde kalabilir; tek başına “sat” ya da “al” demek değildir.',
         '## Uyumsuzluk',
         'Fiyat yeni bir tepe yaparken RSI daha düşük bir tepe yapıyorsa buna negatif uyumsuzluk denir ve yükselişin güç kaybettiğine işaret edebilir. Tersi pozitif uyumsuzluktur.',
-        '## Ülgen’de RSI alarmı',
+        '## Ulgen’de RSI alarmı',
         'Grafikte RSI’ı ekledikten sonra “RSI 30’u yukarı kestiğinde” gibi bir alarm kurabilirsin. Alarm sunucumuzda çalışır ve tarayıcın kapalıyken bile Telegram’a gelir.',
       ],
       en: [
@@ -59,19 +59,19 @@ export const ARTICLES: readonly Article[] = [
         'RSI above 70 means price rose fast in the short term (overbought); below 30 means it fell fast (oversold). In strong trends RSI can stay in these zones for a long time, so on its own it is not a buy or sell signal.',
         '## Divergence',
         'When price makes a new high but RSI makes a lower high, that is bearish divergence and can hint that the rally is losing strength. The opposite is bullish divergence.',
-        '## RSI alerts on Ülgen',
+        '## RSI alerts on Ulgen',
         'Once RSI is on the chart you can set an alert such as “RSI crosses up 30”. It runs on our server and reaches you on Telegram even with your browser closed.',
       ],
     },
   },
   {
     slug: 'alarm-kurma',
-    tag: { tr: 'Ülgen', en: 'Ülgen' },
+    tag: { tr: 'Ulgen', en: 'Ulgen' },
     title: { tr: 'Fiyat alarmı nasıl kurulur?', en: 'How to set a price alert' },
     summary: { tr: 'Alt+A ile bir alarm kur, Telegram’dan bildirim al.', en: 'Set an alert with Alt+A and get it on Telegram.' },
     body: {
       tr: [
-        'Ülgen’de alarm sayısı sınırsızdır. Bir alarm kurmanın en hızlı yolu grafikteyken Alt+A tuşlarına basmaktır: fiyat alanı, o anki fiyatla dolu gelir.',
+        'Ulgen’de alarm sayısı sınırsızdır. Bir alarm kurmanın en hızlı yolu grafikteyken Alt+A tuşlarına basmaktır: fiyat alanı, o anki fiyatla dolu gelir.',
         '## Koşul ve sıklık',
         'Koşul olarak “yukarı keser”, “aşağı keser”, “üstünde” ya da “altında” seçebilirsin. Sıklık “bir kez” ise alarm tetiklenince durur; “her seferinde” ise koşul her sağlandığında tekrar çalar.',
         '## Telegram bildirimi',
@@ -80,7 +80,7 @@ export const ARTICLES: readonly Article[] = [
         'Kurduğun alarmlar grafikte kesikli çizgi olarak görünür. Sağdaki Alarmlar panelinden hepsini görebilir, düzenleyebilir ya da silebilirsin.',
       ],
       en: [
-        'Alerts on Ülgen are unlimited. The quickest way to set one is to press Alt+A on the chart: the price field starts at the current price.',
+        'Alerts on Ulgen are unlimited. The quickest way to set one is to press Alt+A on the chart: the price field starts at the current price.',
         '## Condition and frequency',
         'Pick “crosses up”, “crosses down”, “above” or “below”. With frequency “once” the alert stops after it fires; with “every time” it fires again whenever the condition holds.',
         '## Telegram notifications',

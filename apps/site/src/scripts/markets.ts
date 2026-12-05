@@ -80,4 +80,6 @@ export function startMarkets(): void {
       render();
     });
   }
+  // The header menu links straight to the heatmap with #heat.
+  if (location.hash === '#heat') bar.querySelector<HTMLButtonElement>('[data-view="heat"]')?.click();
 }

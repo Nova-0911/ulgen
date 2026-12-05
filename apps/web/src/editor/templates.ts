@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * Starting points for a new script. Written for Ülgen (AGPL-3.0-or-later, like the
+ * Starting points for a new script. Written for Ulgen (AGPL-3.0-or-later, like the
  * rest of the repo); none is copied from another product's built-ins.
  */
 import type { MessageDescriptor } from '@luxalgo/vela';

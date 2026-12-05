@@ -21,7 +21,7 @@ const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol);
       <h1>{displayName(sym, lang)} <span class="muted" style="font-weight:600">{sym.symbol}</span></h1>
       <div class="sub">Binance · {t.perpetual}</div>
     </div>
-    <a class="btn btn-accent btn-lg" style="margin-left:auto" href={chartLink(sym.symbol)}>{t.openInChart}</a>
+    <a class="btn btn-primary btn-lg" style="margin-left:auto" href={chartLink(sym.symbol)}>{t.openInChart}</a>
   </div>
   <div class="sym-price"><span class="big num" data-f="last">–</span><span class="chg num" data-f="chg">–</span><span class="live-dot">{t.liveNow}</span></div>
   <div class="sym-grid">

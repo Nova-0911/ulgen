@@ -1,92 +1,226 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ARTICLES, learnPath } from '../lib/articles.ts';
 import { logoHtml } from '../lib/icons.ts';
-import { chartLink, type Lang, ROUTES, symbolPath, T } from '../lib/i18n.ts';
-import { SITE_SYMBOLS, displayName } from '../lib/symbols.ts';
+import { chartLink, type Lang, ROUTES, T } from '../lib/i18n.ts';
+import { SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
+import { icon } from '../lib/ui-icons.ts';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const t = T[lang];
-const summary = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'XAUUSDT', 'XAGUSDT'].map((s) => SITE_SYMBOLS.find((x) => x.symbol === s)!);
-const icons = ['⚡', '∞', '🔔', '📊', '🔌', '⟨/⟩'];
-const stats = lang === 'tr'
-  ? [['1 sn', 'en küçük mum'], ['∞', 'indikatör ve alarm'], ['0 ₺', 'ücret']]
-  : [['1 s', 'smallest candle'], ['∞', 'indicators and alerts'], ['$0', 'price']];
-const [title1, ...rest] = t.heroTitle.split(' ');
+const h = t.home;
+const site = (s: string) => SITE_SYMBOLS.find((x) => x.symbol === s)!;
+const OTHER_NAMES: Readonly<Record<string, string>> = { PAXGUSDT: 'PAX Gold' };
+const name = (s: string) => OTHER_NAMES[s] ?? displayName(site(s), lang);
+const more = icon('chevronRight', 18);
+const majors = ['ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'XAUUSDT', 'XAGUSDT'];
+const funding = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT'];
+// Learn cards: each picture is a real chart of a market, drawn on the page.
+const thumbs = [
+  { symbol: 'BTCUSDT', iv: '1h', kind: 'candles' },
+  { symbol: 'ETHUSDT', iv: '4h', kind: 'line' },
+  { symbol: 'XAUUSDT', iv: '1h', kind: 'bars' },
+] as const;
+const row = (s: string, size = 40) => `
+  <a class="row" href="${symbolHref(lang, s)}" data-row="${s}">
+    ${logoHtml(s, size)}
+    <span class="row-name"><b>${name(s)}</b><span class="badge">${s}</span></span>
+    <span class="row-val"><span class="num" data-f="last">–</span><span class="num" data-f="chg">–</span></span>
+  </a>`;
 ---
-<section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <h1>{title1} <em>{rest.slice(0, -1).join(' ')}</em> {rest.at(-1)}</h1>
-      <p>{t.heroText}</p>
-      <div class="hero-actions">
-        <a class="btn btn-accent btn-lg" href={chartLink()}>{t.heroCta}</a>
-        <a class="btn btn-lg" href={ROUTES.markets[lang]}>{t.heroSecondary}</a>
-      </div>
-      <div class="stats">
-        {stats.map(([v, l]) => <div><b>{v}</b><span>{l}</span></div>)}
-      </div>
+<section class="hero" data-hero>
+  <div class="hero-scene hl" style="--d: -0.35" aria-hidden="true">
+    <img class="hero-plate" src="/home/hero-plate.webp" srcset="/home/hero-plate-1600.webp 1600w, /home/hero-plate.webp 2752w" sizes="max(100vw, 179vh)" width="2752" height="1536" alt="" fetchpriority="high" decoding="async" />
+  </div>
+  <div class="hero-title hl" style="--d: 0.45"><h1>{h.title}</h1></div>
+  <div class="hero-scene hl" style="--d: 1" aria-hidden="true">
+    <img class="hero-statue" src="/home/hero-statue.webp" srcset="/home/hero-statue-1600.webp 463w, /home/hero-statue.webp 797w" sizes="max(29vw, 52vh)" width="797" height="1141" alt="" fetchpriority="high" decoding="async" />
+  </div>
+  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="hero-in">
+    <p>{h.sub}</p>
+    <a class="btn btn-white btn-xl" href={chartLink()}>{h.cta}</a>
+    <small>{h.ctaNote}</small>
+  </div>
+  <a class="hero-down" href="#show" aria-label={h.scroll}><Fragment set:html={icon('chevronDown', 28)} /></a>
+</section>
+
+<section class="show" id="show">
+  <h2 class="show-title">{h.showTitle[0]}<br />{h.showTitle[1]}</h2>
+  <div class="show-frame">
+    <div class="show-screen">
+      <img src="/home/terminal.jpg" width="2400" height="1350" alt="" loading="lazy" decoding="async" />
+      <canvas data-terminal aria-hidden="true"></canvas>
+      <svg class="demo-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 1.5v18.2l4.9-4.6 3.3 7.4 3.3-1.5-3.2-7.2h6.8z" fill="#fff" stroke="#0b0c0e" stroke-width="1.4" stroke-linejoin="round" /></svg>
     </div>
-    <a class="hero-chart" href={chartLink('BTCUSDT')} data-hero="BTCUSDT">
-      <div class="hero-chart-head">
-        <Fragment set:html={logoHtml('BTCUSDT', 32)} />
-        <div><b>BTCUSDT</b><div class="muted">Bitcoin · 15m</div></div>
-        <div class="hero-chart-price"><span class="big num" data-f="last">–</span><span class="num" data-f="chg">–</span></div>
-      </div>
-      <canvas aria-hidden="true"></canvas>
-      <span class="live-dot">{t.liveNow}</span>
+    <a class="show-pill" href={chartLink()}>
+      <span class="show-pill-ic"><Fragment set:html={icon('chart', 22)} /></span>
+      <span><b>{h.showCta}<Fragment set:html={more} /></b><small>{h.showCtaSub}</small></span>
     </a>
   </div>
 </section>
 
-<section class="section">
-  <div class="wrap">
-    <div class="section-head"><h2>{t.summary}</h2><a href={ROUTES.markets[lang]}>{t.seeAll} →</a></div>
-    <div class="cards">
-      {summary.map((s) => (
-        <a class="card" href={symbolPath(lang, s.symbol)} data-card={s.symbol}>
-          <div class="card-head"><Fragment set:html={logoHtml(s.symbol, 28)} /><div><b>{displayName(s, lang)}</b><small>{s.symbol}</small></div></div>
-          <span class="price num" data-f="last">–</span>
+<div class="home-body" data-lang={lang}>
+  <section class="wrap ov" id="overview">
+    <div class="ov-top">
+      <a class="tile tile-big" href={symbolHref(lang, 'BTCUSDT')} data-big="BTCUSDT">
+        <div class="big-head">
+          <Fragment set:html={logoHtml('BTCUSDT', 56)} />
+          <div>
+            <div class="big-name"><b>Bitcoin</b><span class="badge">BTCUSDT</span></div>
+            <div class="big-price"><span class="num" data-f="last">–</span><small>USDT</small><span class="num" data-f="chg">–</span></div>
+          </div>
+        </div>
+        <canvas class="big-chart" aria-hidden="true"></canvas>
+      </a>
+      <div class="tile">
+        <h3 class="tile-h"><a href={ROUTES.markets[lang]}>{h.majors}<Fragment set:html={more} /></a></h3>
+        <div class="rows"><Fragment set:html={majors.map((s) => row(s)).join('')} /></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeMarkets}<Fragment set:html={more} /></a>
+      </div>
+    </div>
+
+    <div class="ov-row">
+      <div class="tile">
+        <a class="spark-card" href={symbolHref(lang, 'ETHUSDT')} data-spark="ETHUSDT">
+          <div class="spark-head"><Fragment set:html={logoHtml('ETHUSDT', 22)} /><b>Ethereum</b><span class="badge">ETHUSDT</span></div>
+          <div class="spark-price"><span class="num" data-f="last">–</span><small>USDT</small></div>
           <span class="num" data-f="chg">–</span>
           <canvas aria-hidden="true"></canvas>
+          <span class="spark-span">{h.month}</span>
+        </a>
+        <div class="breadth" data-breadth>
+          <h4>{h.breadth}</h4>
+          <div class="breadth-legend">
+            <span class="up-dot">{h.rising}<b class="num" data-b="up">–</b></span>
+            <span class="flat-dot">{h.flat}<b class="num" data-b="flat">–</b></span>
+            <span class="down-dot">{h.falling}<b class="num" data-b="down">–</b></span>
+          </div>
+          <div class="breadth-bar"><i data-bar="up"></i><i data-bar="flat"></i><i data-bar="down"></i></div>
+        </div>
+        <div class="rows"><Fragment set:html={['DOGEUSDT', 'ADAUSDT'].map((s) => row(s)).join('')} /></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeCrypto}<Fragment set:html={more} /></a>
+      </div>
+
+      <div class="tile">
+        <a class="spark-card" href={symbolHref(lang, 'XAUUSDT')} data-spark="XAUUSDT">
+          <div class="spark-head"><Fragment set:html={logoHtml('XAUUSDT', 22)} /><b>{h.gold}</b><span class="badge">XAUUSDT</span></div>
+          <div class="spark-price"><span class="num" data-f="last">–</span><small>USDT / ons</small></div>
+          <span class="num" data-f="chg">–</span>
+          <canvas aria-hidden="true"></canvas>
+          <span class="spark-span">{h.month}</span>
+        </a>
+        <div class="rows"><Fragment set:html={['XAGUSDT', 'PAXGUSDT'].map((s) => row(s)).join('')} /></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeMetals}<Fragment set:html={more} /></a>
+      </div>
+
+      <div class="tile">
+        <h3 class="tile-h"><a href={chartLink()}>{h.funding}<Fragment set:html={more} /></a></h3>
+        <div class="fund" data-funding>
+          {funding.map((s) => (
+            <a class="fund-row" href={symbolHref(lang, s)} data-fund={s}>
+              <Fragment set:html={logoHtml(s, 32)} />
+              <span class="fund-main">
+                <span class="fund-top"><b>{name(s)}</b><span class="num" data-f="rate">–</span></span>
+                <span class="fund-bar"><i></i></span>
+              </span>
+            </a>
+          ))}
+        </div>
+        <p class="fund-note"><span>{h.nextFunding}</span><b class="num" data-next>–</b></p>
+        <p class="fund-note muted">{h.fundingNote}</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="segs" aria-label={t.navMarkets}>
+    <a href="#overview">{h.tabOverview}</a>
+    <a href="#crypto">{h.tabCrypto}</a>
+    <a href="#learn">{h.tabLearn}</a>
+    <a href="#news" data-news-tab hidden>{h.tabNews}</a>
+  </nav>
+
+  <section class="wrap sec" id="crypto">
+    <h2 class="h-xl"><a href={ROUTES.markets[lang]}>{h.crypto}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <h3 class="h-md">{h.trending}</h3>
+    <div class="rail">
+      <div class="rail-track" data-trending>
+        {Array.from({ length: 6 }, () => <div class="tcard tcard-ghost"></div>)}
+      </div>
+      <button class="rail-btn rail-prev" type="button" aria-label="‹" hidden><Fragment set:html={icon('chevronLeft', 20)} /></button>
+      <button class="rail-btn rail-next" type="button" aria-label="›"><Fragment set:html={icon('chevronRight', 20)} /></button>
+    </div>
+
+    <div class="split">
+      <div>
+        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.gainers}<Fragment set:html={more} /></a></h3>
+        <div class="list" data-list="gainers"></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeGainers}<Fragment set:html={more} /></a>
+      </div>
+      <div>
+        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.losers}<Fragment set:html={more} /></a></h3>
+        <div class="list" data-list="losers"></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeLosers}<Fragment set:html={more} /></a>
+      </div>
+    </div>
+
+    <div class="split">
+      <div>
+        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.volume}<Fragment set:html={more} /></a></h3>
+        <div class="grid2" data-list="volume"></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeVolume}<Fragment set:html={more} /></a>
+      </div>
+      <div>
+        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.movers}<Fragment set:html={more} /></a></h3>
+        <div class="grid2" data-list="movers"></div>
+        <a class="more" href={ROUTES.markets[lang]}>{h.seeMovers}<Fragment set:html={more} /></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="learn">
+    <h2 class="h-xl"><a href={ROUTES.learn[lang]}>{h.learn}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <p class="h-sub">{h.learnSub}</p>
+    <div class="ideas">
+      {ARTICLES.map((a, i) => (
+        <a class="idea" href={learnPath(lang, a.slug)}>
+          <div class="idea-pic">
+            <canvas data-thumb={thumbs[i % thumbs.length]!.symbol} data-iv={thumbs[i % thumbs.length]!.iv} data-kind={thumbs[i % thumbs.length]!.kind} aria-hidden="true"></canvas>
+            <span class="idea-mark"><Fragment set:html={logoHtml(thumbs[i % thumbs.length]!.symbol, 22)} /></span>
+            <span class="idea-tag">{a.tag[lang]}</span>
+          </div>
+          <h3>{a.title[lang]}</h3>
+          <p>{a.summary[lang]}</p>
+          <div class="idea-foot"><span>{h.byTeam}</span><span class="idea-go">{t.readMore}<Fragment set:html={more} /></span></div>
         </a>
       ))}
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="section" style="padding-top:0">
-  <div class="wrap movers" data-lang={lang}>
-    <div class="panel"><h3>{t.gainers}</h3><div class="rows" data-movers="gainers"><p class="muted">{t.loading}</p></div></div>
-    <div class="panel"><h3>{t.losers}</h3><div class="rows" data-movers="losers"><p class="muted">{t.loading}</p></div></div>
-    <div class="panel"><h3>{t.active}</h3><div class="rows" data-movers="active"><p class="muted">{t.loading}</p></div></div>
-  </div>
-</section>
+  <section class="wrap sec" id="news" data-news-sec hidden>
+    <h2 class="h-xl"><a href={ROUTES.news[lang]}>{h.news}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <div class="news-grid" data-news-grid></div>
+  </section>
 
-<section class="section" style="padding-top:0">
-  <div class="wrap">
-    <div class="section-head"><h2>{t.latestNews}</h2><a href={ROUTES.news[lang]}>{t.seeAll} →</a></div>
-    <div class="news-list" data-news="6" data-lang={lang} data-empty={t.newsEmpty}></div>
-  </div>
-</section>
+</div>
 
-<section class="section">
-  <div class="wrap">
-    <div class="section-head"><h2>{t.featuresTitle}</h2></div>
-    <div class="features">
-      {t.features.map(([h, p], i) => <div class="feature"><i>{icons[i]}</i><h3>{h}</h3><p>{p}</p></div>)}
-    </div>
-    <div class="cta">
-      <h2>{t.ctaTitle}</h2>
-      <p>{t.ctaText}</p>
-      <a class="btn btn-accent btn-lg" href={chartLink()}>{t.heroCta}</a>
-    </div>
+<section class="end">
+  <img class="end-art" src="/home/end-1600.webp" srcset="/home/end-1600.webp 1600w, /home/end-2800.webp 2800w" sizes="max(100vw, 1200px)" width="2800" height="932" alt="" loading="lazy" decoding="async" />
+  <div class="end-in">
+    <h2>{h.endTitle}</h2>
+    <p>{h.endText}</p>
+    <a class="btn btn-white btn-xl" href={chartLink()}>{h.cta}</a>
   </div>
 </section>
 
 <script>
+  import { startHero } from '../scripts/hero.ts';
   import { startHome } from '../scripts/home.ts';
+  import { startTerminal } from '../scripts/terminal.ts';
+  startHero();
   startHome();
+  startTerminal();
 </script>
