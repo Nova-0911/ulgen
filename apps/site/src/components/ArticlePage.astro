@@ -1,21 +1,53 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Article } from '../lib/articles.ts';
+import { ARTICLES, type Article, learnPath, readMinutes } from '../lib/articles.ts';
 import { chartLink, type Lang, ROUTES, T } from '../lib/i18n.ts';
+import { icon } from '../lib/ui-icons.ts';
 interface Props {
   lang: Lang;
   article: Article;
 }
 const { lang, article } = Astro.props;
 const t = T[lang];
+const tr = lang === 'tr';
+const more = ARTICLES.filter((a) => a.slug !== article.slug).slice(0, 3);
 ---
-<div class="wrap">
-  <article class="prose section">
-    <a href={ROUTES.learn[lang]} style="color:var(--accent);font-weight:600">← {t.learnTitle}</a>
-    <p class="muted" style="margin:24px 0 8px;text-transform:uppercase;font-size:13px;font-weight:700;letter-spacing:.06em">{article.tag[lang]}</p>
-    <h1 style="font-size:42px;letter-spacing:-.03em">{article.title[lang]}</h1>
-    {article.body[lang].map((p) => (p.startsWith('## ') ? <h2>{p.slice(3)}</h2> : <p>{p}</p>))}
-    <p style="margin-top:36px"><a class="btn btn-primary btn-lg" href={chartLink()}>{t.heroCta}</a></p>
-    <p class="muted" style="font-size:13px">{t.disclaimer}</p>
-  </article>
+<div class="wrap lart">
+  <nav class="crumbs"><a href={ROUTES.learn[lang]}>{t.learnTitle}</a><span>/</span><span>{article.tag[lang]}</span></nav>
+  <p class="lart-meta"><span class="lcard-tag is-inline">{article.tag[lang]}</span>{tr ? 'Ulgen ekibi' : 'Ulgen team'} · {readMinutes(article, lang)} {tr ? 'dk okuma' : 'min read'}</p>
+  <h1>{article.title[lang]}</h1>
+  <p class="lart-lead">{article.summary[lang]}</p>
+
+  <div class="lart-chart">
+    <canvas class="lchart" data-learn-chart={JSON.stringify(article.chart)} data-mode="full" aria-label={`${article.chart.symbol} ${article.chart.interval}`}></canvas>
+    <span class="lart-live"><i></i>{tr ? 'Canlı' : 'Live'}</span>
+  </div>
+  <div class="lart-bar">
+    <a class="btn btn-ghost" href={chartLink(article.chart.symbol)}><Fragment set:html={icon('chart', 18)} />{tr ? 'Grafikte aç' : 'Open in the chart'}</a>
+    <span class="muted">{tr ? 'Grafik gerçek fiyatlarla, canlı.' : 'The chart runs on real prices, live.'}</span>
+  </div>
+
+  <div class="lart-cols">
+    <article class="prose lart-body">
+      {article.body[lang].map((p) => (p.startsWith('## ') ? <h2>{p.slice(3)}</h2> : <p>{p}</p>))}
+    </article>
+    <aside class="lart-side">
+      <div class="lart-topics">{article.topics[lang].map((x) => <span>{x}</span>)}</div>
+      <div class="lart-more">
+        <p class="menu-label">{tr ? 'Sıradaki' : 'Up next'}</p>
+        {more.map((a) => (
+          <a href={learnPath(lang, a.slug)}><small>{a.tag[lang]}</small><b>{a.title[lang]}</b></a>
+        ))}
+      </div>
+      <div class="lart-note">
+        <b>{tr ? 'Feragatname' : 'Disclaimer'}</b>
+        <p>{t.disclaimer}</p>
+      </div>
+    </aside>
+  </div>
+  <div style="height:80px"></div>
 </div>
+<script>
+  import { startLearn } from '../scripts/learn.ts';
+  startLearn();
+</script>

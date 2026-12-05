@@ -1,6 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Lang, T } from '../lib/i18n.ts';
+import { HEAT_LEGEND, heatColour } from '../scripts/heatmap.ts';
 
 interface Props {
   lang: Lang;
@@ -17,7 +18,15 @@ const t = T[lang];
     </div>
     <input class="filter" type="search" placeholder={t.filter} aria-label={t.filter} />
   </div>
-  <div data-pane="heat" hidden><div class="heat"></div></div>
+  <div data-pane="heat" hidden>
+    <div class="heat-wrap">
+      <div class="heatmap" data-labels={JSON.stringify({ volume: t.volume, high: t.high, low: t.low })}></div>
+    </div>
+    <div class="heat-legend">
+      <span>{lang === 'tr' ? 'Kutunun büyüklüğü 24 saatlik hacmi, rengi günlük değişimi gösterir. En hacimli 120 kontrat.' : 'A tile’s size follows 24 h volume, its colour the day’s change. The 120 busiest contracts.'}</span>
+      <span class="heat-scale">{HEAT_LEGEND.map((p) => <i style={`background:${heatColour(p)}`}>{p > 0 ? `+${p}` : p}%</i>)}</span>
+    </div>
+  </div>
   <div data-pane="table">
     <table class="market">
       <thead>

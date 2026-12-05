@@ -18,12 +18,6 @@ const name = (s: string) => OTHER_NAMES[s] ?? displayName(site(s), lang);
 const more = icon('chevronRight', 18);
 const majors = ['ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'XAUUSDT', 'XAGUSDT'];
 const funding = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT'];
-// Learn cards: each picture is a real chart of a market, drawn on the page.
-const thumbs = [
-  { symbol: 'BTCUSDT', iv: '1h', kind: 'candles' },
-  { symbol: 'ETHUSDT', iv: '4h', kind: 'line' },
-  { symbol: 'XAUUSDT', iv: '1h', kind: 'bars' },
-] as const;
 const row = (s: string, size = 40) => `
   <a class="row" href="${symbolHref(lang, s)}" data-row="${s}">
     ${logoHtml(s, size)}
@@ -185,11 +179,11 @@ const row = (s: string, size = 40) => `
     <h2 class="h-xl"><a href={ROUTES.learn[lang]}>{h.learn}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
     <p class="h-sub">{h.learnSub}</p>
     <div class="ideas">
-      {ARTICLES.map((a, i) => (
+      {ARTICLES.slice(0, 3).map((a) => (
         <a class="idea" href={learnPath(lang, a.slug)}>
           <div class="idea-pic">
-            <canvas data-thumb={thumbs[i % thumbs.length]!.symbol} data-iv={thumbs[i % thumbs.length]!.iv} data-kind={thumbs[i % thumbs.length]!.kind} aria-hidden="true"></canvas>
-            <span class="idea-mark"><Fragment set:html={logoHtml(thumbs[i % thumbs.length]!.symbol, 22)} /></span>
+            <canvas class="lchart" data-learn-chart={JSON.stringify(a.chart)} data-mode="thumb" aria-hidden="true"></canvas>
+            <span class="idea-mark"><Fragment set:html={logoHtml(a.chart.symbol, 22)} /></span>
             <span class="idea-tag">{a.tag[lang]}</span>
           </div>
           <h3>{a.title[lang]}</h3>
@@ -219,8 +213,10 @@ const row = (s: string, size = 40) => `
 <script>
   import { startHero } from '../scripts/hero.ts';
   import { startHome } from '../scripts/home.ts';
+  import { startLearn } from '../scripts/learn.ts';
   import { startTerminal } from '../scripts/terminal.ts';
   startHero();
   startHome();
   startTerminal();
+  startLearn();
 </script>

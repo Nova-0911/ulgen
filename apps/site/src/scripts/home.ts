@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { AreaChart, drawCandles } from '../lib/chart.ts';
+import { AreaChart } from '../lib/chart.ts';
 import { logoHtml } from '../lib/icons.ts';
 import type { Lang } from '../lib/i18n.ts';
 import { fetchFunding, fetchKlines, formatCompact, formatLast, formatPct, type Funding, type Ticker } from '../lib/market.ts';
@@ -51,12 +51,6 @@ export function startHome(): void {
     const c = new AreaChart(el.querySelector('canvas')!);
     charts.set(el.dataset.spark!, c);
     fetchKlines(el.dataset.spark!, '4h', 180).then((k) => c.set(k), () => {});
-  }
-  for (const cv of body.querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
-    fetchKlines(cv.dataset.thumb!, cv.dataset.iv ?? '1h', 72).then(
-      (k) => drawCandles(cv, k, (cv.dataset.kind as 'candles' | 'line' | 'bars') ?? 'candles'),
-      () => {},
-    );
   }
 
   // Lists whose members change (gainers, losers…): rebuilt only when the members do.

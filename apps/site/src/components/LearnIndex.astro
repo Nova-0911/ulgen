@@ -1,23 +1,46 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ARTICLES, learnPath } from '../lib/articles.ts';
+import { ARTICLES, learnPath, readMinutes } from '../lib/articles.ts';
 import { type Lang, T } from '../lib/i18n.ts';
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const t = T[lang];
+const tr = lang === 'tr';
+const tags = [...new Set(ARTICLES.map((a) => a.tag[lang]))];
 ---
-<div class="wrap">
-  <div class="page-head"><h1>{t.learnTitle}</h1><p>{t.learnText}</p></div>
-  <div class="section articles">
+<div class="wrap learn">
+  <div class="learn-head">
+    <div>
+      <p class="learn-eyebrow">{tr ? 'Ulgen Eğitim' : 'Ulgen Learn'} · {ARTICLES.length} {tr ? 'yazı' : 'articles'}</p>
+      <h1>{t.learnTitle}</h1>
+      <p>{t.learnText}</p>
+    </div>
+    <div class="learn-chips" role="group" aria-label={tr ? 'Konu' : 'Topic'}>
+      <button type="button" data-learn-tag="*" aria-pressed="true">{tr ? 'Tümü' : 'All'}</button>
+      {tags.map((tag) => <button type="button" data-learn-tag={tag} aria-pressed="false">{tag}</button>)}
+    </div>
+  </div>
+  <div class="lcards">
     {ARTICLES.map((a) => (
-      <a class="article-card" href={learnPath(lang, a.slug)}>
-        <span class="tag">{a.tag[lang]}</span>
+      <a class="lcard" href={learnPath(lang, a.slug)} data-card-tag={a.tag[lang]}>
+        <div class="lcard-pic">
+          <canvas class="lchart" data-learn-chart={JSON.stringify(a.chart)} data-mode="thumb" aria-hidden="true"></canvas>
+          <span class="lcard-tag">{a.tag[lang]}</span>
+        </div>
         <h3>{a.title[lang]}</h3>
         <p>{a.summary[lang]}</p>
-        <span style="color:var(--accent);font-weight:600">{t.readMore} →</span>
+        <div class="lcard-foot">
+          <span>{tr ? 'Ulgen ekibi' : 'Ulgen team'}</span>
+          <span>{readMinutes(a, lang)} {tr ? 'dk' : 'min'}</span>
+        </div>
       </a>
     ))}
   </div>
+  <div style="height:80px"></div>
 </div>
+<script>
+  import { startLearn } from '../scripts/learn.ts';
+  startLearn();
+</script>

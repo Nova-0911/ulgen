@@ -6,12 +6,25 @@ interface Props {
 }
 const { lang } = Astro.props;
 const t = T[lang];
+const tr = lang === 'tr';
 ---
-<div class="wrap">
+<div class="wrap news-page" data-news-page data-lang={lang} data-empty={t.newsEmpty} data-none={tr ? 'Bu aramaya uyan haber yok.' : 'No headlines match this search.'}>
   <div class="page-head"><h1>{t.newsTitle}</h1><p>{t.newsText}</p></div>
-  <div class="section"><div class="news-list" data-news="50" data-lang={lang} data-empty={t.newsEmpty}><p class="muted">{t.loading}</p></div></div>
+  <div class="toolbar">
+    <div class="tabs" role="group">
+      <button type="button" data-tab="all" aria-pressed="true">{tr ? 'Tümü' : 'All'}</button>
+      <button type="button" data-tab="crypto" aria-pressed="false">{tr ? 'Kripto' : 'Crypto'}</button>
+    </div>
+    <input class="filter" type="search" placeholder={tr ? 'Haberlerde ara…' : 'Search headlines…'} aria-label={tr ? 'Haberlerde ara' : 'Search headlines'} />
+  </div>
+  <div class="ntable">
+    <div class="nhead" aria-hidden="true"><span>{tr ? 'Zaman' : 'Time'}</span><span>{tr ? 'Varlık' : 'Asset'}</span><span>{tr ? 'Başlık' : 'Headline'}</span><span>{tr ? 'Kaynak' : 'Source'}</span></div>
+    <div data-rows><p class="muted" style="padding:18px 12px">{t.loading}</p></div>
+  </div>
+  <div style="height:72px"></div>
 </div>
 <script>
-  import { loadNews } from '../scripts/news.ts';
-  void loadNews();
+  import { logoHtml } from '../lib/icons.ts';
+  import { startNewsPage } from '../scripts/news.ts';
+  startNewsPage((s) => logoHtml(s, 22));
 </script>
