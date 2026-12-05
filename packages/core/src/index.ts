@@ -12,6 +12,7 @@ export {
   type Timeframe,
 } from './timeframe.ts';
 export { addUnits, decimalsOf, fromUnits, toUnits } from './fixed-qty.ts';
+export { resampleBars } from './resample.ts';
 export { IdRangeSet } from './id-range-set.ts';
 export {
   BarAggregator,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Bar, BarAggregator, type Timeframe, type Trade, bucketStart, isSecondTimeframe, tfToMs } from '@ulgen/core';
+import { type Bar, BarAggregator, type Timeframe, type Trade, bucketStart, isSecondTimeframe, resampleBars, tfToMs } from '@ulgen/core';
 import {
   type ExchangeAdapter,
   type KlineUpdate,
@@ -13,6 +13,7 @@ import {
 } from '@ulgen/exchanges';
 import { TAPE_STRIDE, type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
 import type { KvStore } from '../storage/idb.ts';
+import type { ArchiveAnswer } from './archive.ts';
 import { FormingMerge } from './forming-merge.ts';
 import {
   type CachedKlines,
@@ -57,8 +58,17 @@ function pushTape(rows: number[], t: Trade): void {
 }
 
 export interface SessionConfig {
-  /** History to seed from trades for second timeframes. */
+  /** History to seed from trades for second timeframes when our server has no archive. */
   readonly seedMs: number;
+  /**
+   * With the archive, trades still cover this much of it, so every second timeframe's
+   * first trade-built bucket begins inside the archive (the longest is 30 s).
+   */
+  readonly archiveOverlapMs: number;
+  /** An archive that ends further behind the newest trade than this is not used. */
+  readonly maxArchiveLagMs: number;
+  /** 1 s archive bars kept in memory. */
+  readonly maxArchiveBars: number;
   /** Trades kept in memory. */
   readonly retentionMs: number;
   readonly backfillConcurrency: number;
@@ -83,7 +93,10 @@ export interface SessionConfig {
 const FRESH_KLINES_MS = 30_000;
 
 export const DEFAULT_SESSION_CONFIG: SessionConfig = {
-  seedMs: 3 * 60_000,
+  seedMs: 60_000,
+  archiveOverlapMs: 30_000,
+  maxArchiveLagMs: 60_000,
+  maxArchiveBars: 6 * 3_600,
   retentionMs: 30 * 60_000,
   backfillConcurrency: 6,
   maxBackfillPages: 60,
@@ -111,6 +124,8 @@ export interface SessionDeps {
   readonly cache?: KvStore;
   /** Every live trade as it arrives (price alerts); not called for history or gap-fill. */
   onLiveTrade?(price: number, time: number): void;
+  /** Our server's 1 s archive for second history (absent ⇒ trades only). */
+  archive?(symbol: string, to?: number): Promise<ArchiveAnswer | undefined>;
 }
 
 type Restored = NonNullable<ReturnType<typeof decodeTrades>>;
@@ -175,6 +190,15 @@ export class SymbolSession {
   private secondsWanted = false;
   /** The current epoch's backfill, waiting for a second timeframe. */
   private deferredBackfill: (() => void) | undefined;
+  /**
+   * 1 s bars from our server's archive, oldest first, complete in [archiveFrom,
+   * archiveTo): the second history older than our trades (see barsFor).
+   */
+  private archive1s: Bar[] = [];
+  private archiveFrom = 0;
+  private archiveTo = 0;
+  /** Older archive requests stop here (the server's archive has a gap before it). */
+  private archiveCoveredFrom = 0;
   /** True from a cache restore until its hole to the present is filled: emission is held. */
   private catchingUp = false;
   /** While catching up: the newest trade time the store is confirmed to. */
@@ -259,7 +283,10 @@ export class SymbolSession {
       const epoch = this.epoch;
       await this.backfillDone.promise;
       if (epoch !== this.epoch) return this.fail(reqId, 'reseeded');
-      const older = this.barsFor(tf).filter((b) => to === undefined || b.time < to);
+      let older = this.barsFor(tf).filter((b) => to === undefined || b.time < to);
+      // Past what is held: the next hour from the archive, while it has one.
+      if (older.length === 0 && (await this.extendArchive(epoch))) older = this.barsFor(tf).filter((b) => to === undefined || b.time < to);
+      if (epoch !== this.epoch) return this.fail(reqId, 'reseeded');
       this.sendBars('loaded', reqId, limit === undefined ? older : older.slice(-limit));
       return;
     }
@@ -391,17 +418,24 @@ export class SymbolSession {
     run?.();
   }
 
-  /** Trades back to `seedMs` before the newest, by id in parallel; then backfillDone. */
+  /**
+   * Second history. With our server's archive: its 1 s bars, plus trades back to a
+   * little inside it (a few pages). Without: trades back to `seedMs` before the newest.
+   * Pages are fetched by id in parallel; then backfillDone.
+   */
   private async backfill(epoch: number, newest: Trade, sample: readonly Trade[]): Promise<void> {
     try {
+      const arc = await this.d.archive?.(this.symbol);
       const oldest = this.oldest;
       if (!oldest || epoch !== this.epoch) return this.finishBackfill(epoch);
+      const useArc = arc !== undefined && arc.bars.length > 0 && newest.time - arc.to <= this.cfg.maxArchiveLagMs;
+      const targetTime = useArc ? arc.to - this.cfg.archiveOverlapMs : newest.time - this.cfg.seedMs;
       const spanS = Math.max(0.001, (sample.at(-1)!.time - sample[0]!.time) / 1000);
       const res = await backfillById({
         headFirstId: oldest.id,
         headFirstTime: oldest.time,
         tradesPerSecond: sample.length / spanS,
-        targetTime: newest.time - this.cfg.seedMs,
+        targetTime,
         pageSize: this.d.adapter.tradePageSize,
         concurrency: this.cfg.backfillConcurrency,
         maxPages: this.cfg.maxBackfillPages,
@@ -413,7 +447,14 @@ export class SymbolSession {
         },
       });
       if (epoch !== this.epoch) return;
-      this.d.logger.info('seed backfill done', { pages: res.pages, reachedTarget: res.reachedTarget, trades: this.trades.size });
+      // The archive joins the trades only if they reach back into it.
+      if (useArc && res.reachedTarget && this.oldest !== undefined && this.oldest.time <= targetTime) {
+        this.archive1s = arc.bars.filter((b) => b.time >= arc.from && b.time < arc.to);
+        this.archiveFrom = arc.from;
+        this.archiveTo = arc.to;
+        this.archiveCoveredFrom = arc.coveredFrom;
+      }
+      this.d.logger.info('seed backfill done', { pages: res.pages, reachedTarget: res.reachedTarget, trades: this.trades.size, archiveBars: this.archive1s.length });
     } catch (err) {
       if (epoch !== this.epoch) return;
       this.d.logger.warn('seed backfill failed; continuing with what is loaded', String(err));
@@ -561,6 +602,7 @@ export class SymbolSession {
     this.headReady = deferred();
     this.caughtUp = deferred();
     this.deferredBackfill = undefined;
+    this.archive1s = [];
     const waiting = this.backfillDone;
     this.backfillDone = deferred();
     waiting.resolve(); // loadRange calls waiting on the old epoch see it changed and fail
@@ -706,7 +748,8 @@ export class SymbolSession {
       agg = new BarAggregator({
         tfMs,
         qtyDecimals: this.qtyDecimals,
-        retainBars: Math.ceil(this.cfg.retentionMs / tfMs) + 5,
+        // The 1 s bars also feed the archive (archiveTrades), up to an overlap past the retention.
+        retainBars: Math.ceil((this.cfg.retentionMs + this.cfg.archiveOverlapMs) / tfMs) + 5,
       });
       for (const t of this.trades.values()) agg.ingest(t);
       this.aggs.set(tf, agg);
@@ -728,7 +771,7 @@ export class SymbolSession {
     const fromTrades = this.agg(tf)
       .bars()
       .filter((b) => b.time >= cut && b.time <= until);
-    if (isSecondTimeframe(tf)) return fromTrades;
+    if (isSecondTimeframe(tf)) return this.archive1s.length > 0 ? [...this.archiveBars(tf, cut), ...fromTrades] : fromTrades;
     if (this.catchingUp) return [...(this.klines.get(tf) ?? []).filter((b) => b.time < cut), ...fromTrades];
     const older = (this.klines.get(tf) ?? []).filter((b) => b.time < cut);
     const bars = [...older, ...fromTrades];
@@ -804,12 +847,60 @@ export class SymbolSession {
     const cutoff = this.newestTime - this.cfg.retentionMs;
     if (!this.oldest || this.oldest.time >= cutoff) return;
     let oldest: Trade | undefined;
-    for (const [id, t] of this.trades) {
-      if (t.time < cutoff) this.trades.delete(id);
-      else if (!oldest || t.id < oldest.id) oldest = t;
-    }
+    for (const t of this.trades.values()) if (t.time >= cutoff && (!oldest || t.id < oldest.id)) oldest = t;
+    // Before the trades go: their bars join the archive, which must keep meeting the trade-built ones.
+    if (oldest && this.archive1s.length > 0) this.archiveTrades(oldest);
+    for (const [id, t] of this.trades) if (t.time < cutoff) this.trades.delete(id);
     this.oldest = oldest;
     this.refreshHybrid();
+  }
+
+  /**
+   * Second bars older than the trade-built ones (`cut`), from the archive: whole buckets
+   * only. The trades reach `archiveOverlapMs` into the archive, so `cut` never passes
+   * its end and the two join without a gap.
+   */
+  private archiveBars(tf: Timeframe, cut: number): Bar[] {
+    const tfMs = tfToMs(tf);
+    const start = Math.ceil(this.archiveFrom / tfMs) * tfMs;
+    const end = Math.min(cut, bucketStart(this.archiveTo, tfMs));
+    const inRange = this.archive1s.filter((b) => b.time >= start && b.time < end);
+    return tfMs === 1_000 ? inRange : resampleBars(inRange, tfMs, this.qtyDecimals);
+  }
+
+  /**
+   * Trades about to be pruned: their complete 1 s bars join the archive first, up to
+   * where every second timeframe's trade-built bars will begin (`archiveOverlapMs`, the
+   * longest bucket), so the archive still meets them.
+   */
+  private archiveTrades(newOldest: Trade): void {
+    const span = this.cfg.archiveOverlapMs;
+    const cut = Math.min(bucketStart(newOldest.time, span) + span, bucketStart(this.newestTime, 1_000));
+    if (cut <= this.archiveTo) return;
+    const from = this.archiveTo;
+    for (const b of this.agg('1s').bars()) if (b.time >= from && b.time < cut) this.archive1s.push(b);
+    this.archiveTo = cut;
+    const over = this.archive1s.length - this.cfg.maxArchiveBars;
+    if (over > 0) {
+      this.archive1s.splice(0, over);
+      this.archiveFrom = this.archive1s[0]!.time;
+    }
+  }
+
+  /** Prepends the archive's previous hour; false when there is none (or no archive). */
+  private async extendArchive(epoch: number): Promise<boolean> {
+    if (this.archive1s.length === 0 || this.archiveFrom <= this.archiveCoveredFrom) return false;
+    const before = this.archiveFrom;
+    const arc = await this.d.archive?.(this.symbol, before);
+    if (epoch !== this.epoch || this.archiveFrom !== before) return false;
+    const older = arc?.bars.filter((b) => b.time >= arc.from && b.time < before) ?? [];
+    if (!arc || older.length === 0) {
+      this.archiveCoveredFrom = before; // nothing older: the history begins here
+      return false;
+    }
+    this.archive1s = [...older, ...this.archive1s];
+    this.archiveFrom = arc.from;
+    return true;
   }
 
   private async syncClockLoop(): Promise<void> {

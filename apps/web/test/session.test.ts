@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bar, Timeframe, Trade } from '@ulgen/core';
+import { type Bar, type Timeframe, type Trade, aggregate } from '@ulgen/core';
 import type { ExchangeAdapter, LiveTickers, LiveTradeHandlers, Runtime, SymbolMeta, TradeBatch } from '@ulgen/exchanges';
 import { silentLogger } from '@ulgen/exchanges';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import type { BarColumns, WorkerToMain } from '../src/protocol.ts';
 import { type SessionConfig, SymbolSession } from '../src/worker/session.ts';
 import { type KvStore, memoryKv } from '../src/storage/idb.ts';
 import { klinesKey } from '../src/worker/trade-cache.ts';
+import type { ArchiveAnswer } from '../src/worker/archive.ts';
 
 const T0 = 1_800_000_000_000; // minute-aligned
 const PAGE = 100;
@@ -99,7 +100,11 @@ class FakeAdapter implements ExchangeAdapter {
 
 const runtime: Runtime = { now: () => T0, setTimeout: () => 0, clearTimeout: () => {}, random: () => 0.5 };
 
-function setup(all: Trade[], seedMs = 60_000, opts: { cache?: KvStore; now?: () => number; config?: Partial<SessionConfig> } = {}) {
+function setup(
+  all: Trade[],
+  seedMs = 60_000,
+  opts: { cache?: KvStore; now?: () => number; config?: Partial<SessionConfig>; archive?: (symbol: string, to?: number) => Promise<ArchiveAnswer | undefined> } = {},
+) {
   const adapter = new FakeAdapter(all);
   const out: WorkerToMain[] = [];
   const queued: Array<() => void> = [];
@@ -112,6 +117,7 @@ function setup(all: Trade[], seedMs = 60_000, opts: { cache?: KvStore; now?: () 
     schedule: (fn) => queued.push(fn),
     config: { seedMs, backfillConcurrency: 3, ...opts.config },
     ...(opts.cache ? { cache: opts.cache } : {}),
+    ...(opts.archive ? { archive: opts.archive } : {}),
   });
   const runQueued = () => {
     while (queued.length) queued.shift()!();
@@ -459,5 +465,91 @@ describe('SymbolSession: reload cache', () => {
     await settle();
     expect(ofType(b.out, 'reload')).toHaveLength(1);
     expect(b.adapter.recentCalls).toBe(2);
+  });
+});
+
+describe('SymbolSession: second history from our archive', () => {
+  const S = 1_000;
+  const all = market(12_000); // 1200 s, one trade every 100 ms
+  const bars1s = (from: number, to: number) => aggregate(all.filter((t) => t.time >= from && t.time < to), { tfMs: 1_000, qtyDecimals: 1, retainBars: 100_000 });
+  /** The archive serves [from, to) complete; older requests end at `coveredFrom`. */
+  const archiveOf = (end: number, coveredFrom = T0 + 60 * S, minutes = 5) => {
+    const calls: Array<number | undefined> = [];
+    const fn = async (_s: string, to?: number): Promise<ArchiveAnswer> => {
+      calls.push(to);
+      const t = Math.min(to ?? end, end);
+      const from = Math.max(coveredFrom, t - minutes * 60 * S);
+      return { bars: from < t ? bars1s(from, t) : [], from, to: t, coveredFrom };
+    };
+    return { fn, calls };
+  };
+  const loadAll = async (s: SymbolSession, out: WorkerToMain[], reqId: number, tf: Timeframe, to?: number) => {
+    await s.loadRange(reqId, tf, to, undefined);
+    return ofType(out, 'loaded').find((m) => m.reqId === reqId)!.bars;
+  };
+
+  it('joins archive bars and trade bars without a gap, with only a few trade pages', async () => {
+    const arc = archiveOf(T0 + 1_190 * S);
+    const { out, s, adapter } = setup(all, 60_000, { archive: arc.fn });
+    s.start();
+    await s.load(1, '5s' as Timeframe, true);
+    await settle();
+    // Trades reach 30 s into the archive: 1190 − 30 − (1199.9 − 10 s head) ≈ 3 pages.
+    expect(adapter.pageCalls).toBeLessThanOrEqual(4);
+    const from = T0 + 1_190 * S - 5 * 60 * S;
+    for (const [i, [tf, tfMs]] of ([['1s', 1_000], ['5s', 5_000], ['30s', 30_000]] as const).entries()) {
+      const got = await loadAll(s, out, 10 + i, tf as Timeframe);
+      const want = aggregate(all.filter((t) => t.time >= Math.ceil(from / tfMs) * tfMs), { tfMs, qtyDecimals: 1, retainBars: 100_000 });
+      expect(times(got)).toEqual(want.map((b) => b.time));
+      expect(Array.from(got.volume)).toEqual(want.map((b) => b.volume));
+    }
+  });
+
+  it('pages back through the archive until its coverage begins', async () => {
+    const arc = archiveOf(T0 + 1_190 * S);
+    const { out, s } = setup(all, 60_000, { archive: arc.fn });
+    s.start();
+    await s.load(1, '1s' as Timeframe, true);
+    await settle();
+    const first = times(await loadAll(s, out, 2, '1s' as Timeframe))[0]!;
+    expect(first).toBe(T0 + 890 * S);
+    const older = times(await loadAll(s, out, 3, '1s' as Timeframe, first));
+    expect(older[0]).toBe(T0 + 590 * S);
+    expect(older.at(-1)).toBe(first - S);
+    // Two more hops reach the coverage start (60 s); then the history begins.
+    await loadAll(s, out, 4, '1s' as Timeframe, older[0]);
+    const last = times(await loadAll(s, out, 5, '1s' as Timeframe, T0 + 290 * S));
+    expect(last[0]).toBe(T0 + 60 * S);
+    expect(times(await loadAll(s, out, 6, '1s' as Timeframe, T0 + 60 * S))).toEqual([]);
+    expect(arc.calls.at(-1)).not.toBe(T0 + 60 * S); // no request below the coverage
+  });
+
+  it('ignores an archive too far behind and seeds a minute from trades', async () => {
+    const arc = archiveOf(T0 + 1_100 * S); // 100 s behind the newest trade
+    const { out, s, adapter } = setup(all, 60_000, { archive: arc.fn });
+    s.start();
+    await s.load(1, '1s' as Timeframe, true);
+    await settle();
+    expect(adapter.pageCalls).toBeGreaterThanOrEqual(5);
+    // A minute back (1139.9 s), to the start of the page that crosses it.
+    const first = times(await loadAll(s, out, 2, '1s' as Timeframe))[0]!;
+    expect(first).toBeGreaterThanOrEqual(T0 + 1_129 * S);
+    expect(first).toBeLessThanOrEqual(T0 + 1_140 * S);
+  });
+
+  it('keeps the archive meeting the trades when old trades are pruned', async () => {
+    const arc = archiveOf(T0 + 1_150 * S);
+    const { out, s } = setup(all, 60_000, { archive: arc.fn, config: { retentionMs: 50_000 } });
+    s.start();
+    await s.load(1, '1s' as Timeframe, true);
+    await settle();
+    (s as unknown as { prune(): void }).prune();
+    const from = T0 + 1_150 * S - 5 * 60 * S;
+    for (const [i, tfMs] of [1_000, 5_000, 30_000].entries()) {
+      const tf = `${tfMs / 1_000}s` as Timeframe;
+      const got = await loadAll(s, out, 10 + i, tf);
+      const want = aggregate(all.filter((t) => t.time >= Math.ceil(from / tfMs) * tfMs), { tfMs, qtyDecimals: 1, retainBars: 100_000 });
+      expect(times(got)).toEqual(want.map((b) => b.time));
+    }
   });
 });

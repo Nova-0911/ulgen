@@ -18,6 +18,7 @@ describe.skipIf(!url)('bar store (database)', () => {
   });
   afterAll(async () => {
     await db.query('DELETE FROM bars_1s WHERE symbol = $1', [SYMBOL]);
+    await db.query('DELETE FROM archive_coverage WHERE symbol = $1', [SYMBOL]);
     await db.end();
   });
 
@@ -33,5 +34,13 @@ describe.skipIf(!url)('bar store (database)', () => {
     ]);
     expect(await store.lastTime(SYMBOL)).toBe(t + 1_000);
     expect(await store.lastTime('NOTHINGUSDT')).toBeUndefined();
+  });
+
+  it('stores where the archive is continuous from', async () => {
+    const store = pgBarStore(db);
+    expect(await store.coveredFrom(SYMBOL)).toBeUndefined();
+    await store.setCoveredFrom(SYMBOL, 1_800_000_000_000);
+    await store.setCoveredFrom(SYMBOL, 1_800_000_060_000);
+    expect(await store.coveredFrom(SYMBOL)).toBe(1_800_000_060_000);
   });
 });

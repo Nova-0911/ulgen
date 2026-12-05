@@ -122,6 +122,8 @@ Reload cache: each symbol session saves its newest ~3.5 min of trades (columnar,
 
 The first load answers from the newest trade page at once (a final answer, so Vela paints it); Vela then pages back through `getBars({ to })`, which is answered once the parallel backfill is done (one history merge on the main thread, so live ticks never wait behind many).
 
+Second history (decided 2026-12-05, the one exception to "no middleman"): the trade backfill runs only once a second timeframe is shown, never for 1m and up (klines carry those). It first asks our server for the collector's 1 s archive (`GET /api/bars/1s`, an hour per request, only the gap-free and settled stretch, see `archive_coverage`), then fetches trades by id back to 30 s inside it, so every second timeframe's trade-built bars begin inside the archive and the two join without a gap (`resampleBars` in core turns 1 s into 5/15/30 s exactly as the aggregator would). Without an archive (symbol not archived, server down, archive more than 60 s behind) it falls back to one minute of trades. Live data never goes through our server. Binance's REST limit is per IP, not per API key, so more keys would not help.
+
 
 
 \## Binance USDⓈ-M Futures specifics

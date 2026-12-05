@@ -61,6 +61,10 @@ async function main(): Promise<void> {
   app = buildApp({
     config,
     db,
+    bars: {
+      status: (symbol) => (config.COLLECTOR ? collector?.status(symbol) : undefined),
+      range: (symbol, from, to) => bars.range(symbol, from, to),
+    },
     alerts: {
       store: alertStore,
       service,

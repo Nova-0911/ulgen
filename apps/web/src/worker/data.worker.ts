@@ -8,6 +8,7 @@ import { AlertEngine } from './alerts.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
+import { fetchArchive } from './archive.ts';
 import { SymbolDirectory } from './symbols.ts';
 import { overview } from './overview.ts';
 import { rankMovers, type Movers } from './movers.ts';
@@ -274,6 +275,7 @@ function session(symbol: string): SymbolSession {
       schedule: (fn) => queueMicrotask(fn),
       cache: idb,
       onLiveTrade: (price, time) => alerts.onTrade(symbol, price, time),
+      archive: (sym, to) => fetchArchive(sym, to),
     });
     sessions.set(symbol, s);
     s.start();

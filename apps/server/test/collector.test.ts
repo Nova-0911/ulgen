@@ -13,7 +13,7 @@ const meta = (symbol: string): SymbolMeta => ({
 
 const trade = (id: number, time: number, price = 100, qty = 0.5, isBuyerMaker = false): Trade => ({ id, time, price, qty, isBuyerMaker });
 
-function fakes(seed: Trade[] = [], lastStored?: number) {
+function fakes(seed: Trade[] = [], lastStored?: number, storedCoverage?: number) {
   const streams = new Map<string, { handlers: LiveTradeHandlers; lastId: number | undefined; stopped: boolean }>();
   const seedCalls: Array<[string, number]> = [];
   const adapter: CollectorAdapter = {
@@ -29,6 +29,7 @@ function fakes(seed: Trade[] = [], lastStored?: number) {
     },
   };
   const rows = new Map<string, Bar>();
+  const coverage = new Map<string, number>(storedCoverage === undefined ? [] : [['BTCUSDT', storedCoverage]]);
   let failNext = false;
   const store: BarStore & { failNext(): void } = {
     upsert: async (bars: readonly SymbolBar[]) => {
@@ -40,9 +41,11 @@ function fakes(seed: Trade[] = [], lastStored?: number) {
     },
     lastTime: async () => lastStored,
     range: async () => [],
+    coveredFrom: async (symbol) => coverage.get(symbol),
+    setCoveredFrom: async (symbol, from) => void coverage.set(symbol, from),
     failNext: () => void (failNext = true),
   };
-  return { adapter, store, streams, rows, seedCalls };
+  return { adapter, store, streams, rows, seedCalls, coverage };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -124,5 +127,53 @@ describe('collector', () => {
     expect(f.streams.get('BTCUSDT')!.stopped).toBe(true);
     await vi.waitFor(() => expect(f.streams.has('ETHUSDT')).toBe(true));
     expect(collector.symbols()).toEqual(['ETHUSDT']);
+  });
+
+  describe('archive status (what charts may use as history)', () => {
+    const start = async (f: ReturnType<typeof fakes>, now: () => number) => {
+      collector = new Collector({ adapter: f.adapter, store: f.store, logger: silentLogger, now });
+      collector.setSymbols(['BTCUSDT']);
+      for (let i = 0; i < 5; i++) await settle();
+      await collector.flush();
+    };
+
+    it('covers from the resume window on a first start, up to settled bars', async () => {
+      const f = fakes([trade(1, NOW - 2_500)]);
+      await start(f, () => NOW);
+      f.streams.get('BTCUSDT')!.handlers.onStatus({ state: 'live', attempt: 0 });
+      expect(collector!.status('BTCUSDT')).toEqual({ coveredFrom: NOW - 180_000, completeTo: NOW - 3_000 });
+      expect(f.coverage.get('BTCUSDT')).toBe(NOW - 180_000);
+      expect(collector!.status('ETHUSDT')).toBeUndefined();
+    });
+
+    it('keeps the stored coverage when the restart bridges to the newest stored bar', async () => {
+      const f = fakes([], NOW - 60_000, NOW - 3_600_000);
+      await start(f, () => NOW);
+      expect(collector!.status('BTCUSDT')?.coveredFrom).toBe(NOW - 3_600_000);
+    });
+
+    it('starts a new coverage after a gap: down too long, or a hole too large to fill', async () => {
+      const f = fakes([], NOW - 600_000, NOW - 3_600_000);
+      let now = NOW;
+      await start(f, () => now);
+      expect(collector!.status('BTCUSDT')?.coveredFrom).toBe(NOW - 180_000);
+      now = NOW + 60_000;
+      f.streams.get('BTCUSDT')!.handlers.onReseedRequired('hole too large');
+      await settle();
+      expect(f.coverage.get('BTCUSDT')).toBe(NOW + 60_000);
+    });
+
+    it('holds history back to when the stream stopped being live', async () => {
+      const f = fakes();
+      let now = NOW;
+      await start(f, () => now);
+      const h = f.streams.get('BTCUSDT')!.handlers;
+      h.onStatus({ state: 'live', attempt: 0 });
+      now = NOW + 10_000;
+      h.onStatus({ state: 'reconnecting', attempt: 1 });
+      now = NOW + 20_000;
+      await collector!.flush();
+      expect(collector!.status('BTCUSDT')?.completeTo).toBe(NOW + 7_000);
+    });
   });
 });

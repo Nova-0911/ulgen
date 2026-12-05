@@ -31,6 +31,17 @@ const RETAIN_BARS = 300;
 /** After a restart, the archive is rebuilt from trades no older than this. */
 const RESUME_WINDOW_MS = 3 * 60_000;
 const FLUSH_MS = 1_000;
+/**
+ * A bar is served as history only this long after it opened: it has closed, its last
+ * trades have arrived and a flush has written it.
+ */
+const SETTLE_MS = 3_000;
+
+/** What a chart may take from the archive: bars in [coveredFrom, completeTo). */
+export interface ArchiveStatus {
+  readonly coveredFrom: number;
+  readonly completeTo: number;
+}
 
 interface Archive {
   readonly symbol: string;
@@ -38,6 +49,10 @@ interface Archive {
   readonly dirty: Map<number, Bar>;
   live: LiveTrades | undefined;
   stopped: boolean;
+  /** No gap in the stored bars since then (unknown until the start has finished). */
+  coveredFrom: number | undefined;
+  /** The stream is live (not reconnecting or gap-filling); else when it stopped being. */
+  liveState: { live: true } | { live: false; since: number };
 }
 
 export class Collector {
@@ -48,6 +63,8 @@ export class Collector {
   private metaLoaded: ReadonlyMap<string, SymbolMeta> = new Map();
   private timer: ReturnType<typeof setInterval> | undefined;
   private flushing: Promise<void> = Promise.resolve();
+  /** When the last write succeeded (everything changed before it is stored). */
+  private writtenAt = 0;
   /** Symbols start one after another: each start costs REST weight. */
   private starting: Promise<void> = Promise.resolve();
 
@@ -59,6 +76,17 @@ export class Collector {
   /** A symbol's price precision, once the symbol list has loaded. */
   priceDecimals(symbol: string): number | undefined {
     return this.metaLoaded.get(symbol)?.priceDecimals;
+  }
+
+  /** The stretch of `symbol`'s archive a chart can use as history, if it is archived. */
+  status(symbol: string): ArchiveStatus | undefined {
+    const a = this.archives.get(symbol);
+    if (!a || a.coveredFrom === undefined) return undefined;
+    // Pending writes (a failed flush) hold everything back to the last good one.
+    const settled = Math.min(this.now(), this.writtenAt + FLUSH_MS) - SETTLE_MS;
+    const upTo = a.liveState.live ? settled : Math.min(settled, a.liveState.since - SETTLE_MS);
+    const completeTo = Math.floor(upTo / 1_000) * 1_000;
+    return completeTo > a.coveredFrom ? { coveredFrom: a.coveredFrom, completeTo } : undefined;
   }
 
   /** The symbols being archived. */
@@ -92,9 +120,14 @@ export class Collector {
         taken.push([a, bars]);
         for (const bar of bars.values()) batch.push({ symbol: a.symbol, bar });
       }
-      if (batch.length === 0) return;
+      const at = this.now();
+      if (batch.length === 0) {
+        this.writtenAt = at;
+        return;
+      }
       try {
         await this.deps.store.upsert(batch);
+        this.writtenAt = at;
       } catch (err) {
         // Put them back (newer versions that arrived meanwhile win) and retry next tick.
         for (const [a, bars] of taken) for (const [t, b] of bars) if (!a.dirty.has(t)) a.dirty.set(t, b);
@@ -152,6 +185,8 @@ export class Collector {
       dirty: new Map(),
       live: undefined,
       stopped: false,
+      coveredFrom: undefined,
+      liveState: { live: false, since: this.now() },
     };
     // Dropped again before it started.
     if (this.archives.has(symbol)) return;
@@ -160,6 +195,7 @@ export class Collector {
     // Resume: rebuild the recent past from trades, from the newest stored bar's open
     // (that bar is recomputed whole) but no further back than the resume window.
     let lastId: number | undefined;
+    let coveredFrom: number;
     try {
       const last = await this.deps.store.lastTime(symbol);
       // Whole seconds: the first rebuilt bar must hold all of its trades, or it would
@@ -170,9 +206,15 @@ export class Collector {
       lastId = seed.trades.at(-1)?.id;
       // A seed cut short is fine: the stream fills on from `lastId` by trade id.
       if (!seed.complete) logger.info(`collector: ${symbol} seed cut short, the stream fills the rest`);
+      // The rebuild starts at the newest stored bar: the earlier coverage carries on.
+      // Starting later than that (down longer than the resume window) leaves a gap.
+      const bridged = last !== undefined && since <= last;
+      coveredFrom = (bridged ? await this.deps.store.coveredFrom(symbol) : undefined) ?? since;
     } catch (err) {
       logger.warn(`collector: ${symbol} resume failed, starting live (${(err as Error).message})`);
+      coveredFrom = Math.ceil(this.now() / 1_000) * 1_000;
     }
+    await this.cover(a, coveredFrom);
     if (a.stopped) return;
 
     a.live = this.deps.adapter.streamTrades(symbol, lastId, {
@@ -184,14 +226,27 @@ export class Collector {
         for (const t of trades) this.ingest(a, t);
       },
       onStatus: (s) => {
+        if (s.state === 'live') a.liveState = { live: true };
+        else if (a.liveState.live) a.liveState = { live: false, since: this.now() };
         if (s.state !== 'live') logger.info(`collector: ${symbol} ${s.state}${s.detail ? ` (${s.detail})` : ''}`);
       },
       onReseedRequired: (reason) => {
         // The hole is too large to fill by id: the archive keeps a gap there.
         logger.warn(`collector: ${symbol} gap left unfilled (${reason})`);
         a.live?.resetLastId(undefined);
+        void this.cover(a, Math.ceil(this.now() / 1_000) * 1_000);
       },
     });
     logger.info(`collector: archiving ${symbol}`);
+  }
+
+  /** Records where `a`'s archive is continuous from (in memory at once, stored for the next start). */
+  private async cover(a: Archive, from: number): Promise<void> {
+    a.coveredFrom = from;
+    try {
+      await this.deps.store.setCoveredFrom(a.symbol, from);
+    } catch (err) {
+      this.deps.logger.warn(`collector: ${a.symbol} coverage not stored (${(err as Error).message})`);
+    }
   }
 }

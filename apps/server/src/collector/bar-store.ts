@@ -16,6 +16,9 @@ export interface BarStore {
   lastTime(symbol: string): Promise<number | undefined>;
   /** Bars of `symbol` with open time in [from, to) ms, oldest first. */
   range(symbol: string, from: number, to: number): Promise<Bar[]>;
+  /** Since when (ms) the archive of `symbol` has no gap, if known. */
+  coveredFrom(symbol: string): Promise<number | undefined>;
+  setCoveredFrom(symbol: string, from: number): Promise<void>;
 }
 
 const MS = "timestamptz 'epoch' + $::bigint * interval '1 millisecond'";
@@ -57,6 +60,21 @@ export function pgBarStore(db: Db): BarStore {
         [symbol, from, to],
       );
       return r.rows.map((x) => ({ time: Number(x.t), open: x.o, high: x.h, low: x.l, close: x.c, volume: x.v, buyVolume: x.bv, sellVolume: x.sv, trades: x.n }));
+    },
+    async coveredFrom(symbol) {
+      const r = await db.query<{ t: string }>(
+        `SELECT (extract(epoch FROM covered_from) * 1000)::bigint AS t FROM archive_coverage WHERE symbol = $1`,
+        [symbol],
+      );
+      const t = r.rows[0]?.t;
+      return t === undefined ? undefined : Number(t);
+    },
+    async setCoveredFrom(symbol, from) {
+      await db.query(
+        `INSERT INTO archive_coverage (symbol, covered_from) VALUES ($1, ${toTs(2)})
+         ON CONFLICT (symbol) DO UPDATE SET covered_from = EXCLUDED.covered_from`,
+        [symbol, from],
+      );
     },
   };
 }
