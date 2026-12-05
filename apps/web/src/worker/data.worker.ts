@@ -9,6 +9,7 @@ import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
 import { fetchArchive } from './archive.ts';
+import { PaperDesk } from './paper.ts';
 import { SymbolDirectory } from './symbols.ts';
 import { overview } from './overview.ts';
 import { rankMovers, type Movers } from './movers.ts';
@@ -89,6 +90,17 @@ const symbols = new SymbolDirectory({
  */
 const alerts = new AlertEngine({ post, now: () => Date.now() });
 
+/** The paper trading account: priced by the same trades and tickers as the alerts. */
+const paper = new PaperDesk({
+  cache: idb,
+  post,
+  now: () => Date.now(),
+  snapshot: async (symbol) => {
+    const t = await adapter.tickerSnapshot(symbol);
+    return { last: t.last, time: t.eventTime };
+  },
+});
+
 // ---- 24h tickers (watchlist) ---------------------------------------------------------
 
 /** Ticker rows are coalesced per symbol and posted at most this often. */
@@ -107,6 +119,7 @@ function emitTicker(t: Ticker): void {
   if (seen !== undefined && t.eventTime < seen) return; // older than what is shown
   tickerTime.set(t.symbol, t.eventTime);
   alerts.onTicker(t.symbol, t.last, t.eventTime);
+  paper.onPrice(t.symbol, t.last, t.eventTime);
   pendingTickers.set(t.symbol, t);
   tickerFlush ??= setTimeout(() => {
     tickerFlush = undefined;
@@ -274,7 +287,10 @@ function session(symbol: string): SymbolSession {
       post,
       schedule: (fn) => queueMicrotask(fn),
       cache: idb,
-      onLiveTrade: (price, time) => alerts.onTrade(symbol, price, time),
+      onLiveTrade: (price, time) => {
+        alerts.onTrade(symbol, price, time);
+        paper.onPrice(symbol, price, time);
+      },
       archive: (sym, to) => fetchArchive(sym, to),
     });
     sessions.set(symbol, s);
@@ -323,6 +339,10 @@ scope.addEventListener('message', (e) => {
       break;
     case 'persist':
       for (const s of sessions.values()) void s.persist();
+      void paper.persist();
+      break;
+    case 'paper':
+      void paper.run(m.cmd).then((r) => post(r.ok ? { type: 'paperResult', reqId: m.reqId, ok: true, ...(r.id !== undefined ? { id: r.id } : {}) } : { type: 'paperResult', reqId: m.reqId, ok: false, error: r.error }));
       break;
     case 'watchTickers':
       watchTickers(m.symbols);

@@ -22,6 +22,7 @@
     "@luxalgo/vela": "^0.11.0",
     "@luxalgo/vela-pinets": "0.3.6",
     "@ulgen/alerts": "workspace:*",
+    "@ulgen/paper": "workspace:*",
     "@ulgen/core": "workspace:*",
     "@ulgen/exchanges": "workspace:*",
     "cryptocurrency-icons": "0.18.1",

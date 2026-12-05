@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { AccountView, PaperAccount } from '@ulgen/paper';
 import type { Movers } from './worker/movers.ts';
+import type { PaperCommand, PaperFailure } from './worker/paper.ts';
 import type { Overview } from './worker/overview.ts';
 import type { PriceAlert } from '@ulgen/alerts';
 import type { Bar, Timeframe } from '@ulgen/core';
@@ -53,7 +55,9 @@ export type MainToWorker =
   /** Stream this symbol's live trades for the tape (null = none). */
   | { readonly type: 'watchTape'; readonly symbol: string | null }
   /** Rank the market's movers about once a minute while on (one weight-40 request each). */
-  | { readonly type: 'watchMovers'; readonly on: boolean };
+  | { readonly type: 'watchMovers'; readonly on: boolean }
+  /** A paper trading request, answered with `paperResult` (and `paperState` when it changed). */
+  | { readonly type: 'paper'; readonly reqId: number; readonly cmd: PaperCommand };
 
 /** Tape rows, flattened [time, price, qty, side, ...]: side 1 = buyer aggressor, -1 = seller. */
 export const TAPE_STRIDE = 4;
@@ -98,6 +102,9 @@ export type WorkerToMain =
   | { readonly type: 'overview'; readonly symbol: string; readonly overview: Overview }
   /** The market's 24h gainers, losers and most active symbols. */
   | { readonly type: 'movers'; readonly movers: Movers }
+  /** The paper account after a change (and its P&L, at most a few times a second). */
+  | { readonly type: 'paperState'; readonly account: PaperAccount; readonly view: AccountView }
+  | { readonly type: 'paperResult'; readonly reqId: number; readonly ok: boolean; readonly id?: string; readonly error?: PaperFailure }
   /** A grouped order book ladder (at most ~20 per second), best level first on each side. */
   | {
       readonly type: 'book';

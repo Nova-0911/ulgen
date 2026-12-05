@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Paper trading panel. Colours come from Vela's theme variables. */
+.ulgen-pp { display: flex; flex-direction: column; height: 100%; overflow-y: auto; font-size: 12px; color: var(--vela-fg); }
+.ulgen-pp-banner {
+  margin: 8px 8px 0; padding: 7px 9px; border-radius: 6px; font-size: 11px; line-height: 1.4;
+  background: color-mix(in srgb, var(--vela-accent) 12%, transparent); color: var(--vela-fg-bright);
+}
+.ulgen-pp-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 10px; border-bottom: 1px solid var(--vela-border); }
+.ulgen-pp-sum div { display: flex; flex-direction: column; gap: 2px; }
+.ulgen-pp-sum span { color: var(--vela-fg-muted); font-size: 11px; }
+.ulgen-pp-sum b { color: var(--vela-fg-bright); font-variant-numeric: tabular-nums; }
+.ulgen-pp [data-dir='up'] { color: var(--vela-up); }
+.ulgen-pp [data-dir='down'] { color: var(--vela-down); }
+.ulgen-pp-ticket { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-bottom: 1px solid var(--vela-border); }
+.ulgen-pp-sym { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--vela-fg-bright); }
+.ulgen-pp-sides, .ulgen-pp-types { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.ulgen-pp-sides button, .ulgen-pp-types button {
+  padding: 6px; border: 1px solid var(--vela-border); border-radius: 6px; background: transparent; color: var(--vela-fg-muted);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.ulgen-pp-types button[aria-pressed='true'] { border-color: var(--vela-accent); color: var(--vela-fg-bright); }
+.ulgen-pp-sides button[data-side='buy'][aria-pressed='true'] { background: var(--vela-up); border-color: var(--vela-up); color: #fff; }
+.ulgen-pp-sides button[data-side='sell'][aria-pressed='true'] { background: var(--vela-down); border-color: var(--vela-down); color: #fff; }
+.ulgen-pp-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ulgen-pp-field > span { color: var(--vela-fg-muted); font-size: 11px; }
+.ulgen-pp-field input, .ulgen-pp-field select {
+  width: 100%; padding: 6px 8px; border: 1px solid var(--vela-border); border-radius: 6px; background: var(--vela-bg);
+  color: var(--vela-fg-bright); font: inherit; font-variant-numeric: tabular-nums; box-sizing: border-box;
+}
+.ulgen-pp-field input:focus, .ulgen-pp-field select:focus { outline: none; border-color: var(--vela-accent); }
+.ulgen-pp-hint { color: var(--vela-fg-muted); font-size: 10.5px; min-height: 1em; }
+.ulgen-pp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ulgen-pp-check { display: flex; align-items: center; gap: 6px; color: var(--vela-fg-muted); cursor: pointer; }
+.ulgen-pp-submit { padding: 9px; border: 0; border-radius: 6px; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.ulgen-pp-submit[data-side='buy'] { background: var(--vela-up); }
+.ulgen-pp-submit[data-side='sell'] { background: var(--vela-down); }
+.ulgen-pp-submit:disabled { opacity: 0.6; cursor: progress; }
+.ulgen-pp-list { flex: 1; min-height: 120px; }
+.ulgen-pp-row { padding: 8px 10px; border-bottom: 1px solid var(--vela-border); cursor: pointer; }
+.ulgen-pp-row:hover, .ulgen-pp-line:hover { background: var(--vela-hover); }
+.ulgen-pp-row-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--vela-fg-bright); }
+.ulgen-pp-grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.ulgen-pp-grid > span:nth-child(odd) { color: var(--vela-fg-muted); }
+.ulgen-pp-grid > span:nth-child(even) { text-align: right; }
+.ulgen-pp-tag { padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700; background: var(--vela-hover); }
+.ulgen-pp-act {
+  margin-left: auto; padding: 3px 8px; border: 1px solid var(--vela-border); border-radius: 5px; background: transparent;
+  color: var(--vela-fg-bright); font: inherit; font-size: 11px; cursor: pointer;
+}
+.ulgen-pp-act:hover { border-color: var(--vela-accent); }
+.ulgen-pp-line {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 7px 10px; border-bottom: 1px solid var(--vela-border);
+  cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.ulgen-pp-line small { width: 100%; color: var(--vela-fg-muted); font-size: 10.5px; }
+.ulgen-pp-line .ulgen-pp-pnl { margin-left: auto; font-weight: 600; }
+.ulgen-pp-reset-note { margin: 8px 10px 0; color: var(--vela-down); font-size: 11px; line-height: 1.4; }
+.ulgen-pp-reset {
+  margin: 8px 10px 10px; padding: 6px; border: 1px solid var(--vela-border); border-radius: 6px; background: transparent;
+  color: var(--vela-fg-muted); font: inherit; cursor: pointer;
+}
+.ulgen-pp-reset[data-armed] { border-color: var(--vela-down); color: var(--vela-down); font-weight: 700; }
