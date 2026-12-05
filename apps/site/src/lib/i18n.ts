@@ -17,7 +17,15 @@ export const symbolPath = (lang: Lang, symbol: string): string => (lang === 'tr'
 
 /** The chart app: /chart/ in production, its own port in development. */
 export const CHART_URL = import.meta.env.PUBLIC_CHART_URL ?? '/chart/';
-export const chartLink = (symbol?: string): string => (symbol ? `${CHART_URL}?symbol=${symbol}` : CHART_URL);
+/** What a chart link can open beside the chart (the app's `?open=`). */
+export type ChartPanel = 'watchlist' | 'orderflow' | 'paper' | 'alerts' | 'movers' | 'news' | 'pine';
+export const chartLink = (symbol?: string, open?: ChartPanel): string => {
+  const q = new URLSearchParams();
+  if (symbol) q.set('symbol', symbol);
+  if (open) q.set('open', open);
+  const s = q.toString();
+  return s ? `${CHART_URL}?${s}` : CHART_URL;
+};
 
 export const T = {
   tr: {

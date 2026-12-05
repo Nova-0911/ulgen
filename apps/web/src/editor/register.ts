@@ -43,6 +43,11 @@ async function show(ctx: WidgetContext): Promise<PineEditor> {
   return open.editor;
 }
 
+/** Opens the editor (the site's "Pine Editor" link). */
+export async function openPineEditor(ctx: WidgetContext): Promise<void> {
+  (await show(ctx)).focus();
+}
+
 function hide(): void {
   if (!open) return;
   const { editor, undock } = open;

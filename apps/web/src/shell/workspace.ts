@@ -12,6 +12,7 @@ import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { MOVERS_PANEL, NEWS_PANEL, registerMarketPanels } from '../panels/market/register.ts';
 import { PAPER_PANEL, registerPaper } from '../paper/register.ts';
+import { applyOpenTarget, takeOpenTarget } from './deep-link.ts';
 import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
@@ -89,10 +90,12 @@ function registerContributions(): void {
       const undock = ctx.dockStrip(strip, { position: 'below-bottombar' });
       // The watchlist opens by default, as traders expect, but only once the first
       // candles are painted and the main thread is idle: it never delays first paint.
+      // A site link (`?open=paper`) opens its panel instead.
       const offOpen = ctx.chart.on('load:end', ({ bars }) => {
         if (bars === 0) return;
         offOpen();
-        whenIdle(() => ctx.togglePanel(WATCHLIST_PANEL, true));
+        const target = takeOpenTarget();
+        whenIdle(() => (target ? applyOpenTarget(ctx, target) : ctx.togglePanel(WATCHLIST_PANEL, true)));
       });
       return () => {
         offOpen();

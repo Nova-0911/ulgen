@@ -118,7 +118,7 @@ const row = (s: string, size = 40) => `
       </div>
 
       <div class="tile">
-        <h3 class="tile-h"><a href={chartLink()}>{h.funding}<Fragment set:html={more} /></a></h3>
+        <h3 class="tile-h"><a href={chartLink(undefined, 'watchlist')}>{h.funding}<Fragment set:html={more} /></a></h3>
         <div class="fund" data-funding>
           {funding.map((s) => (
             <a class="fund-row" href={symbolHref(lang, s)} data-fund={s}>
