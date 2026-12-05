@@ -4,6 +4,7 @@ import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, symbolPath } from '../lib/i18n.ts';
 import { formatCompact, formatLast, formatPct, type Ticker } from '../lib/market.ts';
 import { SITE_SYMBOLS } from '../lib/symbols.ts';
+import { createHeatmap } from './heatmap.ts';
 import { onBoard } from './live.ts';
 
 type SortKey = 'symbol' | 'last' | 'changePct' | 'high' | 'low' | 'quoteVolume';
@@ -13,18 +14,15 @@ const PAGES = new Set(SITE_SYMBOLS.map((s) => s.symbol));
 /** A symbol with a page of its own opens it; any other opens in the chart. */
 const linkFor = (lang: Lang, s: string) => (PAGES.has(s) ? symbolPath(lang, s) : chartLink(s));
 
-/** Heatmap colour: green or red, stronger with the move (±8% is full). */
-function heat(pct: number): string {
-  const a = Math.min(1, Math.abs(pct) / 8);
-  return pct >= 0 ? `rgba(8,153,129,${0.25 + a * 0.75})` : `rgba(224,53,63,${0.25 + a * 0.75})`;
-}
 
 export function startMarkets(): void {
   const bar = document.querySelector<HTMLElement>('.toolbar')!;
   const lang = (bar.dataset.lang ?? 'tr') as Lang;
   const body = document.querySelector('table.market tbody')!;
-  const heatEl = document.querySelector<HTMLElement>('.heat')!;
+  const heatEl = document.querySelector<HTMLElement>('.heatmap')!;
   const filter = bar.querySelector<HTMLInputElement>('.filter')!;
+  const labels = JSON.parse(heatEl.dataset.labels ?? '{}') as { volume: string; high: string; low: string };
+  const heatmap = createHeatmap(heatEl, { link: (s) => linkFor(lang, s), filter: () => filter.value, count: 120, labels });
   let sort: SortKey = 'quoteVolume';
   let desc = true;
   let view: 'table' | 'heat' = 'table';
@@ -38,13 +36,7 @@ export function startMarkets(): void {
       const d = sort === 'symbol' ? a.symbol.localeCompare(b.symbol) : a[sort] - b[sort];
       return desc ? -d : d;
     });
-    if (view === 'heat') {
-      const top = [...rows].sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, 120);
-      heatEl.innerHTML = top
-        .map((t, i) => `<a class="${i < 4 ? 'big' : ''}" href="${linkFor(lang, t.symbol)}" style="background:${heat(t.changePct)}"><b>${t.symbol.replace(/USDT$/, '')}</b><span class="num">${formatPct(t.changePct)}</span></a>`)
-        .join('');
-      return;
-    }
+    if (view === 'heat') return heatmap.update(latest);
     body.innerHTML = rows
       .slice(0, 300)
       .map((t) => {
@@ -61,7 +53,7 @@ export function startMarkets(): void {
     latest = b;
     render();
   });
-  filter.addEventListener('input', render);
+  filter.addEventListener('input', () => (view === 'heat' ? heatmap.layout() : render()));
   for (const th of document.querySelectorAll<HTMLElement>('th[data-sort]')) {
     th.addEventListener('click', () => {
       const k = th.dataset.sort as SortKey;
@@ -77,6 +69,7 @@ export function startMarkets(): void {
       view = btn.dataset.view as 'table' | 'heat';
       for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b === btn));
       for (const pane of document.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== view;
+      if (view === 'heat') heatmap.layout();
       render();
     });
   }

@@ -43,3 +43,75 @@ export async function loadNews(): Promise<void> {
     }
   }
 }
+
+/** "3 dk önce", "2 saat önce", "dün 14:05", "3 Ara". */
+export function ago(t: number, lang: string): string {
+  const tr = lang === 'tr';
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return tr ? 'az önce' : 'just now';
+  if (s < 3600) return tr ? `${Math.floor(s / 60)} dk önce` : `${Math.floor(s / 60)} min ago`;
+  const d = new Date(t);
+  const yesterday = new Date(Date.now() - 86_400_000).toDateString() === d.toDateString();
+  if (s < 86_400 && !yesterday) return tr ? `${Math.floor(s / 3600)} saat önce` : `${Math.floor(s / 3600)} h ago`;
+  const hm = d.toLocaleTimeString(tr ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (yesterday) return tr ? `dün ${hm}` : `yesterday ${hm}`;
+  return d.toLocaleDateString(tr ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'short' });
+}
+
+/**
+ * The news page: a table of headlines (time, the assets they touch, the headline, the
+ * source), filtered by a tab and a search box, refreshed every two minutes.
+ */
+export function startNewsPage(logo: (symbol: string) => string): void {
+  const root = document.querySelector<HTMLElement>('[data-news-page]');
+  if (!root) return;
+  const lang = root.dataset.lang ?? 'tr';
+  const body = root.querySelector<HTMLElement>('[data-rows]')!;
+  const search = root.querySelector<HTMLInputElement>('.filter')!;
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+  let tab = 'all';
+  let items: NewsItem[] = [];
+  let failed = false;
+
+  const render = () => {
+    if (failed) {
+      body.innerHTML = `<p class="empty">${esc(root.dataset.empty ?? '')}</p>`;
+      return;
+    }
+    const q = search.value.trim().toLocaleLowerCase(lang);
+    const list = items.filter((n) => (tab === 'all' || n.symbols.length > 0) && (!q || n.title.toLocaleLowerCase(lang).includes(q) || n.symbols.some((s) => s.toLowerCase().includes(q))));
+    body.innerHTML = list.length
+      ? list
+          .map(
+            (n) => `<a class="nrow" href="${esc(n.url)}" target="_blank" rel="noopener">
+        <time datetime="${new Date(n.publishedAt).toISOString()}" title="${new Date(n.publishedAt).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}">${ago(n.publishedAt, lang)}</time>
+        <span class="nrow-assets">${n.symbols.slice(0, 3).map((s) => `<span title="${esc(s)}">${logo(s)}</span>`).join('')}</span>
+        <b>${esc(n.title)}</b>
+        <span class="nrow-src">${esc(n.source)}</span>
+      </a>`,
+          )
+          .join('')
+      : `<p class="empty">${esc(root.dataset.none ?? '')}</p>`;
+  };
+  const load = async () => {
+    try {
+      items = await fetchNews(new URLSearchParams({ limit: '50' }));
+      failed = false;
+    } catch {
+      failed = !items.length;
+    }
+    render();
+  };
+  for (const b of tabs) {
+    b.addEventListener('click', () => {
+      tab = b.dataset.tab!;
+      for (const o of tabs) o.setAttribute('aria-pressed', String(o === b));
+      render();
+    });
+  }
+  search.addEventListener('input', render);
+  void load();
+  setInterval(() => !document.hidden && void load(), 120_000);
+  // Relative times age; refresh them each minute without a fetch.
+  setInterval(() => !document.hidden && render(), 60_000);
+}
