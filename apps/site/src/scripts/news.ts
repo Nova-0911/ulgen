@@ -7,9 +7,18 @@ const newsSchema = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), url: z.string().url(), source: z.string(), publishedAt: z.number(), symbols: z.array(z.string()) })),
 });
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export type NewsItem = z.infer<typeof newsSchema>['items'][number];
 
-function when(t: number, lang: string): string {
+/** Headlines from our news API; throws when the API is unreachable. */
+export async function fetchNews(params: URLSearchParams): Promise<NewsItem[]> {
+  const res = await fetch(`/api/news?${params}`, { headers: { accept: 'application/json' } });
+  if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error(String(res.status));
+  return newsSchema.parse(await res.json()).items;
+}
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function when(t: number, lang: string): string {
   const d = new Date(t);
   const today = new Date().toDateString() === d.toDateString();
   return today
@@ -24,9 +33,7 @@ export async function loadNews(): Promise<void> {
     const params = new URLSearchParams({ limit: el.dataset.news ?? '20' });
     if (el.dataset.symbol) params.set('symbol', el.dataset.symbol);
     try {
-      const res = await fetch(`/api/news?${params}`, { headers: { accept: 'application/json' } });
-      if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error(String(res.status));
-      const { items } = newsSchema.parse(await res.json());
+      const items = await fetchNews(params);
       if (!items.length) throw new Error('empty');
       el.innerHTML = items
         .map((n) => `<a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener"><time>${when(n.publishedAt, lang)}</time><span><b>${esc(n.title)}</b><small>${esc(n.source)}${n.symbols.length ? ' · ' + n.symbols.map(esc).join(', ') : ''}</small></span></a>`)

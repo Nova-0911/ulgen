@@ -54,7 +54,7 @@ export function startSymbol(): void {
       set('[data-f="vol"]', `${formatCompact(t.quoteVolume)} USDT`);
       set('[data-f="chg2"]', formatPct(t.changePct), `num ${dir}`);
       chart.live(t.last);
-      document.title = `${formatLast(t.last)} ${symbol} · Ülgen`;
+      document.title = `${formatLast(t.last)} ${symbol} · Ulgen`;
     }
     for (const a of root.querySelectorAll<HTMLElement>('[data-other]')) {
       const o = board.get(a.dataset.other!);

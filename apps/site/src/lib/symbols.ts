@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Lang } from './i18n.ts';
+import { chartLink, type Lang, symbolPath } from './i18n.ts';
 
 /** Symbols with their own page (built statically): the most traded and the metals. */
 export interface SiteSymbol {
@@ -54,3 +54,7 @@ export const SITE_SYMBOLS: readonly SiteSymbol[] = [
 
 export const NAME_TR: Readonly<Record<string, string>> = { Gold: 'Altın', Silver: 'Gümüş' };
 export const displayName = (s: SiteSymbol, lang: Lang): string => (lang === 'tr' ? (NAME_TR[s.name] ?? s.name) : s.name);
+
+/** A symbol's page when it has one, else the symbol in the chart. */
+export const symbolHref = (lang: Lang, symbol: string): string =>
+  SITE_SYMBOLS.some((s) => s.symbol === symbol) ? symbolPath(lang, symbol) : chartLink(symbol);
