@@ -15,6 +15,25 @@ export const SYMBOL_KEY = 'ulgen:symbol';
 /** What a saved symbol must look like (the boot script checks it before using it). */
 export const SYMBOL_PATTERN = /^[A-Z0-9]{2,32}$/;
 
+/**
+ * The symbol a link asked for (`?symbol=ETHUSDT`, the site's "Open chart" links), or
+ * null. Inlined into index.html's boot script like migrateLegacyStorage: self-contained,
+ * plain syntax. A link wins over the saved symbol.
+ */
+export function symbolFromQuery(search: string): string | null {
+  const m = /[?&]symbol=([^&#]*)/i.exec(search);
+  if (!m) return null;
+  let v = '';
+  try {
+    v = decodeURIComponent(m[1] || '').toUpperCase();
+  } catch {
+    return null;
+  }
+  // Accept the chart's own prefixed form too (binance:BTCUSDT).
+  if (v.indexOf('BINANCE:') === 0) v = v.slice(8);
+  return /^[A-Z0-9]{2,32}$/.test(v) ? v : null;
+}
+
 /** A first visit opens on 1 minute: a full chart at once. Second candles are one click away. */
 export const DEFAULT_TIMEFRAME = '1m';
 

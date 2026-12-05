@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { coinIcons } from '../../tools/coin-icons.ts';
 import { type Plugin, defineConfig, loadEnv } from 'vite';
-import { DEFAULT_TIMEFRAME, SYMBOL_KEY, SYMBOL_PATTERN, TIMEFRAME_KEY, migrateLegacyStorage } from './src/boot-keys.ts';
+import { DEFAULT_TIMEFRAME, SYMBOL_KEY, SYMBOL_PATTERN, TIMEFRAME_KEY, migrateLegacyStorage, symbolFromQuery } from './src/boot-keys.ts';
 
 /**
  * Starts the Data Worker from an inline script at the top of <head>, before the
@@ -38,6 +38,7 @@ function earlyWorker(symbol: string, restBase: string, wsBase: string): Plugin {
         const script =
           `(function(){var w=new Worker(${url},{type:'module'}),q=[],h=function(e){q.push(e.data)};` +
           `w.addEventListener('message',h);var tf,s;try{(${migrateLegacyStorage.toString()})(localStorage);tf=localStorage.getItem(${JSON.stringify(TIMEFRAME_KEY)});s=localStorage.getItem(${JSON.stringify(SYMBOL_KEY)})}catch(e){}` +
+          `var q2=(${symbolFromQuery.toString()})(location.search);if(q2)s=q2;` +
           `if(!s||!${SYMBOL_PATTERN.toString()}.test(s))s=${JSON.stringify(symbol)};` +
           `w.postMessage({type:'start',symbol:s,tf:tf||${JSON.stringify(DEFAULT_TIMEFRAME)}});` +
           `window.__ulgenBoot={worker:w,symbol:s,` +

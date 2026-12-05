@@ -5,7 +5,7 @@ import type { Vela } from '@luxalgo/vela';
 import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
-import { START_SYMBOL, client, latency, provider } from '../feed/boot.ts';
+import { LINK_SYMBOL, START_SYMBOL, client, latency, provider } from '../feed/boot.ts';
 import { ORDERFLOW_PANEL, registerOrderFlow } from '../panels/orderflow/register.ts';
 import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
@@ -126,6 +126,22 @@ function frameAfterHistory(chart: Vela): () => void {
   });
 }
 
+/**
+ * A `?symbol=` link (the site's "Open chart" buttons) beats the restored layout, whose
+ * chart shows the symbol of the last visit. The worker already started on the link's
+ * symbol (boot.ts), so this only realigns the chart. The parameter is then dropped from
+ * the address, so a later reload opens on whatever the user switched to.
+ */
+function openLinkedSymbol(chart: Vela): void {
+  if (LINK_SYMBOL === null) return;
+  const want = chartSymbol(LINK_SYMBOL);
+  if (chart.market.symbol?.toUpperCase() !== want.toUpperCase()) void chart.setMarket({ symbol: want });
+  saveSymbol(LINK_SYMBOL);
+  const url = new URL(location.href);
+  url.searchParams.delete('symbol');
+  history.replaceState(history.state, '', url);
+}
+
 export function createWorkspace(container: HTMLElement): VelaWorkspace {
   registerContributions();
   const t = performance.now();
@@ -180,6 +196,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     console.info(`[ulgen] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
   });
   const offFraming = frameAfterHistory(ws.active.chart);
+  openLinkedSymbol(ws.active.chart);
   // The next visit's boot script starts on the market the user left (symbol and timeframe).
   const offRemember = ws.active.chart.on('market:changed', ({ symbol, timeframe }) => {
     const tf = fromVelaTimeframe(timeframe);

@@ -8,11 +8,13 @@ import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
 import { savedSymbol, savedTimeframe } from '../prefs.ts';
-import { migrateLegacyStorage } from '../boot-keys.ts';
+import { migrateLegacyStorage, symbolFromQuery } from '../boot-keys.ts';
 
 export const DEFAULT_SYMBOL = (import.meta.env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
-/** The symbol this visit opens on: the last one shown, else the default. */
-export const START_SYMBOL = savedSymbol(DEFAULT_SYMBOL);
+/** The symbol a `?symbol=` link asked for (the site's "Open chart" buttons), if any. */
+export const LINK_SYMBOL = symbolFromQuery(location.search);
+/** The symbol this visit opens on: a link's, else the last one shown, else the default. */
+export const START_SYMBOL = LINK_SYMBOL ?? savedSymbol(DEFAULT_SYMBOL);
 
 /**
  * The Data Worker. In production builds index.html starts it from an inline
