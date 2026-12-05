@@ -13,6 +13,8 @@ import { pgBarStore } from './collector/bar-store.ts';
 import { nodeBinance, toLogger } from './collector/binance.ts';
 import { Collector } from './collector/collector.ts';
 import { createDb, migrate } from './db.ts';
+import { FOREKS, NewsPoller } from './news/poller.ts';
+import { NewsStore } from './news/store.ts';
 
 /** Migrations sit next to the code: apps/server/migrations, or beside the bundle in the image. */
 const MIGRATIONS = process.env.MIGRATIONS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
@@ -71,6 +73,12 @@ async function main(): Promise<void> {
   await service.load();
   if (config.COLLECTOR) collector.setSymbols(new Set([...DEFAULT_WATCHLIST, ...service.symbols()]));
   await app.listen({ host: config.HOST, port: config.PORT });
+  let news: NewsPoller | undefined;
+  if (config.NEWS_FOREKS) {
+    const newsStore = new NewsStore(db);
+    news = new NewsPoller({ feed: FOREKS, save: (items) => newsStore.upsert(items), prune: () => newsStore.prune(), logger });
+    news.start();
+  }
 
   let closing = false;
   const stop = async (signal: string): Promise<void> => {
@@ -78,6 +86,7 @@ async function main(): Promise<void> {
     closing = true;
     app.log.info(`${signal}: shutting down`);
     await app.close();
+    news?.stop();
     service.stop();
     await collector.stop();
     await notifier?.idle();

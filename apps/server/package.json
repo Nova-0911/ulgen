@@ -18,6 +18,7 @@
     "@ulgen/alerts": "workspace:*",
     "@ulgen/core": "workspace:*",
     "@ulgen/exchanges": "workspace:*",
+    "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.8",
     "jose": "^6.2.19",
     "pg": "^8.23.1",

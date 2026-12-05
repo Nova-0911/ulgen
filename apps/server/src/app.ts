@@ -7,6 +7,8 @@ import { type AlertRoutesDeps, registerAlertRoutes } from './alerts/routes.ts';
 import { registerAuth, sameOriginOnly } from './auth/routes.ts';
 import { registerLayoutRoutes } from './layouts/routes.ts';
 import { LayoutStore } from './layouts/store.ts';
+import { registerNewsRoutes } from './news/routes.ts';
+import { NewsStore } from './news/store.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
 
@@ -34,6 +36,7 @@ export function buildApp({ config, db, auth, alerts }: AppDeps): FastifyInstance
   registerAuth(app, { config, db, ...auth });
   if (alerts) registerAlertRoutes(app, { db, ...alerts });
   registerLayoutRoutes(app, { db, store: new LayoutStore(db) });
+  registerNewsRoutes(app, new NewsStore(db));
 
   app.get('/api/health', async (_req, reply) => {
     try {

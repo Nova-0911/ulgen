@@ -47,6 +47,7 @@ services:
       TELEGRAM_CLIENT_SECRET: ${TELEGRAM_CLIENT_SECRET:-}
       NODE_ENV: ${SERVER_ENV:-production}
       DEV_LOGIN: ${DEV_LOGIN:-0}
+      NEWS_FOREKS: ${NEWS_FOREKS:-0}
       DEV_TELEGRAM_CHAT_ID: ${DEV_TELEGRAM_CHAT_ID:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
