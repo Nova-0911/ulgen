@@ -15,6 +15,8 @@ import {
   restDepthSchema,
   serverTimeSchema,
   openInterestSchema,
+  fundingInfoRowSchema,
+  openInterestHistRowSchema,
   premiumIndexAllSchema,
   premiumIndexRowSchema,
   allTickers24hSchema,
@@ -208,6 +210,28 @@ export class BinanceRest {
       out.push({ symbol: p.symbol, mark: Number(p.markPrice), index: Number(p.indexPrice), fundingRate: Number(p.lastFundingRate), nextFundingTime: p.nextFundingTime, eventTime: p.time });
     }
     return out;
+  }
+
+  /** Funding interval in hours of every symbol that does not pay every 8 h (weight 1). */
+  async fundingIntervals(): Promise<Map<string, number>> {
+    const rows = await this.get('/fapi/v1/fundingInfo', premiumIndexAllSchema);
+    const out = new Map<string, number>();
+    for (const row of rows) {
+      const r = fundingInfoRowSchema.safeParse(row);
+      if (r.success) out.set(r.data.symbol, r.data.fundingIntervalHours);
+    }
+    return out;
+  }
+
+  /** Open interest history, oldest first (Binance keeps about 30 days; one page of up to 500). */
+  async openInterestHist(symbol: string, period: '5m' | '1h', q: { startTime?: number; endTime?: number; limit?: number }): Promise<Array<{ time: number; oi: number; oiUsd: number }>> {
+    const rows = await this.get(`/futures/data/openInterestHist${query({ symbol, period, ...q })}`, premiumIndexAllSchema);
+    const out: Array<{ time: number; oi: number; oiUsd: number }> = [];
+    for (const row of rows) {
+      const r = openInterestHistRowSchema.safeParse(row);
+      if (r.success) out.push({ time: r.data.timestamp, oi: Number(r.data.sumOpenInterest), oiUsd: Number(r.data.sumOpenInterestValue) });
+    }
+    return out.sort((a, b) => a.time - b.time);
   }
 
   /** One contract's current open interest, in base units (weight 1). */

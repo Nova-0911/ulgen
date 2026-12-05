@@ -52,7 +52,12 @@ export class FakeSocket implements SocketConnection {
     this.h = h;
   }
   send(data: string): void {
-    this.sent.push(JSON.parse(data));
+    // JSON messages are kept parsed; plain-text keep-alives ('ping') as they are.
+    try {
+      this.sent.push(JSON.parse(data));
+    } catch {
+      this.sent.push(data);
+    }
   }
   close(code?: number, reason?: string): void {
     this.closed = { code, reason };

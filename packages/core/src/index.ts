@@ -38,3 +38,4 @@ export {
   type FootprintGrid,
   type SecondBar,
 } from './footprint.ts';
+export * from './derivs.ts';

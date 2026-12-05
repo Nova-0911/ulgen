@@ -165,6 +165,11 @@ export const premiumIndexRowSchema = z.object({
   nextFundingTime: int,
   time: int,
 });
+/** GET /fapi/v1/fundingInfo: only symbols with adjusted settings are listed (others pay every 8 h). */
+export const fundingInfoRowSchema = z.object({ symbol: z.string(), fundingIntervalHours: z.number().int().positive() });
+/** GET /futures/data/openInterestHist row (checked live 2026-12-06). */
+export const openInterestHistRowSchema = z.object({ sumOpenInterest: decimal, sumOpenInterestValue: decimal, timestamp: int });
+
 /** The all-symbol answer: rows are checked one by one, so one odd contract cannot sink the rest. */
 export const premiumIndexAllSchema = z.array(z.unknown());
 

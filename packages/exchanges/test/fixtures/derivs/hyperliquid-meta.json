@@ -1,0 +1,71 @@
+[
+ {
+  "universe": [
+   {
+    "szDecimals": 5,
+    "name": "BTC",
+    "maxLeverage": 40,
+    "marginTableId": 56
+   },
+   {
+    "szDecimals": 4,
+    "name": "ETH",
+    "maxLeverage": 25,
+    "marginTableId": 55
+   },
+   {
+    "szDecimals": 0,
+    "name": "kPEPE",
+    "maxLeverage": 10,
+    "marginTableId": 52
+   }
+  ]
+ },
+ [
+  {
+   "funding": "0.0000125",
+   "openInterest": "51497.6337999999",
+   "prevDayPx": "48073.0",
+   "dayNtlVlm": "12520867081.0194091797",
+   "premium": "0.0007519825",
+   "oraclePx": "43884.0",
+   "markPx": "43891.0",
+   "midPx": "43917.5",
+   "impactPxs": [
+    "43917.0",
+    "43918.4"
+   ],
+   "dayBaseVlm": "281346.6807099992"
+  },
+  {
+   "funding": "0.0000125",
+   "openInterest": "763058.068799999",
+   "prevDayPx": "1502.9",
+   "dayNtlVlm": "3361887174.1267261505",
+   "premium": "0.0",
+   "oraclePx": "1346.7",
+   "markPx": "1346.1",
+   "midPx": "1346.75",
+   "impactPxs": [
+    "1346.7",
+    "1346.8"
+   ],
+   "dayBaseVlm": "2437250.7080000001"
+  },
+  {
+   "funding": "-0.0000691419",
+   "openInterest": "3583228614.0",
+   "prevDayPx": "0.003079",
+   "dayNtlVlm": "32269380.0890260302",
+   "premium": "-0.0009933775",
+   "oraclePx": "0.00302",
+   "markPx": "0.003017",
+   "midPx": "0.003016",
+   "impactPxs": [
+    "0.003016",
+    "0.003017"
+   ],
+   "dayBaseVlm": "11247890245.0"
+  }
+ ]
+]

@@ -1,0 +1,30 @@
+{
+ "code": "0",
+ "data": [
+  {
+   "instId": "BTC-USD-SWAP",
+   "instType": "SWAP",
+   "markPx": "43801.6",
+   "ts": "1796508287146"
+  },
+  {
+   "instId": "BTC-USDT-SWAP",
+   "instType": "SWAP",
+   "markPx": "43871.1",
+   "ts": "1796508287146"
+  },
+  {
+   "instId": "ETH-USDT-SWAP",
+   "instType": "SWAP",
+   "markPx": "1346.06",
+   "ts": "1796508287146"
+  },
+  {
+   "instId": "PEPE-USDT-SWAP",
+   "instType": "SWAP",
+   "markPx": "0.000003018",
+   "ts": "1796508287146"
+  }
+ ],
+ "msg": ""
+}

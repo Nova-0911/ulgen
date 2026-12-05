@@ -14,6 +14,9 @@ export interface HttpResponse {
 /** GET a URL. A browser or Node `fetch` satisfies this as `(url) => fetch(url)`. */
 export type HttpGet = (url: string) => Promise<HttpResponse>;
 
+/** POST a JSON body (Hyperliquid's info endpoint). Node: `(url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body })`. */
+export type HttpPost = (url: string, body: string) => Promise<HttpResponse>;
+
 export interface SocketHandlers {
   onOpen(): void;
   onMessage(data: string): void;
