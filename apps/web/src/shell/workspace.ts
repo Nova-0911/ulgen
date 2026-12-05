@@ -12,6 +12,7 @@ import { registerPine } from '../pine/register.ts';
 import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watchlist/register.ts';
 import { MOVERS_PANEL, NEWS_PANEL, registerMarketPanels } from '../panels/market/register.ts';
 import { PAPER_PANEL, registerPaper } from '../paper/register.ts';
+import { registerReplay } from '../replay/register.ts';
 import { applyOpenTarget, takeOpenTarget } from './deep-link.ts';
 import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
 import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
@@ -50,6 +51,7 @@ function registerContributions(): void {
   registerAlerts();
   registerMarketPanels();
   registerPaper();
+  registerReplay();
   registerAppMenu('ulgen-logo');
   registerLayoutMenu();
   registerAccount();

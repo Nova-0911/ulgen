@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Bar replay strip, docked under the charts. Colours come from Vela's theme variables. */
+.ulgen-rp {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 10px; min-height: 36px; box-sizing: border-box;
+  border-top: 1px solid var(--vela-border); background: var(--vela-bg); color: var(--vela-fg); font-size: 12px;
+}
+.ulgen-rp-title { color: var(--vela-fg-bright); margin-right: 4px; }
+.ulgen-rp button, .ulgen-rp select, .ulgen-rp-date {
+  height: 26px; padding: 0 9px; border: 1px solid var(--vela-border); border-radius: 6px; background: transparent;
+  color: var(--vela-fg); font: inherit; cursor: pointer; box-sizing: border-box;
+}
+.ulgen-rp button:hover:not(:disabled), .ulgen-rp select:hover { border-color: var(--vela-fg-muted); color: var(--vela-fg-bright); }
+.ulgen-rp button:disabled { opacity: .45; cursor: default; }
+.ulgen-rp button[aria-pressed='true'] { border-color: var(--vela-accent); color: var(--vela-fg-bright); }
+.ulgen-rp-date { padding: 0 6px; color-scheme: light dark; }
+.ulgen-rp.is-picking button:first-of-type { border-color: var(--vela-accent); color: var(--vela-fg-bright); }
+.ulgen-rp-ticks { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--vela-fg-muted); }
+.ulgen-rp-sep { width: 1px; height: 18px; background: var(--vela-border); margin: 0 2px; }
+.ulgen-rp-time { color: var(--vela-fg-bright); font-variant-numeric: tabular-nums; }
+.ulgen-rp-status { color: var(--vela-fg-muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulgen-rp .ulgen-rp-exit { width: 26px; padding: 0; font-size: 16px; line-height: 1; }

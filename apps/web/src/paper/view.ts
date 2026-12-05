@@ -11,6 +11,7 @@ import { baseAsset } from '../provider/base-asset.ts';
 import { symbolLogo } from '../ui/symbol-logo.ts';
 import { formatPrice } from '../panels/watchlist/format.ts';
 import type { PaperClient } from './client.ts';
+import { replayActive } from '../replay/strip.ts';
 import type { PaperFailure } from '../worker/paper.ts';
 import './paper.css';
 
@@ -291,6 +292,7 @@ export class PaperView {
 
   private async place(): Promise<void> {
     if (this.busy || !this.symbol) return;
+    if (replayActive()) return this.d.toast(t(M.paperReplayBlocked));
     const q = this.quantity();
     if (!q || q.qty <= 0) return this.d.toast(t(M.paperErrAmount));
     const tp = parse(this.tp.value);
