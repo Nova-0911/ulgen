@@ -9,6 +9,7 @@ import { registerAuth, sameOriginOnly } from './auth/routes.ts';
 import { registerLayoutRoutes } from './layouts/routes.ts';
 import { LayoutStore } from './layouts/store.ts';
 import { registerNewsRoutes } from './news/routes.ts';
+import { RateLimiter, type RateLimits, registerRateLimit } from './rate-limit.ts';
 import { NewsStore } from './news/store.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
@@ -22,10 +23,12 @@ export interface AppDeps {
   readonly alerts?: Omit<AlertRoutesDeps, 'db'>;
   /** 1 s history from the collector's archive (absent in tests that do not need it). */
   readonly bars?: BarRoutesDeps;
+  /** Per-IP request limits; false turns them off (tests that send many requests). */
+  readonly rateLimits?: RateLimits | false;
 }
 
 /** The HTTP API. Every route lives under /api (Caddy serves the web app beside it). */
-export function buildApp({ config, db, auth, alerts, bars }: AppDeps): FastifyInstance {
+export function buildApp({ config, db, auth, alerts, bars, rateLimits }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     // Behind Caddy: the client address comes from X-Forwarded-For.
@@ -34,6 +37,8 @@ export function buildApp({ config, db, auth, alerts, bars }: AppDeps): FastifyIn
     bodyLimit: 1_100_000,
   });
 
+  // First, so a client over its limit costs no cookie parsing, session lookup or query.
+  if (rateLimits !== false) registerRateLimit(app, new RateLimiter(rateLimits));
   void app.register(cookie);
   app.addHook('onRequest', sameOriginOnly(config));
   registerAuth(app, { config, db, ...auth });
