@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { Overview } from './worker/overview.ts';
 import type { PriceAlert } from '@ulgen/alerts';
 import type { Bar, Timeframe } from '@ulgen/core';
 import type { FeedState, MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
@@ -90,6 +91,8 @@ export type WorkerToMain =
   | { readonly type: 'mark'; readonly mark: MarkPrice }
   /** Open interest of the detailed symbol (polled). */
   | { readonly type: 'openInterest'; readonly oi: OpenInterest }
+  /** Performance and technical summary of the detailed symbol, from daily bars. */
+  | { readonly type: 'overview'; readonly symbol: string; readonly overview: Overview }
   /** A grouped order book ladder (at most ~20 per second), best level first on each side. */
   | {
       readonly type: 'book';

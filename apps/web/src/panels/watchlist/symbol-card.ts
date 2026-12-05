@@ -7,6 +7,8 @@ import { assetName } from '../../provider/asset-names.ts';
 import { bindText, type MessageKey } from '../../i18n/dom.ts';
 import { M } from '../../i18n/messages.ts';
 import { onLangChange, t } from '../../i18n/t.ts';
+import { PERFORMANCE_PERIODS, type Overview, type PerformancePeriod, type Rating, type Votes } from '../../worker/overview.ts';
+import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { formatChange, formatCompact, formatCountdown, formatFunding, formatPrice, formatSignedPrice } from './format.ts';
 
 export interface SymbolCardDeps {
@@ -41,6 +43,7 @@ export class SymbolCard {
   private oi: number | undefined;
   private nextFunding: number | undefined;
   private release: (() => void) | undefined;
+  private overview: Overview | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly offs: Array<() => void> = [];
 
@@ -50,7 +53,7 @@ export class SymbolCard {
     this.el.className = 'ulgen-card';
     this.el.dataset.tAria = 'cardLabel';
     this.el.innerHTML =
-      '<div class="ulgen-card-head"><span class="ulgen-card-sym"></span><span class="ulgen-card-badge" data-t="cardPerp"></span></div>' +
+      '<div class="ulgen-card-head"><span class="ulgen-card-logo"></span><span class="ulgen-card-sym"></span><span class="ulgen-card-badge" data-t="cardPerp"></span></div>' +
       '<div class="ulgen-card-name"></div>' +
       '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span></div>' +
       '<dl class="ulgen-card-grid">' +
@@ -61,7 +64,16 @@ export class SymbolCard {
       row('cardIndex', 'index') +
       '<div><dt data-t="cardFunding"></dt><dd><span data-f="funding">–</span> <span class="ulgen-card-muted" data-f="countdown"></span></dd></div>' +
       '<div class="ulgen-card-wide"><dt data-t="cardOi"></dt><dd><span data-f="oi">–</span> <span class="ulgen-card-muted" data-f="oiValue"></span></dd></div>' +
-      '</dl>';
+      '</dl>' +
+      '<h3 class="ulgen-card-h" data-t="perfTitle"></h3>' +
+      '<div class="ulgen-card-perf">' +
+      PERFORMANCE_PERIODS.map((p) => `<div data-p="${p}"><b>–</b><span data-t="${PERF_LABEL[p]}"></span></div>`).join('') +
+      '</div>' +
+      '<h3 class="ulgen-card-h"><span data-t="techTitle"></span> <span class="ulgen-card-muted" data-t="techDaily"></span></h3>' +
+      '<div class="ulgen-card-tech">' +
+      '<div class="ulgen-gauge"><div class="ulgen-gauge-bar"><i></i></div><b class="ulgen-gauge-label">–</b></div>' +
+      '<dl><div><dt data-t="techMa"></dt><dd data-g="ma">–</dd></div><div><dt data-t="techOsc"></dt><dd data-g="osc">–</dd></div></dl>' +
+      '</div>';
     const q = (sel: string) => this.el.querySelector<HTMLElement>(sel)!;
     this.sym = q('.ulgen-card-sym');
     this.name = q('.ulgen-card-name');
@@ -84,6 +96,12 @@ export class SymbolCard {
       }),
       deps.client.on('mark', (m) => this.paintMark(m)),
       deps.client.on('openInterest', (oi) => this.paintOpenInterest(oi)),
+      deps.client.on('overview', (m) => {
+        if (m.symbol !== this.symbol) return;
+        this.overview = m.overview;
+        this.paintOverview();
+      }),
+      onLangChange(() => this.paintOverview()),
     );
   }
 
@@ -97,6 +115,9 @@ export class SymbolCard {
     delete this.last.dataset.dir;
     this.chg.dataset.dir = 'flat';
     this.sym.textContent = symbol;
+    this.el.querySelector('.ulgen-card-logo')!.replaceChildren(symbolLogo(symbol, 22));
+    this.overview = undefined;
+    this.paintOverview();
     this.setMeta();
     if (this.active) this.subscribe();
     const t = this.deps.tickers.get(symbol);
@@ -190,11 +211,46 @@ export class SymbolCard {
     this.set('countdown', formatCountdown(this.nextFunding - (Date.now() + this.deps.client.clockOffsetMs)));
   }
 
+  /** Performance tiles and the technicals gauge; dashes until the worker answers. */
+  private paintOverview(): void {
+    const o = this.overview;
+    for (const p of PERFORMANCE_PERIODS) {
+      const tile = this.el.querySelector<HTMLElement>(`[data-p="${p}"]`)!;
+      const v = o?.performance[p];
+      tile.querySelector('b')!.textContent = v === undefined ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+      tile.dataset.dir = v === undefined || v === 0 ? 'flat' : v > 0 ? 'up' : 'down';
+    }
+    const tech = o?.technicals;
+    const gauge = this.el.querySelector<HTMLElement>('.ulgen-gauge')!;
+    gauge.dataset.rating = tech?.summary ?? 'none';
+    gauge.querySelector('.ulgen-gauge-label')!.textContent = tech ? t(RATING_LABEL[tech.summary]) : '–';
+    const votes = (v: Votes & { rating: Rating }) => `${t(RATING_LABEL[v.rating])} · ${t(M.techVotes, { buy: v.buy, neutral: v.neutral, sell: v.sell })}`;
+    this.el.querySelector('[data-g="ma"]')!.textContent = tech ? votes(tech.movingAverages) : '–';
+    this.el.querySelector('[data-g="osc"]')!.textContent = tech ? votes(tech.oscillators) : '–';
+  }
+
   private set(field: Field, text: string): void {
     const c = this.cells.get(field);
     if (c && c.textContent !== text) c.textContent = text;
   }
 }
+
+const PERF_LABEL: Record<PerformancePeriod, MessageKey> = {
+  '1W': 'perf1W',
+  '1M': 'perf1M',
+  '3M': 'perf3M',
+  '6M': 'perf6M',
+  YTD: 'perfYTD',
+  '1Y': 'perf1Y',
+};
+
+const RATING_LABEL = {
+  'strong-sell': M.rateStrongSell,
+  sell: M.rateSell,
+  neutral: M.rateNeutral,
+  buy: M.rateBuy,
+  'strong-buy': M.rateStrongBuy,
+} as const satisfies Record<Rating, unknown>;
 
 function row(label: MessageKey, field: Field): string {
   return `<div><dt data-t="${label}"></dt><dd data-f="${field}">–</dd></div>`;

@@ -8,6 +8,7 @@ import { useWatchlist } from './store.ts';
 import { M } from '../../i18n/messages.ts';
 import { useLang } from '../../i18n/react.ts';
 import { t } from '../../i18n/t.ts';
+import { symbolLogo } from '../../ui/symbol-logo.ts';
 
 type Kind = SymbolMeta['kind'];
 const SECTION_ORDER: readonly Kind[] = ['crypto', 'commodity'];
@@ -148,7 +149,15 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
                 onClick={() => onPick(s)}
                 title={meta.current.get(s) ? `${s} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : s}
               >
-                <span className="ulgen-wl-sym">{s}</span>
+                <span className="ulgen-wl-sym">
+                  <span
+                    className="ulgen-wl-logo"
+                    ref={(el) => {
+                      if (el && !el.firstChild) el.append(symbolLogo(s));
+                    }}
+                  />
+                  {s}
+                </span>
                 <span
                   className="ulgen-wl-last"
                   ref={(el) => {

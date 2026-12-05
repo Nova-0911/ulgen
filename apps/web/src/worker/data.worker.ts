@@ -9,6 +9,7 @@ import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
 import { SymbolSession } from './session.ts';
 import { SymbolDirectory } from './symbols.ts';
+import { overview } from './overview.ts';
 
 /**
  * Data Worker: WebSockets, JSON parsing, tick→bar aggregation, order book, clock sync.
@@ -157,6 +158,27 @@ function pollOpenInterest(): void {
   );
 }
 
+/** Daily bars behind the overview: a year and a bit, enough for the 200-day averages. */
+const OVERVIEW_DAYS = 400;
+const OVERVIEW_TTL_MS = 10 * 60_000;
+const overviews = new Map<string, { at: number; value: ReturnType<typeof overview> }>();
+
+/** One klines request per symbol per ten minutes (weight 2 at this size). */
+async function sendOverview(symbol: string): Promise<void> {
+  let hit = overviews.get(symbol);
+  if (!hit || Date.now() - hit.at > OVERVIEW_TTL_MS) {
+    try {
+      const bars = await adapter.rest.klines(symbol, '1d', { limit: OVERVIEW_DAYS });
+      hit = { at: Date.now(), value: overview(bars) };
+      overviews.set(symbol, hit);
+    } catch (err) {
+      logger.debug(`overview ${symbol} failed`, String(err));
+      return;
+    }
+  }
+  if (symbol === detailsSymbol) post({ type: 'overview', symbol, overview: hit.value });
+}
+
 function watchDetails(symbol: string | null): void {
   const next = symbol?.toUpperCase() ?? null;
   if (next === detailsSymbol) return;
@@ -167,6 +189,7 @@ function watchDetails(symbol: string | null): void {
   if (next === null) return;
   // After startup, so the first chart keeps the network.
   void startupGate.then(pollOpenInterest);
+  void startupGate.then(() => sendOverview(next));
   oiTimer = setInterval(pollOpenInterest, OI_POLL_MS);
 }
 

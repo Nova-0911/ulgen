@@ -19,7 +19,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP = join(ROOT, 'apps', 'web');
 const OUTPUTS = [join(ROOT, 'THIRD_PARTY_NOTICES.txt'), join(APP, 'public', 'THIRD_PARTY_NOTICES.txt')];
 
-const ALLOWED = new Set(['MIT', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'MPL-2.0', 'AGPL-3.0-only', 'AGPL-3.0-or-later']);
+const ALLOWED = new Set(['CC0-1.0', 'MIT', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'MPL-2.0', 'AGPL-3.0-only', 'AGPL-3.0-or-later']);
 /** Type declarations only: nothing of theirs reaches a bundle. */
 const TYPE_ONLY = /^(@types\/|csstype$)/;
 const RULE = '-'.repeat(79);

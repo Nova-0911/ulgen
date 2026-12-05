@@ -191,6 +191,23 @@ export const M = {
   tplOscillator: msg('ulgen.pine.tpl.oscillator', 'Oscillator with bands'),
   chartsByVela: msg('ulgen.status.chartsByVela', 'Charts by Vela'),
   notifyTitle: msg('ulgen.alerts.notifyTitle', '{name} alert'),
+  perfTitle: msg('ulgen.card.perf.title', 'Performance'),
+  perf1W: msg('ulgen.card.perf.1W', '1W'),
+  perf1M: msg('ulgen.card.perf.1M', '1M'),
+  perf3M: msg('ulgen.card.perf.3M', '3M'),
+  perf6M: msg('ulgen.card.perf.6M', '6M'),
+  perfYTD: msg('ulgen.card.perf.YTD', 'YTD'),
+  perf1Y: msg('ulgen.card.perf.1Y', '1Y'),
+  techTitle: msg('ulgen.card.tech.title', 'Technicals'),
+  techDaily: msg('ulgen.card.tech.daily', 'Daily'),
+  techMa: msg('ulgen.card.tech.ma', 'Moving averages'),
+  techOsc: msg('ulgen.card.tech.osc', 'Oscillators'),
+  techVotes: msg('ulgen.card.tech.votes', 'Buy {buy} · Neutral {neutral} · Sell {sell}'),
+  rateStrongSell: msg('ulgen.rating.strongSell', 'Strong sell'),
+  rateSell: msg('ulgen.rating.sell', 'Sell'),
+  rateNeutral: msg('ulgen.rating.neutral', 'Neutral'),
+  rateBuy: msg('ulgen.rating.buy', 'Buy'),
+  rateStrongBuy: msg('ulgen.rating.strongBuy', 'Strong buy'),
 } as const;
 
 /** Language names, each in its own language (a Turkish speaker looks for "Türkçe"). */

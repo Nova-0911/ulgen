@@ -99,6 +99,9 @@ importers:
       '@ulgen/exchanges':
         specifier: workspace:*
         version: link:../../packages/exchanges
+      cryptocurrency-icons:
+        specifier: 0.18.1
+        version: 0.18.1
       pinets:
         specifier: 0.13.1
         version: 0.13.1
@@ -944,6 +947,9 @@ packages:
 
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
+
+  cryptocurrency-icons@0.18.1:
+    resolution: {integrity: sha512-dvR5O8JOmav3559Yb0Igpkia+3vpt/aeNvMu5ZIVUG2Bzpq9wNcOJRIQas49XJrPjtZ98GAEn3aDQO+w7uhS2w==}
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
@@ -2146,6 +2152,8 @@ snapshots:
   cookie@2.0.2: {}
 
   crelt@1.0.7: {}
+
+  cryptocurrency-icons@0.18.1: {}
 
   csstype@3.2.3: {}
 

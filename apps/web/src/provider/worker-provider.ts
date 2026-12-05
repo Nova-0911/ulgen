@@ -8,6 +8,7 @@ import type { WorkerClient } from '../feed/worker-client.ts';
 import type { BarColumns } from '../protocol.ts';
 import { savedTimeframe } from '../prefs.ts';
 import { assetName } from './asset-names.ts';
+import { coinIcon } from './coin-icons.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 
 /**
@@ -54,6 +55,11 @@ export class WorkerProvider implements DataProvider {
   async listSymbols(): Promise<SymbolDescriptor[]> {
     const map = await this.symbolMap();
     return [...map.values()].map((m) => ({ ticker: m.symbol, type: m.kind, description: describe(m) }));
+  }
+
+  /** Coin logos from our own origin (see coin-icons.plugin.ts); undefined ⇒ initials. */
+  resolveSymbolIcon(symbol: SymbolDescriptor): string | undefined {
+    return coinIcon(symbol.ticker);
   }
 
   async getSymbolInfo(ticker: string): Promise<SymbolInfo | undefined> {

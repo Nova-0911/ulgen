@@ -80,7 +80,10 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-wl-row { height: 30px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .ulgen-wl-row:hover { background: var(--vela-hover); }
 .ulgen-wl-row[data-active] { background: color-mix(in srgb, var(--vela-accent) 14%, transparent); box-shadow: inset 2px 0 var(--vela-accent); }
-.ulgen-wl-sym { font-weight: 600; color: var(--vela-fg-bright); overflow: hidden; text-overflow: ellipsis; }
+.ulgen-wl-sym { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--vela-fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ulgen-wl-logo { display: inline-flex; flex: none; }
+.ulgen-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; color: #fff; font-weight: 700; line-height: 1; }
+.ulgen-logo img { display: block; width: 100%; height: 100%; }
 .ulgen-wl-last, .ulgen-wl-chg { text-align: right; }
 .ulgen-wl-last[data-dir='up'], .ulgen-wl-chg[data-dir='up'] { color: var(--vela-up); }
 .ulgen-wl-last[data-dir='down'], .ulgen-wl-chg[data-dir='down'] { color: var(--vela-down); }
@@ -167,6 +170,30 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-card-grid dd { margin: 1px 0 0; color: var(--vela-fg-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ulgen-card-wide { grid-column: 1 / -1; }
 .ulgen-card-muted { color: var(--vela-fg-muted); }
+.ulgen-card-h { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--vela-fg-bright); }
+.ulgen-card-perf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ulgen-card-perf > div { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 4px; background: color-mix(in srgb, var(--vela-fg-muted) 10%, transparent); }
+.ulgen-card-perf b { font-size: 12px; font-weight: 600; }
+.ulgen-card-perf span { font-size: 10px; color: var(--vela-fg-muted); }
+.ulgen-card-perf > [data-dir='up'] { background: color-mix(in srgb, var(--vela-up) 14%, transparent); }
+.ulgen-card-perf > [data-dir='up'] b { color: var(--vela-up); }
+.ulgen-card-perf > [data-dir='down'] { background: color-mix(in srgb, var(--vela-down) 14%, transparent); }
+.ulgen-card-perf > [data-dir='down'] b { color: var(--vela-down); }
+.ulgen-gauge { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; }
+.ulgen-gauge-bar { position: relative; width: 100%; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--vela-down), color-mix(in srgb, var(--vela-fg-muted) 40%, transparent) 50%, var(--vela-up)); }
+.ulgen-gauge-bar i { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--vela-fg-bright); left: 50%; transition: left .3s; }
+.ulgen-gauge[data-rating='none'] i { display: none; }
+.ulgen-gauge[data-rating='strong-sell'] i { left: 10%; }
+.ulgen-gauge[data-rating='sell'] i { left: 30%; }
+.ulgen-gauge[data-rating='buy'] i { left: 70%; }
+.ulgen-gauge[data-rating='strong-buy'] i { left: 90%; }
+.ulgen-gauge-label { font-size: 14px; color: var(--vela-fg-bright); }
+.ulgen-gauge[data-rating$='sell'] .ulgen-gauge-label { color: var(--vela-down); }
+.ulgen-gauge[data-rating$='buy'] .ulgen-gauge-label { color: var(--vela-up); }
+.ulgen-card-tech dl { margin: 0; display: grid; gap: 4px; }
+.ulgen-card-tech dl > div { display: flex; justify-content: space-between; gap: 8px; }
+.ulgen-card-tech dt { color: var(--vela-fg-muted); font-size: 11px; }
+.ulgen-card-tech dd { margin: 0; font-size: 11px; white-space: nowrap; }
 .ulgen-about { max-width: 420px; font-size: 13px; line-height: 1.5; color: var(--vela-fg); }
 .ulgen-about p { margin: 0 0 10px; }
 .ulgen-about p:last-child { margin-bottom: 0; color: var(--vela-fg-muted); font-size: 12px; }

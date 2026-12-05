@@ -33,6 +33,7 @@ export class WorkerClient {
     tape: new Set<(m: TapeMessage) => void>(),
     mark: new Set<(m: MarkPrice) => void>(),
     openInterest: new Set<(oi: OpenInterest) => void>(),
+    overview: new Set<(m: Extract<WorkerToMain, { type: 'overview' }>) => void>(),
     alertFired: new Set<(m: AlertFiredMessage) => void>(),
     alertExpired: new Set<(id: string) => void>(),
   };
@@ -124,6 +125,9 @@ export class WorkerClient {
         break;
       case 'openInterest':
         for (const fn of this.listeners.openInterest) fn(m.oi);
+        break;
+      case 'overview':
+        for (const fn of this.listeners.overview) fn(m);
         break;
       case 'clock':
         this.clockOffsetMs = m.offsetMs;
