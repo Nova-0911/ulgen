@@ -2,7 +2,7 @@
 
 
 
-> Product name: \*\*Ülgen\*\* (code and storage use the ASCII slug `ulgen`). The working name before it, Fitil, was dropped because the word also means a suppository in Turkish. Keep the product name in a single constant (`packages/core/src/brand.ts`) so a rename is one change.
+> Product name: \*\*Ulgen\*\* (code and storage use the ASCII slug `ulgen`). The working name before it, Fitil, was dropped because the word also means a suppository in Turkish. Keep the product name in a single constant (`packages/core/src/brand.ts`) so a rename is one change.
 
 
 

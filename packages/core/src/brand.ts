@@ -2,7 +2,7 @@
 
 /** Product name and identity live here only, so a rename or re-skin is one change. */
 export const BRAND = {
-  name: 'Ülgen',
+  name: 'Ulgen',
   slug: 'ulgen',
   /** Public source code (AGPL-3.0 §13: network users get a link to it). */
   repository: 'https://github.com/Nova-0911/ulgen',
