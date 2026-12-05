@@ -118,7 +118,7 @@ export function navMenus(lang: Lang): { products: NavMenu; community: NavMenu; m
           label: tr ? 'Terminalde' : 'In the terminal',
           items: [
             { icon: 'bell', title: tr ? 'Alarmlar' : 'Alerts', sub: tr ? 'Tarayıcı kapalıyken bile Telegram’a gelir' : 'Reach Telegram even with the browser closed', href: chartLink(undefined, 'alerts') },
-            { icon: 'wallet', title: tr ? 'Kâğıt işlem' : 'Paper trading', sub: tr ? 'Gerçek fiyatlarla, risksiz pratik' : 'Practice on real prices, risk free', href: chartLink(undefined, 'paper') },
+            { icon: 'wallet', title: 'Paper trading', sub: tr ? 'Gerçek fiyatlarla, risksiz pratik' : 'Practice on real prices, risk free', href: chartLink(undefined, 'paper') },
             { icon: 'code', title: tr ? 'Pine Editörü' : 'Pine Editor', sub: tr ? 'Kendi indikatörünü yaz' : 'Write your own indicators', href: chartLink(undefined, 'pine') },
             { icon: 'layers', title: 'Orderflow', sub: tr ? 'Emir defteri ve işlem akışı, ücretsiz' : 'Order book and time & sales, free', href: chartLink(undefined, 'orderflow') },
           ],
