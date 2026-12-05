@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type AlertStatus, type PriceAlert, parseAlerts } from '@ulgen/alerts';
+import { type Alert, type AlertStatus, parseAnyAlerts } from '@ulgen/alerts';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { idb } from '../storage/idb.ts';
@@ -12,9 +12,9 @@ import { idb } from '../storage/idb.ts';
 
 const logEntrySchema = z.object({
   id: z.string(),
-  /** The price alert that fired; absent for a script alert. */
+  /** The alert that fired; absent for a script alert. */
   alertId: z.string().optional(),
-  source: z.enum(['price', 'script']),
+  source: z.enum(['price', 'indicator', 'script']),
   symbol: z.string(),
   text: z.string(),
   price: z.number().optional(),
@@ -39,19 +39,20 @@ export interface AlertDelivery {
 }
 
 interface AlertsState {
-  readonly alerts: readonly PriceAlert[];
+  /** Price alerts (also evaluated in this tab) and indicator alerts (server only). */
+  readonly alerts: readonly Alert[];
   readonly delivery: AlertDelivery | undefined;
   readonly log: readonly AlertLogEntry[];
   /** Log entries the user has not seen yet (the rail badge). */
   readonly unseen: number;
   /** True once the saved state has been read: before that, nothing is sent to the worker. */
   readonly restored: boolean;
-  add(alert: PriceAlert): void;
-  replace(alert: PriceAlert): void;
+  add(alert: Alert): void;
+  replace(alert: Alert): void;
   remove(id: string): void;
   setStatus(id: string, status: AlertStatus): void;
   /** Replaces the list with a merged one from the server (no new timestamps). */
-  applyRemote(alerts: readonly PriceAlert[]): void;
+  applyRemote(alerts: readonly Alert[]): void;
   setDelivery(delivery: AlertDelivery | undefined): void;
   pushLog(entry: AlertLogEntry): void;
   clearLog(): void;
@@ -106,7 +107,7 @@ export function restoreAlerts(): Promise<void> {
     // Anything added before the saved state arrived is kept, after it.
     const now = useAlerts.getState();
     useAlerts.setState({
-      alerts: [...parseAlerts(alerts), ...now.alerts],
+      alerts: [...parseAnyAlerts(alerts), ...now.alerts],
       log: [...now.log, ...entries].slice(0, LOG_LIMIT),
       restored: true,
     });

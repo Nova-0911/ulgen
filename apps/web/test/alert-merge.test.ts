@@ -22,7 +22,7 @@ describe('mergeAlerts', () => {
       alerts: [a('both', 40, 2), a('old', 60, 3), a('theirs', 5)],
       deleted: [],
     });
-    expect(next.map((x) => [x.id, x.price])).toEqual([
+    expect(next.map((x) => [x.id, (x as PriceAlert).price])).toEqual([
       ['mine', 100],
       ['both', 1],
       ['old', 3],
@@ -45,13 +45,13 @@ describe('mergeAlerts', () => {
 
   it('counts an alert from before sync by its creation time', () => {
     const { next, push } = mergeAlerts([a('x', undefined, 1)], { alerts: [a('x', 11, 2)], deleted: [] });
-    expect(next[0]!.price).toBe(2);
+    expect((next[0] as PriceAlert).price).toBe(2);
     expect(push).toEqual([]);
   });
 
   it('prefers the server on a tie', () => {
     const { next, push } = mergeAlerts([a('x', 50, 1)], { alerts: [a('x', 50, 2)], deleted: [] });
-    expect(next[0]!.price).toBe(2);
+    expect((next[0] as PriceAlert).price).toBe(2);
     expect(push).toEqual([]);
   });
 });

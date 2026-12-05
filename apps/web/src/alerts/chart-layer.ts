@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { PriceAlert } from '@ulgen/alerts';
+import { isPriceAlert, type PriceAlert } from '@ulgen/alerts';
 import { BRAND } from '@ulgen/core';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerRendererLayer } from '@luxalgo/vela/plugin';
@@ -35,7 +35,7 @@ function chartOf(canvas: HTMLCanvasElement): WidgetContext | undefined {
 }
 
 function linesFor(symbol: string): PriceAlert[] {
-  return useAlerts.getState().alerts.filter((a) => a.symbol === symbol && a.status === 'active');
+  return useAlerts.getState().alerts.filter((a): a is PriceAlert => isPriceAlert(a) && a.symbol === symbol && a.status === 'active');
 }
 
 export function registerAlertLines(): void {

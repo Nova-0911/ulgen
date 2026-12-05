@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Indicator fields of the alert dialog: the same column rhythm as the price fields. */
+.ulgen-af-ind, .ulgen-af-nums { display: flex; flex-direction: column; gap: 10px; }
+.ulgen-af-ind[hidden], .ulgen-af-hint[hidden] { display: none; }
+/* Every row of the dialog shares one label column, the indicator labels being the longest. */
+.ulgen-af:has(.ulgen-af-ind) .ulgen-af-row { grid-template-columns: 118px 1fr; }
+.ulgen-al-server { color: var(--vela-accent); font-weight: 600; }

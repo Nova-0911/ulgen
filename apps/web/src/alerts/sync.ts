@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type PriceAlert, priceAlertSchema } from '@ulgen/alerts';
+import { type Alert, alertSchema } from '@ulgen/alerts';
 import { z } from 'zod';
 import { accountUser, onAccountChange } from '../account/register.ts';
 import { type RemoteAlerts, mergeAlerts, version } from './merge.ts';
@@ -29,7 +29,7 @@ let started = false;
 /** True while a server answer is being written into the store (not a local edit). */
 let applying = false;
 
-function apply(alerts: readonly PriceAlert[]): void {
+function apply(alerts: readonly Alert[]): void {
   applying = true;
   try {
     useAlerts.getState().applyRemote(alerts);
@@ -54,12 +54,12 @@ async function request(method: 'PUT' | 'DELETE', path: string, body?: unknown): 
 async function adoptConflict(res: Response, id: string): Promise<void> {
   const parsed = conflictSchema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) return;
-  const current = priceAlertSchema.safeParse(parsed.data.current);
+  const current = alertSchema.safeParse(parsed.data.current);
   const list = useAlerts.getState().alerts;
   apply(current.success ? list.map((a) => (a.id === id ? current.data : a)) : list.filter((a) => a.id !== id));
 }
 
-async function push(alert: PriceAlert): Promise<void> {
+async function push(alert: Alert): Promise<void> {
   const stamped = { ...alert, updatedAt: version(alert) };
   const res = await request('PUT', `/api/alerts/${encodeURIComponent(alert.id)}`, stamped);
   if (res?.status === 409) await adoptConflict(res, alert.id);
@@ -84,7 +84,7 @@ async function pullOnce(): Promise<void> {
   const parsed = listSchema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) return;
   const remote: RemoteAlerts = {
-    alerts: parsed.data.alerts.flatMap((a) => priceAlertSchema.safeParse(a).data ?? []),
+    alerts: parsed.data.alerts.flatMap((a) => alertSchema.safeParse(a).data ?? []),
     deleted: parsed.data.deleted,
   };
   const { next, push: toPush } = mergeAlerts(useAlerts.getState().alerts, remote);
@@ -98,6 +98,9 @@ function pull(): Promise<void> {
   pulling ??= pullOnce().finally(() => (pulling = undefined));
   return pulling;
 }
+
+/** Reads the server's list now (after a firing changed an alert there). */
+export const pullAlerts = pull;
 
 /** Starts keeping the alert list in step with the server (after first paint). */
 export function startAlertSync(): void {

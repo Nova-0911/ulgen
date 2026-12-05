@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { isPriceAlert } from '@ulgen/alerts';
 import type { SymbolMeta } from '@ulgen/exchanges';
 import type { TickerBoard } from '../feed/tickers.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
 import { describeFiring } from './describe.ts';
 import { deliver } from './deliver.ts';
 import { newAlertId, restoreAlerts, useAlerts } from './store.ts';
+import { startAlertEvents } from './events.ts';
 import { startAlertSync } from './sync.ts';
 
 export interface AlertsRuntimeDeps {
@@ -36,7 +38,8 @@ export function startAlerts(deps: AlertsRuntimeDeps): void {
   );
 
   const sync = (): void => {
-    const { alerts } = useAlerts.getState();
+    // Indicator alerts run on the server only: the worker evaluates price alerts.
+    const alerts = useAlerts.getState().alerts.filter(isPriceAlert);
     deps.client.send({ type: 'setAlerts', alerts });
     const symbols = [...new Set(alerts.filter((a) => a.status === 'active').map((a) => a.symbol))];
     const prev = release;
@@ -45,6 +48,7 @@ export function startAlerts(deps: AlertsRuntimeDeps): void {
   };
 
   startAlertSync();
+  startAlertEvents(deps.toast);
   void restoreAlerts().then(() => {
     sync();
     useAlerts.subscribe((state, prev) => {
@@ -55,7 +59,7 @@ export function startAlerts(deps: AlertsRuntimeDeps): void {
   deps.client.on('alertFired', (m) => {
     const store = useAlerts.getState();
     const alert = store.alerts.find((a) => a.id === m.id);
-    if (!alert) return; // removed meanwhile
+    if (!alert || !isPriceAlert(alert)) return; // removed meanwhile
     if (m.done) store.setStatus(alert.id, 'triggered');
     const text = alert.message?.trim() || describeFiring(alert, meta.get(alert.symbol)?.priceDecimals);
     store.pushLog({ id: newAlertId(), alertId: alert.id, source: 'price', symbol: alert.symbol, text, price: m.price, time: Date.now() });

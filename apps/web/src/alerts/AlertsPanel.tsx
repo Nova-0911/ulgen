@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { PriceAlert } from '@ulgen/alerts';
+import { type Alert, describeIndicatorRule, isPriceAlert } from '@ulgen/alerts';
 import type { SymbolMeta } from '@ulgen/exchanges';
 import { useEffect, useState } from 'react';
 import { formatPrice } from '../panels/watchlist/format.ts';
 import { labels } from './describe.ts';
 import { M } from '../i18n/messages.ts';
 import { useLang } from '../i18n/react.ts';
-import { t } from '../i18n/t.ts';
+import { currentLang, t } from '../i18n/t.ts';
 import { useAlerts } from './store.ts';
+import './indicator.css';
 
 export interface AlertsPanelProps {
   readonly symbols: () => Promise<ReadonlyMap<string, SymbolMeta>>;
   onCreate(): void;
-  onEdit(alert: PriceAlert): void;
+  onEdit(alert: Alert): void;
   /** Show this symbol on the chart. */
   onPick(symbol: string): void;
 }
@@ -71,11 +72,15 @@ export function AlertsPanel({ symbols, onCreate, onEdit, onPick }: AlertsPanelPr
               <button type="button" className="ulgen-al-main" onClick={() => onPick(a.symbol)} title={t(M.alertsShow, { symbol: a.symbol })}>
                 <span className="ulgen-al-sym">{a.symbol}</span>
                 <span className="ulgen-al-rule">
-                  {text.condition[a.condition]} {formatPrice(a.price, decimals(a.symbol))}
+                  {isPriceAlert(a)
+                    ? `${text.condition[a.condition]} ${formatPrice(a.price, decimals(a.symbol))}`
+                    : describeIndicatorRule(a, currentLang()).slice(a.symbol.length + 1)}
                 </span>
                 <span className="ulgen-al-meta">
+                  {!isPriceAlert(a) && <span className="ulgen-al-server" title={t(M.alertsServerOnly)}>{t(M.alertsServerTag)} · </span>}
                   {text.frequency[a.frequency]}
-                  {a.frequency === 'once-per-bar' ? ` (${a.barTimeframe})` : ''}
+                  {isPriceAlert(a) && a.frequency === 'once-per-bar' ? ` (${a.barTimeframe})` : ''}
+                  {!isPriceAlert(a) ? ` · ${t(a.trigger === 'close' ? M.triggerClose : M.triggerIntrabar)}` : ''}
                   {a.expiresAt ? ` · ${t(M.alertsUntil, { time: timeFormat.format(a.expiresAt) })}` : ''}
                   {a.message ? ` · ${a.message}` : ''}
                 </span>

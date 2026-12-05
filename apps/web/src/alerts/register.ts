@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { M } from '../i18n/messages.ts';
-import type { PriceAlert } from '@ulgen/alerts';
+import type { Alert } from '@ulgen/alerts';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerDrawingAction, registerIcon, registerSidePanel, registerWidgetAction, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import type { VelaWorkspace } from '@luxalgo/vela/workspace';
@@ -28,7 +28,7 @@ const BELL_PLUS_ICON = svg(`${BELL}<path d="M19 3v5M16.5 5.5h5"/>`);
 const symbols = () => provider.symbolMap();
 
 /** The create dialog, loaded on first use. */
-async function openDialog(ctx: WidgetContext, init: { price?: number | undefined; edit?: PriceAlert; symbol?: string }): Promise<void> {
+async function openDialog(ctx: WidgetContext, init: { price?: number | undefined; edit?: Alert; symbol?: string }): Promise<void> {
   const { openAlertDialog } = await import('./alert-dialog.ts');
   const tf = fromVelaTimeframe(ctx.timeframe);
   openAlertDialog(

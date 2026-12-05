@@ -7,7 +7,15 @@ import {
   type AlertCondition,
   type AlertFrequency,
   type AlertSound,
-  type PriceAlert,
+  type Alert,
+  INDICATOR_FREQUENCIES,
+  INDICATOR_TRIGGERS,
+  type IndicatorTrigger,
+  type IndicatorType,
+  MA_TYPES,
+  type MaSpec,
+  indicatorAlertSchema,
+  isIndicatorAlert,
   priceAlertSchema,
 } from '@ulgen/alerts';
 import { TIMEFRAMES, type Timeframe } from '@ulgen/core';
@@ -20,6 +28,10 @@ import { numberInput, readNumber } from '../ui/number-input.ts';
 import { t } from '../i18n/t.ts';
 import { playSound, requestNotifications } from './deliver.ts';
 import { newAlertId, useAlerts } from './store.ts';
+import { accountUser } from '../account/register.ts';
+import type { MessageKey } from '../i18n/dom.ts';
+import './indicator.css';
+import { INDICATOR_NAME, INDICATOR_TYPES, NUM_FIELDS, type NumField, buildRule, conditionsFor, defaultFields, fieldsOf } from './indicator-form.ts';
 
 export interface AlertDialogInit {
   /** Bare ticker. */
@@ -29,7 +41,7 @@ export interface AlertDialogInit {
   /** The chart's timeframe, for "once per bar". */
   readonly timeframe?: Timeframe;
   /** Edit this alert instead of creating one. */
-  readonly edit?: PriceAlert;
+  readonly edit?: Alert;
 }
 
 export interface AlertDialogDeps {
@@ -56,10 +68,26 @@ function select<T extends string>(values: readonly T[], labels: (v: T) => string
   return s;
 }
 
+const NUM_LABEL: Readonly<Record<NumField, MessageKey>> = {
+  length: 'numLength',
+  level: 'numLevel',
+  kLength: 'numKLength',
+  kSmoothing: 'numKSmoothing',
+  dLength: 'numDLength',
+  fast: 'numFast',
+  slow: 'numSlow',
+  signal: 'numSignal',
+  fastLen: 'numFastLen',
+  slowLen: 'numSlowLen',
+  maLen: 'numMaLen',
+};
+
 /** Opens the create (or edit) alert dialog. One at a time. */
 export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): void {
   closeOpen?.();
-  const edit = init.edit;
+  const editAny = init.edit;
+  const editInd = editAny && isIndicatorAlert(editAny) ? editAny : undefined;
+  const edit = editAny && !isIndicatorAlert(editAny) ? editAny : undefined;
   const key = Symbol('alert-dialog');
   let meta: ReadonlyMap<string, SymbolMeta> = new Map();
   let priceTouched = edit !== undefined || init.price !== undefined;
@@ -68,7 +96,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   let release: (() => void) | undefined;
 
   const symbol = document.createElement('input');
-  symbol.value = edit?.symbol ?? init.symbol;
+  symbol.value = editAny?.symbol ?? init.symbol;
   symbol.spellcheck = false;
   symbol.autocomplete = 'off';
   const text = labels();
@@ -79,15 +107,89 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   const frequency = select<AlertFrequency>(ALERT_FREQUENCIES, (f) => text.frequency[f], edit?.frequency ?? 'once');
   const barTf = select<string>(TIMEFRAMES, (t) => t, edit?.barTimeframe ?? init.timeframe ?? '1m');
   const expiryChoices = [
-    ...(edit?.expiresAt ? [{ id: 'keep', label: t(M.expiryKeep, { time: new Date(edit.expiresAt).toLocaleString() }), ms: null }] : []),
+    ...(editAny?.expiresAt ? [{ id: 'keep', label: t(M.expiryKeep, { time: new Date(editAny.expiresAt).toLocaleString() }), ms: null }] : []),
     ...EXPIRY_CHOICES.map((c) => ({ ...c, label: t(c.label) })),
   ];
-  const expiry = select<string>(expiryChoices.map((c) => c.id), (id) => expiryChoices.find((c) => c.id === id)!.label, edit?.expiresAt ? 'keep' : 'never');
+  const expiry = select<string>(expiryChoices.map((c) => c.id), (id) => expiryChoices.find((c) => c.id === id)!.label, editAny?.expiresAt ? 'keep' : 'never');
+
+  // ---- indicator alerts (server only: an account is needed) -------------------------
+  const signedIn = accountUser() !== undefined;
+  const kind = select<'price' | 'indicator'>(['price', 'indicator'], (k) => t(k === 'price' ? M.kindPrice : signedIn || editInd ? M.kindIndicator : M.kindNeedsAccount), editInd ? 'indicator' : 'price');
+  if (!signedIn && !editInd) kind.options[1]!.disabled = true;
+  let ind = editInd ? fieldsOf(editInd.rule) : defaultFields();
+  const indType = select<IndicatorType>(INDICATOR_TYPES, (x) => INDICATOR_NAME[x], ind.type);
+  const indTf = select<string>(TIMEFRAMES, (x) => x, editInd?.timeframe ?? init.timeframe ?? '5m');
+  const indNums = document.createElement('div');
+  indNums.className = 'ulgen-af-nums';
+  const indLine = select<'k' | 'd'>(['k', 'd'], (x) => `%${x.toUpperCase()}`, ind.line);
+  const maSel = (v: MaSpec['ma']) => select<MaSpec['ma']>(MA_TYPES, (x) => x.toUpperCase(), v);
+  const fastMa = maSel(ind.fastMa);
+  const slowMa = maSel(ind.slowMa);
+  const oneMa = maSel(ind.ma);
+  const indCondition = document.createElement('select');
+  const indTrigger = select<IndicatorTrigger>(INDICATOR_TRIGGERS, (x) => t(x === 'close' ? M.triggerClose : M.triggerIntrabar), editInd?.trigger ?? 'close');
+  const indFrequency = select<string>(INDICATOR_FREQUENCIES, (f) => text.frequency[f as AlertFrequency], editInd?.frequency ?? 'once-per-bar');
+  const lineRow = field(t(M.fieldLine), indLine);
+  const fastMaRow = field(t(M.fieldFastMa), fastMa);
+  const slowMaRow = field(t(M.fieldSlowMa), slowMa);
+  const oneMaRow = field(t(M.fieldMaType), oneMa);
+  const numInputs = new Map<NumField, HTMLInputElement>();
+  const readInd = () => ({
+    ...ind,
+    type: indType.value as IndicatorType,
+    nums: Object.fromEntries([...numInputs].map(([k, el]) => [k, readNumber(el.value)])),
+    line: indLine.value as 'k' | 'd',
+    fastMa: fastMa.value as MaSpec['ma'],
+    slowMa: slowMa.value as MaSpec['ma'],
+    ma: oneMa.value as MaSpec['ma'],
+    condition: indCondition.value as AlertCondition,
+  });
+  /** Rebuilds the fields an indicator asks for, keeping what fits from the previous one. */
+  const layoutIndicator = (): void => {
+    const type = indType.value as IndicatorType;
+    if (type !== ind.type) ind = { ...defaultFields(type), condition: conditionsFor(type).includes(ind.condition) ? ind.condition : defaultFields(type).condition };
+    numInputs.clear();
+    indNums.replaceChildren(
+      ...NUM_FIELDS[type].map(([k, d]) => {
+        const el = numberInput();
+        el.value = String(ind.nums[k] ?? d);
+        numInputs.set(k, el);
+        return field(t(M[NUM_LABEL[k]]), el);
+      }),
+    );
+    indCondition.replaceChildren(...conditionsFor(type).map((c) => new Option(text.condition[c], c, false, c === ind.condition)));
+    lineRow.hidden = type !== 'stoch';
+    fastMaRow.hidden = slowMaRow.hidden = type !== 'ma-cross';
+    oneMaRow.hidden = type !== 'price-ma';
+  };
+  indType.onchange = () => {
+    ind = readInd();
+    layoutIndicator();
+  };
+  layoutIndicator();
+  const indBox = document.createElement('div');
+  indBox.className = 'ulgen-af-ind';
+  const indHint = document.createElement('div');
+  indHint.className = 'ulgen-af-hint';
+  indHint.textContent = t(M.dialogIndicatorHint);
+  indBox.append(
+    field(t(M.fieldIndicator), indType),
+    field(t(M.fieldTimeframe), indTf),
+    indNums,
+    lineRow,
+    fastMaRow,
+    slowMaRow,
+    oneMaRow,
+    field(t(M.fieldCondition), indCondition),
+    field(t(M.fieldCheck), indTrigger),
+    field(t(M.fieldTrigger), indFrequency),
+    indHint,
+  );
   const message = document.createElement('textarea');
   message.rows = 2;
   message.maxLength = 500;
-  message.value = edit?.message ?? '';
-  const sound = select<AlertSound>(ALERT_SOUNDS, (s) => text.sound[s], edit?.sound ?? 'chime');
+  message.value = editAny?.message ?? '';
+  const sound = select<AlertSound>(ALERT_SOUNDS, (s) => text.sound[s], editAny?.sound ?? 'chime');
   const preview = document.createElement('button');
   preview.type = 'button';
   preview.className = 'ulgen-af-preview';
@@ -166,7 +268,32 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
       return;
     }
     const choice = expiryChoices.find((c) => c.id === expiry.value);
-    const expiresAt = choice?.id === 'keep' ? edit?.expiresAt : choice?.ms ? Date.now() + choice.ms : undefined;
+    const expiresAt = choice?.id === 'keep' ? editAny?.expiresAt : choice?.ms ? Date.now() + choice.ms : undefined;
+    if (kind.value === 'indicator') {
+      const parsed = indicatorAlertSchema.safeParse({
+        id: editInd?.id ?? newAlertId(),
+        kind: 'indicator',
+        symbol: s,
+        timeframe: indTf.value,
+        rule: buildRule(readInd()),
+        trigger: indTrigger.value,
+        frequency: indFrequency.value,
+        ...(expiresAt !== undefined ? { expiresAt } : {}),
+        ...(message.value.trim() ? { message: message.value.trim() } : {}),
+        sound: sound.value,
+        createdAt: editInd?.createdAt ?? Date.now(),
+        status: 'active',
+      });
+      if (!parsed.success) {
+        error.textContent = t(M.dialogIndicatorInvalid);
+        return;
+      }
+      const store = useAlerts.getState();
+      if (editAny) store.replace(parsed.data);
+      else store.add(parsed.data);
+      finish();
+      return;
+    }
     const draft = {
       id: edit?.id ?? newAlertId(),
       symbol: s,
@@ -187,7 +314,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
       return;
     }
     const store = useAlerts.getState();
-    if (edit) store.replace(parsed.data);
+    if (editAny) store.replace(parsed.data);
     else store.add(parsed.data);
     requestNotifications();
     finish();
@@ -202,19 +329,28 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   const submit = document.createElement('button');
   submit.type = 'submit';
   submit.className = 'ulgen-af-primary';
-  submit.textContent = t(edit ? M.save : M.create);
+  submit.textContent = t(editAny ? M.save : M.create);
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.textContent = t(M.cancel);
   const actions = document.createElement('div');
   actions.className = 'ulgen-af-actions';
   actions.append(cancel, submit);
+  const priceRows = [field(t(M.fieldCondition), condition), field(t(M.fieldPrice), price), field(t(M.fieldTrigger), frequency), barRow];
+  const syncKind = (): void => {
+    const indicator = kind.value === 'indicator';
+    for (const r of priceRows) r.hidden = indicator;
+    if (!indicator) syncBarRow();
+    indBox.hidden = !indicator;
+    hint.hidden = indicator;
+    error.textContent = '';
+  };
+  kind.onchange = syncKind;
   body.append(
     field(t(M.fieldSymbol), symbol),
-    field(t(M.fieldCondition), condition),
-    field(t(M.fieldPrice), price),
-    field(t(M.fieldTrigger), frequency),
-    barRow,
+    field(t(M.fieldKind), kind),
+    ...priceRows,
+    indBox,
     field(t(M.fieldExpires), expiry),
     field(t(M.fieldMessage), message),
     field(t(M.fieldSound), soundBox),
@@ -225,7 +361,7 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
 
   const dialog = new Dialog({
     host: deps.host,
-    title: edit ? t(M.dialogEditTitle, { symbol: edit.symbol }) : t(M.dialogCreateTitle, { symbol: init.symbol }),
+    title: editAny ? t(M.dialogEditTitle, { symbol: editAny.symbol }) : t(M.dialogCreateTitle, { symbol: init.symbol }),
     align: 'center',
     content: body,
     initialFocusEl: () => price,
@@ -249,5 +385,6 @@ export function openAlertDialog(deps: AlertDialogDeps, init: AlertDialogInit): v
   closeOpen = finish;
   watchSymbol();
   updatePlaceholder();
+  syncKind();
   dialog.show();
 }
