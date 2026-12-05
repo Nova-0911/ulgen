@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { AlertService } from './alerts/service.ts';
+import { EventHub } from './alerts/events.ts';
 import { AlertStore } from './alerts/store.ts';
 import { TelegramNotifier } from './notifier/telegram.ts';
 import { pgBarStore } from './collector/bar-store.ts';
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
     error: (m) => app?.log.error(m),
   });
   const alertStore = new AlertStore(db);
+  const events = new EventHub();
   const notifier = config.TELEGRAM_BOT_TOKEN ? new TelegramNotifier({ token: config.TELEGRAM_BOT_TOKEN, logger }) : undefined;
 
   // Archived: the default watchlist plus every symbol with an active alert.
@@ -46,6 +48,7 @@ async function main(): Promise<void> {
     ...(notifier ? { notify: (m) => notifier.send(m) } : {}),
     ...(config.DEV_LOGIN && config.DEV_TELEGRAM_CHAT_ID ? { devChatId: config.DEV_TELEGRAM_CHAT_ID } : {}),
     priceDecimals: (s) => collector?.priceDecimals(s),
+    onFired: (userId, event) => events.publish(userId, event),
     onSymbols: (symbols) => {
       if (config.COLLECTOR) collector?.setSymbols(new Set([...DEFAULT_WATCHLIST, ...symbols]));
     },
@@ -71,6 +74,7 @@ async function main(): Promise<void> {
       telegram: notifier !== undefined,
       ...(config.TELEGRAM_BOT_NAME ? { botName: config.TELEGRAM_BOT_NAME } : {}),
     },
+    events,
   });
   await migrate(db, MIGRATIONS, (m) => app?.log.info(m));
   if (!notifier) logger.warn('TELEGRAM_BOT_TOKEN not set: alerts are evaluated but not sent');

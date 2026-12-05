@@ -3,6 +3,7 @@
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { BRAND } from '@ulgen/core';
+import { type EventHub, registerEventRoutes } from './alerts/events.ts';
 import { type AlertRoutesDeps, registerAlertRoutes } from './alerts/routes.ts';
 import { type BarRoutesDeps, registerBarRoutes } from './bars/routes.ts';
 import { registerAuth, sameOriginOnly } from './auth/routes.ts';
@@ -21,6 +22,8 @@ export interface AppDeps {
   readonly auth?: Pick<Parameters<typeof registerAuth>[1], 'telegramKeys' | 'fetchImpl'>;
   /** Server alerts (absent in tests that do not need them). */
   readonly alerts?: Omit<AlertRoutesDeps, 'db'>;
+  /** Alert firings streamed to the user's open tabs (with `alerts`). */
+  readonly events?: EventHub;
   /** 1 s history from the collector's archive (absent in tests that do not need it). */
   readonly bars?: BarRoutesDeps;
   /** Per-IP request limits; false turns them off (tests that send many requests). */
@@ -28,7 +31,7 @@ export interface AppDeps {
 }
 
 /** The HTTP API. Every route lives under /api (Caddy serves the web app beside it). */
-export function buildApp({ config, db, auth, alerts, bars, rateLimits }: AppDeps): FastifyInstance {
+export function buildApp({ config, db, auth, alerts, events, bars, rateLimits }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     // Behind Caddy: the client address comes from X-Forwarded-For.
@@ -43,6 +46,7 @@ export function buildApp({ config, db, auth, alerts, bars, rateLimits }: AppDeps
   app.addHook('onRequest', sameOriginOnly(config));
   registerAuth(app, { config, db, ...auth });
   if (alerts) registerAlertRoutes(app, { db, ...alerts });
+  if (events) registerEventRoutes(app, { db, hub: events });
   registerLayoutRoutes(app, { db, store: new LayoutStore(db) });
   registerNewsRoutes(app, new NewsStore(db));
   if (bars) registerBarRoutes(app, bars);
