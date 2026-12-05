@@ -37,6 +37,8 @@ export interface BinanceDerivsDeps {
 }
 
 const INTERVALS_TTL_MS = 3_600_000;
+/** How far back open interest history reaches, with an hour to spare. */
+const HISTORY_MS = 30 * 86_400_000 - 3_600_000;
 
 export class BinanceDerivs implements DerivativesVenue {
   readonly id = 'binance' as const;
@@ -100,7 +102,8 @@ export class BinanceDerivs implements DerivativesVenue {
 
   async oiHistory(venueSymbol: string, period: '5m' | '1h', from: number, to: number): Promise<OiPoint[]> {
     const out: OiPoint[] = [];
-    let start = from;
+    // Binance refuses a startTime at or beyond 30 days back (-1130).
+    let start = Math.max(from, this.d.runtime.now() - HISTORY_MS);
     for (let page = 0; page < 20 && start < to; page++) {
       const rows = await this.d.rest.openInterestHist(venueSymbol, period, { startTime: start, endTime: to, limit: 500 });
       if (rows.length === 0) break;

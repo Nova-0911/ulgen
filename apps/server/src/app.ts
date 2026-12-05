@@ -11,6 +11,7 @@ import { registerLayoutRoutes } from './layouts/routes.ts';
 import { LayoutStore } from './layouts/store.ts';
 import { registerNewsRoutes } from './news/routes.ts';
 import { RateLimiter, type RateLimits, registerRateLimit } from './rate-limit.ts';
+import { type DerivsRoutesDeps, registerDerivsRoutes } from './derivs/routes.ts';
 import { registerScreenerRoutes } from './screener/routes.ts';
 import type { ScreenerService } from './screener/service.ts';
 import { NewsStore } from './news/store.ts';
@@ -28,6 +29,8 @@ export interface AppDeps {
   readonly events?: EventHub;
   /** 1 s history from the collector's archive (absent in tests that do not need it). */
   readonly bars?: BarRoutesDeps;
+  /** Derivatives data from every venue (absent when the collector is off). */
+  readonly derivs?: DerivsRoutesDeps;
   /** The market screener (absent in tests that do not need it). */
   readonly screener?: Pick<ScreenerService, 'snapshot'>;
   /** Per-IP request limits; false turns them off (tests that send many requests). */
@@ -35,7 +38,7 @@ export interface AppDeps {
 }
 
 /** The HTTP API. Every route lives under /api (Caddy serves the web app beside it). */
-export function buildApp({ config, db, auth, alerts, events, bars, screener, rateLimits }: AppDeps): FastifyInstance {
+export function buildApp({ config, db, auth, alerts, events, bars, screener, derivs, rateLimits }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     // Behind Caddy: the client address comes from X-Forwarded-For.
@@ -55,6 +58,7 @@ export function buildApp({ config, db, auth, alerts, events, bars, screener, rat
   registerNewsRoutes(app, new NewsStore(db));
   if (bars) registerBarRoutes(app, bars);
   if (screener) registerScreenerRoutes(app, screener);
+  if (derivs) registerDerivsRoutes(app, derivs);
 
   app.get('/api/health', async (_req, reply) => {
     try {

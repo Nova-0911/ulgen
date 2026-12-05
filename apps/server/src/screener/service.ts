@@ -2,6 +2,7 @@
 
 import { type Ohlc, type Rating, lastReading, technicals } from '@ulgen/alerts';
 import type { Logger, MarkPrice, Ticker } from '@ulgen/exchanges';
+import type { MarketDerivs } from '../derivs/service.ts';
 
 /** One market row of the screener. Percentages are in percent (1.5 = 1.5 %). */
 export interface ScreenerRow {
@@ -26,6 +27,14 @@ export interface ScreenerRow {
   readonly rating?: Rating;
   /** When the hourly columns were computed. */
   readonly techAt?: number;
+  /** Open interest over every venue we collect, in USD. */
+  readonly oiUsd?: number;
+  /** Its change over 24 h, percent. */
+  readonly oiChange24h?: number;
+  /** Funding over every venue: the 8 h equivalent, weighted by open interest. */
+  readonly aggFunding?: number;
+  /** Venues in the aggregate. */
+  readonly venues?: number;
 }
 
 export interface ScreenerSources {
@@ -47,6 +56,8 @@ export interface ScreenerDeps {
   readonly techEveryMs?: number;
   /** Below this 24h volume a contract is left out (thin or delisted). */
   readonly minQuoteVolume?: number;
+  /** Aggregates from the derivatives collector, when it runs. */
+  readonly derivs?: () => Promise<ReadonlyMap<string, MarketDerivs>>;
 }
 
 interface Tech {
@@ -108,7 +119,9 @@ function techFields({ at, ...rest }: Tech): Omit<Tech, 'at'> & { techAt: number 
  * result from GET /api/screener and never spend their own IP's Binance weight on it.
  */
 export class ScreenerService {
-  private readonly d: Required<Omit<ScreenerDeps, 'now'>> & { now: () => number };
+  private readonly d: Required<Omit<ScreenerDeps, 'now' | 'derivs'>> & { now: () => number };
+  private readonly derivs: ScreenerDeps['derivs'];
+  private agg: ReadonlyMap<string, MarketDerivs> = new Map();
   private tickers: readonly Ticker[] = [];
   private marks = new Map<string, MarkPrice>();
   private readonly tech = new Map<string, Tech>();
@@ -119,6 +132,7 @@ export class ScreenerService {
   private busy = false;
 
   constructor(deps: ScreenerDeps) {
+    this.derivs = deps.derivs;
     this.d = {
       sources: deps.sources,
       logger: deps.logger,
@@ -146,6 +160,7 @@ export class ScreenerService {
     for (const t of this.tickers) {
       const m = this.marks.get(t.symbol);
       const tech = this.tech.get(t.symbol);
+      const a = this.agg.get(t.symbol);
       rows.push({
         symbol: t.symbol,
         last: t.last,
@@ -155,6 +170,7 @@ export class ScreenerService {
         quoteVolume: t.quoteVolume,
         ...(m ? { funding: m.fundingRate, nextFunding: m.nextFundingTime } : {}),
         ...(tech ? techFields(tech) : {}),
+        ...(a ? { oiUsd: a.oiUsd, venues: a.venues, ...(a.funding8h !== null ? { aggFunding: a.funding8h } : {}), ...(a.oiChange24h !== undefined ? { oiChange24h: a.oiChange24h } : {}) } : {}),
       });
     }
     return { at: this.at, rows };
@@ -171,6 +187,7 @@ export class ScreenerService {
       this.marks = new Map(marks.map((m) => [m.symbol, m]));
       this.order = this.tickers.map((t) => t.symbol);
       this.at = now;
+      if (this.derivs) this.agg = await this.derivs().catch(() => this.agg);
     } catch (err) {
       this.d.logger.warn('screener: market refresh failed', { error: String(err) });
     }

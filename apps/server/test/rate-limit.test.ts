@@ -6,6 +6,7 @@ import { RateLimiter, bucketOf, registerRateLimit } from '../src/rate-limit.ts';
 const limits = {
   auth: { max: 2, windowMs: 60_000 },
   bars: { max: 3, windowMs: 60_000 },
+  derivs: { max: 3, windowMs: 60_000 },
   write: { max: 2, windowMs: 60_000 },
   read: { max: 4, windowMs: 60_000 },
 };
@@ -15,6 +16,7 @@ describe('bucketOf', () => {
     expect(bucketOf('GET', '/api/auth/telegram/start')).toBe('auth');
     expect(bucketOf('POST', '/api/auth/logout')).toBe('auth');
     expect(bucketOf('GET', '/api/bars/1s?symbol=BTCUSDT')).toBe('bars');
+    expect(bucketOf('GET', '/api/derivs/now?symbol=BTCUSDT')).toBe('derivs');
     expect(bucketOf('PUT', '/api/layouts/a')).toBe('write');
     expect(bucketOf('GET', '/api/news?limit=5')).toBe('read');
   });

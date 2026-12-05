@@ -27,6 +27,7 @@ function memoryStore() {
     liquidations: async () => [],
     recentLiquidations: async () => [],
     oiAt: async () => new Map(),
+    oiAtAll: async () => new Map(),
     liquidationLeaders: async () => [],
   };
   return { store, snaps, liqs, history, setFail: (v: boolean) => (failLiqs = v) };

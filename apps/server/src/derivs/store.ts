@@ -53,6 +53,8 @@ export interface DerivsStore {
   recentLiquidations(q: { symbol?: string; since: number; minUsd: number; limit: number }): Promise<Liquidation[]>;
   /** Per venue: the last reading at or before `time` (within 2 hours). */
   oiAt(symbol: string, time: number): Promise<Map<VenueId, number>>;
+  /** Every symbol's per-venue reading at or before `time` (within 2 hours). */
+  oiAtAll(time: number): Promise<Map<string, Map<VenueId, number>>>;
   /** Most liquidated symbols since `since`, by USD. */
   liquidationLeaders(since: number, limit: number): Promise<Array<{ symbol: string; longUsd: number; shortUsd: number }>>;
 }
@@ -171,6 +173,22 @@ export function pgDerivsStore(db: Db): DerivsStore {
         [symbol, time],
       );
       return new Map(r.rows.map((x) => [venueOf(x.v), x.ob]));
+    },
+
+    async oiAtAll(time) {
+      const r = await db.query<{ v: number; s: string; ob: number }>(
+        `SELECT DISTINCT ON (venue, symbol) venue AS v, symbol AS s, oi_base AS ob
+         FROM derivs_snap WHERE time <= ${MS(1)} AND time > ${MS(1)} - interval '2 hours'
+         ORDER BY venue, symbol, time DESC`,
+        [time],
+      );
+      const out = new Map<string, Map<VenueId, number>>();
+      for (const x of r.rows) {
+        let m = out.get(x.s);
+        if (!m) out.set(x.s, (m = new Map()));
+        m.set(venueOf(x.v), x.ob);
+      }
+      return out;
     },
 
     async liquidationLeaders(since, limit) {

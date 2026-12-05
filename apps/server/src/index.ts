@@ -18,6 +18,8 @@ import { FOREKS, NewsPoller } from './news/poller.ts';
 import { NewsStore } from './news/store.ts';
 import { ScreenerService } from './screener/service.ts';
 import { DerivsCollector } from './derivs/collector.ts';
+import { LiquidationHub } from './derivs/hub.ts';
+import { DerivsService } from './derivs/service.ts';
 import { pgDerivsStore } from './derivs/store.ts';
 import { binanceMarket, nodeVenues } from './derivs/venues.ts';
 
@@ -67,13 +69,18 @@ async function main(): Promise<void> {
 
   // Open interest, funding and liquidations from every venue (ARCHITECTURE.md, "Derivatives data").
   let derivs: DerivsCollector | undefined;
+  let derivsService: DerivsService | undefined;
+  const liquidationHub = new LiquidationHub();
   if (config.DERIVS) {
+    const derivsStore = pgDerivsStore(db);
     derivs = new DerivsCollector({
       venues: nodeVenues(binance.rest, logger, () => derivs?.symbols() ?? []),
-      store: pgDerivsStore(db),
+      store: derivsStore,
       market: () => binanceMarket(binance.rest),
       logger,
+      onLiquidation: (l) => liquidationHub.publish(l),
     });
+    derivsService = new DerivsService(derivs, derivsStore);
   }
 
   const screener = new ScreenerService({
@@ -82,6 +89,7 @@ async function main(): Promise<void> {
       marks: () => binance.rest.premiumIndexAll(),
       hourly: (symbol, limit) => binance.fetchKlines(symbol, '1h', { limit }),
     },
+    ...(derivsService ? { derivs: () => derivsService.marketDerivs() } : {}),
     logger,
   });
 
@@ -89,6 +97,7 @@ async function main(): Promise<void> {
     config,
     db,
     screener,
+    ...(derivs && derivsService ? { derivs: { service: derivsService, store: pgDerivsStore(db), hub: liquidationHub } } : {}),
     bars: {
       status: (symbol) => (config.COLLECTOR ? collector?.status(symbol) : undefined),
       range: (symbol, from, to) => bars.range(symbol, from, to),

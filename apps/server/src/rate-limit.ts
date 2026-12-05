@@ -13,6 +13,8 @@ export interface RateLimits {
   readonly auth: Limit;
   /** 1 s history: one database range read each. */
   readonly bars: Limit;
+  /** Derivatives data: database reads, cached briefly. */
+  readonly derivs: Limit;
   /** Anything that writes (PUT, POST, DELETE). */
   readonly write: Limit;
   /** Every other /api request. */
@@ -23,6 +25,7 @@ const MINUTE = 60_000;
 export const DEFAULT_LIMITS: RateLimits = {
   auth: { max: 20, windowMs: MINUTE },
   bars: { max: 30, windowMs: MINUTE },
+  derivs: { max: 120, windowMs: MINUTE },
   write: { max: 120, windowMs: MINUTE },
   read: { max: 600, windowMs: MINUTE },
 };
@@ -32,6 +35,7 @@ export function bucketOf(method: string, url: string): keyof RateLimits {
   const path = url.split('?')[0]!;
   if (path.startsWith('/api/auth/')) return 'auth';
   if (path.startsWith('/api/bars/')) return 'bars';
+  if (path.startsWith('/api/derivs/')) return 'derivs';
   if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') return 'write';
   return 'read';
 }
