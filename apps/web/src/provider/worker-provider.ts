@@ -9,6 +9,7 @@ import type { BarColumns } from '../protocol.ts';
 import { savedTimeframe } from '../prefs.ts';
 import { assetName } from './asset-names.ts';
 import { coinIcon } from './coin-icons.ts';
+import { flowStore } from '../flow/store.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 
 /**
@@ -93,10 +94,10 @@ export class WorkerProvider implements DataProvider {
         if (range.limit !== undefined) m.limit = range.limit;
         return m;
       });
-      return inRange(fromColumns(await done), range);
+      return inRange(fromColumns(await done, ticker, timeframe), range);
     }
     const { done } = this.client.request((reqId) => ({ type: 'load', reqId, symbol: ticker, tf, immediate: false }));
-    return inRange(fromColumns(await done), range);
+    return inRange(fromColumns(await done, ticker, timeframe), range);
   }
 
   /**
@@ -111,7 +112,7 @@ export class WorkerProvider implements DataProvider {
     if (range.to !== undefined) return this.getBars(ticker, timeframe, range);
     const tf = parseTf(timeframe);
     const { done } = this.client.request((reqId) => ({ type: 'load', reqId, symbol: ticker, tf, immediate: true }));
-    const bars = fromColumns(await done);
+    const bars = fromColumns(await done, ticker, timeframe);
     markOnce('ulgen:first-bars');
     return bars;
   }
@@ -119,7 +120,10 @@ export class WorkerProvider implements DataProvider {
   subscribe(ticker: string, timeframe: string, onBar: (bar: OHLCV) => void): () => void {
     const tf = parseTf(timeframe);
     const subId = this.client.newId();
-    this.batcher.setSink(subId, (b) => onBar(toOHLCV(b)));
+    this.batcher.setSink(subId, (b) => {
+      flowStore.put(ticker, timeframe, b.time, b.buyVolume, b.sellVolume);
+      onBar(toOHLCV(b));
+    });
     this.client.send({ type: 'subscribe', subId, symbol: ticker, tf });
     return () => {
       this.batcher.setSink(subId, undefined);
@@ -163,9 +167,11 @@ function toOHLCV(b: Bar): OHLCV {
   return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume };
 }
 
-function fromColumns(c: BarColumns): OHLCV[] {
+/** Vela's bars; the taker buy/sell split goes to the flow store on the way (order flow indicators). */
+function fromColumns(c: BarColumns, ticker: string, timeframe: string): OHLCV[] {
   const out: OHLCV[] = new Array(c.length);
   for (let i = 0; i < c.length; i++) {
+    flowStore.put(ticker, timeframe, c.time[i]!, c.buyVolume[i]!, c.sellVolume[i]!);
     out[i] = { time: c.time[i]!, open: c.open[i]!, high: c.high[i]!, low: c.low[i]!, close: c.close[i]!, volume: c.volume[i]! };
   }
   return out;
