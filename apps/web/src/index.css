@@ -2,8 +2,8 @@
 
 html, body, #root { height: 100%; margin: 0; }
 /* Page colours before Vela's theme paints (main.tsx sets data-theme first). */
-body { background: #0b0e12; color: #d6dbe3; }
-html[data-theme='light'] body { background: #ffffff; color: #131722; }
+body { background: #000000; color: #d6d8dd; }
+html[data-theme='light'] body { background: #ffffff; color: #0b0c0e; }
 
 /* Pine editor syntax colours (editor/pine-editor.ts), per theme. */
 :root {
@@ -74,12 +74,12 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-wl-head, .ulgen-wl-row {
   display: grid; grid-template-columns: 1fr auto 64px 18px; gap: 8px; align-items: center; padding: 0 8px;
 }
-.ulgen-wl-head { height: 26px; color: var(--vela-fg-muted); font-size: 11px; border-bottom: 1px solid var(--vela-border); }
+.ulgen-wl-head { height: 28px; color: var(--vela-fg-faint, var(--vela-fg-muted)); font-size: 10.5px; font-weight: 500; letter-spacing: .02em; border-bottom: 1px solid var(--vela-border); }
 .ulgen-wl-head span:nth-child(n + 2) { text-align: right; }
 .ulgen-wl-rows { overflow-y: auto; flex: 1; }
-.ulgen-wl-row { height: 30px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.ulgen-wl-row { height: 30px; cursor: pointer; font-variant-numeric: tabular-nums; box-shadow: inset 0 -1px var(--vela-border-faint); }
 .ulgen-wl-row:hover { background: var(--vela-hover); }
-.ulgen-wl-row[data-active] { background: color-mix(in srgb, var(--vela-accent) 14%, transparent); box-shadow: inset 2px 0 var(--vela-accent); }
+.ulgen-wl-row[data-active] { background: var(--vela-selected-bg); box-shadow: inset 2px 0 var(--vela-fg-bright), inset 0 -1px var(--vela-border-faint); }
 .ulgen-wl-sym { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--vela-fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ulgen-wl-logo { display: inline-flex; flex: none; }
 .ulgen-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; color: #fff; font-weight: 700; line-height: 1; }
@@ -171,23 +171,24 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-card-wide { grid-column: 1 / -1; }
 .ulgen-card-muted { color: var(--vela-fg-muted); }
 .ulgen-card-h { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--vela-fg-bright); }
-.ulgen-card-perf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.ulgen-card-perf > div { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 4px; background: color-mix(in srgb, var(--vela-fg-muted) 10%, transparent); }
-.ulgen-card-perf b { font-size: 12px; font-weight: 600; }
+/* Performance: one hairline grid, no fills; only the figure carries the direction. */
+.ulgen-card-perf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--vela-border); border-radius: 4px; background: var(--vela-border); }
+.ulgen-card-perf > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; background: var(--vela-bg); }
+.ulgen-card-perf b { font-size: 12px; font-weight: 600; color: var(--vela-fg-bright); }
 .ulgen-card-perf span { font-size: 10px; color: var(--vela-fg-muted); }
-.ulgen-card-perf > [data-dir='up'] { background: color-mix(in srgb, var(--vela-up) 14%, transparent); }
 .ulgen-card-perf > [data-dir='up'] b { color: var(--vela-up); }
-.ulgen-card-perf > [data-dir='down'] { background: color-mix(in srgb, var(--vela-down) 14%, transparent); }
 .ulgen-card-perf > [data-dir='down'] b { color: var(--vela-down); }
-.ulgen-gauge { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; }
-.ulgen-gauge-bar { position: relative; width: 100%; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--vela-down), color-mix(in srgb, var(--vela-fg-muted) 40%, transparent) 50%, var(--vela-up)); }
-.ulgen-gauge-bar i { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--vela-fg-bright); left: 50%; transition: left .3s; }
+/* Technicals: a thin neutral scale with five stops and a marker; colour only in the verdict. */
+.ulgen-gauge { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ulgen-gauge-bar { position: relative; height: 2px; margin: 0 5px; border-radius: 1px; background: var(--vela-border-strong); }
+.ulgen-gauge-bar::before { content: ''; position: absolute; inset: -3px; background: radial-gradient(circle, var(--vela-fg-muted) 1.5px, transparent 2px), radial-gradient(circle, var(--vela-fg-muted) 1.5px, transparent 2px), radial-gradient(circle, var(--vela-fg-muted) 1.5px, transparent 2px), radial-gradient(circle, var(--vela-fg-muted) 1.5px, transparent 2px), radial-gradient(circle, var(--vela-fg-muted) 1.5px, transparent 2px); background-size: 6px 6px; background-repeat: no-repeat; background-position: 0 50%, 25% 50%, 50% 50%, 75% 50%, 100% 50%; opacity: .6; }
+.ulgen-gauge-bar i { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--vela-fg-bright); box-shadow: 0 0 0 3px var(--vela-bg); left: 50%; transition: left .3s; }
 .ulgen-gauge[data-rating='none'] i { display: none; }
-.ulgen-gauge[data-rating='strong-sell'] i { left: 10%; }
-.ulgen-gauge[data-rating='sell'] i { left: 30%; }
-.ulgen-gauge[data-rating='buy'] i { left: 70%; }
-.ulgen-gauge[data-rating='strong-buy'] i { left: 90%; }
-.ulgen-gauge-label { font-size: 14px; color: var(--vela-fg-bright); }
+.ulgen-gauge[data-rating='strong-sell'] i { left: 0%; }
+.ulgen-gauge[data-rating='sell'] i { left: 25%; }
+.ulgen-gauge[data-rating='buy'] i { left: 75%; }
+.ulgen-gauge[data-rating='strong-buy'] i { left: 100%; }
+.ulgen-gauge-label { min-width: 72px; text-align: right; font-size: 12px; font-weight: 600; color: var(--vela-fg-bright); }
 .ulgen-gauge[data-rating$='sell'] .ulgen-gauge-label { color: var(--vela-down); }
 .ulgen-gauge[data-rating$='buy'] .ulgen-gauge-label { color: var(--vela-up); }
 .ulgen-card-tech dl { margin: 0; display: grid; gap: 4px; }
