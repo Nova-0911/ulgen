@@ -9,4 +9,4 @@ export function getStaticPaths() {
 }
 const { sym } = Astro.props as { sym: SiteSymbol };
 ---
-<Base lang="tr" title={`${displayName(sym, 'tr')} (${sym.symbol})`} description={sym.about.tr} alternate={`/en/symbol/${sym.symbol}/`}><SymbolPage lang="tr" sym={sym} /></Base>
+<Base lang="tr" og={`/og/tr/sym-${sym.symbol}.jpg`} title={`${displayName(sym, 'tr')} (${sym.symbol})`} description={sym.about.tr} alternate={`/en/symbol/${sym.symbol}/`}><SymbolPage lang="tr" sym={sym} /></Base>
