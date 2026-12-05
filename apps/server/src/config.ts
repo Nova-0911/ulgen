@@ -36,6 +36,8 @@ const schema = z
     DEV_TELEGRAM_CHAT_ID: optional(z.string().regex(/^\d{3,20}$/, 'not a Telegram chat id')),
     /** Archive 1 s bars (off for a second instance or a test run). */
     COLLECTOR: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
+    /** Collect open interest, funding and liquidations from every venue (off for a second instance or a test run). */
+    DERIVS: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
     /** Read Foreks' RSS headlines. Off by default: production use needs Foreks' written permission. */
     NEWS_FOREKS: flag,
   })

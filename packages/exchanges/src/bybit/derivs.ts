@@ -57,6 +57,9 @@ export class BybitDerivs implements DerivativesVenue {
   readonly id = 'bybit' as const;
   private readonly rest: VenueRest;
   private readonly d: BybitDerivsDeps;
+  /** Symbols Bybit listed in the last snapshot: a subscribe naming an unknown topic fails whole. */
+  private listed = new Set<string>();
+  private onListed: (() => void) | undefined;
 
   constructor(d: BybitDerivsDeps) {
     this.d = d;
@@ -67,9 +70,11 @@ export class BybitDerivs implements DerivativesVenue {
     const r = ok('bybit', await this.rest.get(`/v5/market/tickers${qs({ category: 'linear' })}`, tickersSchema));
     const time = r.time ?? this.d.runtime.now();
     const out: VenueSnapshot[] = [];
+    const listed = new Set<string>();
     for (const t of eachValid(r.result.list, tickerRow)) {
       const u = parseUsdtSymbol(t.symbol);
       if (!u) continue;
+      listed.add(t.symbol);
       out.push({
         venue: 'bybit',
         venueSymbol: t.symbol,
@@ -82,11 +87,15 @@ export class BybitDerivs implements DerivativesVenue {
         time,
       });
     }
+    if (listed.size > 0) {
+      this.listed = listed;
+      this.onListed?.();
+    }
     return out;
   }
 
-  venueSymbol(coin: string): string | undefined {
-    return `${coin}USDT`;
+  venueSymbol(c: { readonly symbol: string }): string | undefined {
+    return c.symbol;
   }
 
   async oiHistory(venueSymbol: string, period: '5m' | '1h', from: number, to: number): Promise<OiPoint[]> {
@@ -130,21 +139,31 @@ export class BybitDerivs implements DerivativesVenue {
         }
       },
     });
+    let wanted: readonly string[] = [];
+    const apply = () => {
+      // Until a snapshot has said what Bybit lists, nothing is subscribed.
+      const next = new Set(wanted.filter((s) => this.listed.has(s)).map((s) => `allLiquidation.${s}`));
+      const add = [...next].filter((t) => !topics.has(t));
+      const drop = [...topics].filter((t) => !next.has(t));
+      for (const t of drop) topics.delete(t);
+      for (const t of add) topics.add(t);
+      if (topics.size > 0) ws.start();
+      if (ws.isOpen) {
+        const send = (d: string) => void ws.send(d);
+        subscribe(send, drop, 'unsubscribe');
+        subscribe(send, add, 'subscribe');
+      }
+    };
+    this.onListed = apply;
     return {
       setSymbols: (symbols) => {
-        const next = new Set(symbols.map((s) => `allLiquidation.${s}`));
-        const add = [...next].filter((t) => !topics.has(t));
-        const drop = [...topics].filter((t) => !next.has(t));
-        for (const t of drop) topics.delete(t);
-        for (const t of add) topics.add(t);
-        if (topics.size > 0) ws.start();
-        if (ws.isOpen) {
-          const send = (d: string) => void ws.send(d);
-          subscribe(send, drop, 'unsubscribe');
-          subscribe(send, add, 'subscribe');
-        }
+        wanted = symbols;
+        apply();
       },
-      stop: () => ws.stop(),
+      stop: () => {
+        this.onListed = undefined;
+        ws.stop();
+      },
     };
   }
 }

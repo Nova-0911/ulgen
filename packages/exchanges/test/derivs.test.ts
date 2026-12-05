@@ -151,13 +151,17 @@ describe('liquidation streams', () => {
     expect(got).toEqual([{ venue: 'binance', venueSymbol: 'STRKUSDT', coin: 'STRK', scale: 1, side: 'short', price: 0.05284, qty: 471.2, time: 1796508037152 }]);
   });
 
-  it('bybit: one topic per symbol, Buy is a long, JSON ping', () => {
+  it('bybit: one topic per listed symbol, Buy is a long, JSON ping', async () => {
     const { factory, sockets } = fakeSockets();
     const rt = new FakeRuntime();
     const got: VenueLiquidation[] = [];
-    const { http } = fakeHttp({});
-    const live = new BybitDerivs({ http, socket: factory, runtime: rt, logger: silent(rt).logger }).streamLiquidations({ onLiquidation: (l) => got.push(l) });
-    live.setSymbols(['BTCUSDT', 'ETHUSDT']);
+    const row = (symbol: string) => ({ symbol, markPrice: '1', singleOpenInterest: '1', fundingRate: '0', fundingIntervalHour: '8', nextFundingTime: '1' });
+    const { http } = fakeHttp({ '/v5/market/tickers': () => ({ body: { retCode: 0, retMsg: 'OK', result: { list: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map(row) } } }) });
+    const bybit = new BybitDerivs({ http, socket: factory, runtime: rt, logger: silent(rt).logger });
+    const live = bybit.streamLiquidations({ onLiquidation: (l) => got.push(l) });
+    live.setSymbols(['BTCUSDT', 'ETHUSDT', 'NOTLISTEDUSDT']);
+    expect(sockets).toHaveLength(0);
+    await bybit.snapshot();
     sockets[0]!.open();
     expect(sockets[0]!.sent).toEqual([{ op: 'subscribe', args: ['allLiquidation.BTCUSDT', 'allLiquidation.ETHUSDT'] }]);
     live.setSymbols(['BTCUSDT', 'SOLUSDT']);

@@ -98,8 +98,10 @@ export interface DerivativesVenue {
   readonly id: VenueId;
   /** Every contract's open interest, mark and funding, in one or a few requests. */
   snapshot(): Promise<VenueSnapshot[]>;
-  /** The venue symbol of a coin unit, if the venue lists it (for history and subscriptions). */
-  venueSymbol?(coin: string): string | undefined;
+  /** The venue's name for one of our symbols (for history requests). */
+  venueSymbol?(canonical: { readonly symbol: string; readonly coin: string }): string | undefined;
+  /** Venue units per canonical unit of open interest in `oiHistory` (OKX counts coins). */
+  historyScale?(canonical: { readonly scale: number }): number;
   /** Past open interest, oldest first, for backfill (venues that keep it). */
   oiHistory?(venueSymbol: string, period: '5m' | '1h', from: number, to: number): Promise<OiPoint[]>;
   /** Live forced orders (venues that publish them). */

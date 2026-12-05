@@ -17,6 +17,9 @@ import { createDb, migrate } from './db.ts';
 import { FOREKS, NewsPoller } from './news/poller.ts';
 import { NewsStore } from './news/store.ts';
 import { ScreenerService } from './screener/service.ts';
+import { DerivsCollector } from './derivs/collector.ts';
+import { pgDerivsStore } from './derivs/store.ts';
+import { binanceMarket, nodeVenues } from './derivs/venues.ts';
 
 /** Migrations sit next to the code: apps/server/migrations, or beside the bundle in the image. */
 const MIGRATIONS = process.env.MIGRATIONS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
@@ -62,6 +65,17 @@ async function main(): Promise<void> {
     onTrade: (symbol, trade) => service.onTrade(symbol, trade),
   });
 
+  // Open interest, funding and liquidations from every venue (ARCHITECTURE.md, "Derivatives data").
+  let derivs: DerivsCollector | undefined;
+  if (config.DERIVS) {
+    derivs = new DerivsCollector({
+      venues: nodeVenues(binance.rest, logger, () => derivs?.symbols() ?? []),
+      store: pgDerivsStore(db),
+      market: () => binanceMarket(binance.rest),
+      logger,
+    });
+  }
+
   const screener = new ScreenerService({
     sources: {
       tickers: () => binance.rest.tickers24h(),
@@ -93,6 +107,7 @@ async function main(): Promise<void> {
   if (config.COLLECTOR) collector.setSymbols(new Set([...DEFAULT_WATCHLIST, ...service.symbols()]));
   await app.listen({ host: config.HOST, port: config.PORT });
   screener.start();
+  void derivs?.start();
   let news: NewsPoller | undefined;
   if (config.NEWS_FOREKS) {
     const newsStore = new NewsStore(db);
@@ -108,6 +123,7 @@ async function main(): Promise<void> {
     await app.close();
     news?.stop();
     screener.stop();
+    await derivs?.stop();
     service.stop();
     await collector.stop();
     await notifier?.idle();

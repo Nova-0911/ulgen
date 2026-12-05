@@ -94,8 +94,8 @@ export class BinanceDerivs implements DerivativesVenue {
     return out;
   }
 
-  venueSymbol(coin: string): string | undefined {
-    return `${coin}USDT`;
+  venueSymbol(c: { readonly symbol: string }): string | undefined {
+    return c.symbol;
   }
 
   async oiHistory(venueSymbol: string, period: '5m' | '1h', from: number, to: number): Promise<OiPoint[]> {

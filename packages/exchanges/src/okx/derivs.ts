@@ -97,8 +97,12 @@ export class OkxDerivs implements DerivativesVenue {
     return out;
   }
 
-  venueSymbol(coin: string): string | undefined {
-    return `${coin}-USDT-SWAP`;
+  venueSymbol(c: { readonly coin: string }): string | undefined {
+    return `${c.coin}-USDT-SWAP`;
+  }
+
+  historyScale(c: { readonly scale: number }): number {
+    return c.scale;
   }
 
   async oiHistory(venueSymbol: string, period: '5m' | '1h', from: number, to: number): Promise<OiPoint[]> {
