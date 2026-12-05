@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Alert, type AlertStatus, alertSchema } from '@ulgen/alerts';
+import { type Alert, type AlertLang, type AlertStatus, alertSchema } from '@ulgen/alerts';
 import type { Db } from '../db.ts';
 
 /** A user's alert as stored: the rule plus when it last changed. */
@@ -127,13 +127,14 @@ export class AlertStore {
   }
 
   /** Where a user's notifications go: their Telegram chat, unless they blocked the bot. */
-  async chat(userId: string): Promise<{ chatId: string | null; blocked: boolean }> {
-    const r = await this.db.query<{ telegram_id: string | null; notify_blocked: boolean }>(
-      'SELECT telegram_id, notify_blocked FROM users WHERE id = $1',
+  /** Where and in which language a user's alerts go. */
+  async chat(userId: string): Promise<{ chatId: string | null; blocked: boolean; lang: AlertLang }> {
+    const r = await this.db.query<{ telegram_id: string | null; notify_blocked: boolean; lang: string }>(
+      'SELECT telegram_id, notify_blocked, lang FROM users WHERE id = $1',
       [userId],
     );
     const row = r.rows[0];
-    return { chatId: row?.telegram_id ?? null, blocked: row?.notify_blocked ?? false };
+    return { chatId: row?.telegram_id ?? null, blocked: row?.notify_blocked ?? false, lang: row?.lang === 'tr' ? 'tr' : 'en' };
   }
 
   async markBlocked(userId: string): Promise<void> {

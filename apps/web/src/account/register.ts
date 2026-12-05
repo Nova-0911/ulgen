@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { M } from '../i18n/messages.ts';
-import { t } from '../i18n/t.ts';
+import { currentLang, onLangChange, t } from '../i18n/t.ts';
 import type { WidgetContext } from '@luxalgo/vela';
 import { registerIcon, registerWidgetAction } from '@luxalgo/vela/plugin';
 import { DropdownMenu } from '@luxalgo/vela/ui';
 import type { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { afterFirstPaint } from '../startup.ts';
 import { askText } from '../ui/ask-text.ts';
-import { type Me, TELEGRAM_LOGIN_URL, devLogin, fetchMe, logout } from './api.ts';
+import { type Me, TELEGRAM_LOGIN_URL, devLogin, fetchMe, logout, sendLang } from './api.ts';
 
 /**
  * The account button on the topbar: "Log in" (Telegram, or the development login),
@@ -39,6 +39,8 @@ export function onAccountChange(fn: () => void): () => void {
 }
 
 function setMe(next: Me | undefined): void {
+  // A newly logged-in user: their Telegram alerts follow this interface's language.
+  if (next?.user && next.user.id !== me?.user?.id) void sendLang(currentLang());
   me = next;
   register();
   workspace?.refreshActions();
@@ -125,8 +127,12 @@ export function bindAccount(ws: VelaWorkspace): () => void {
         ws.toast(t(M.accountTelegramFailed), 'error');
       }
     });
+  const offLang = onLangChange((lang) => {
+    if (me?.user) void sendLang(lang);
+  });
   return () => {
     live = false;
+    offLang();
     menu?.destroy();
     workspace = undefined;
   };

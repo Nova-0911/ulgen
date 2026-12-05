@@ -147,9 +147,11 @@ export class AlertService {
       }
       if (e.done) this.apply(userId, alert.id, undefined);
       const decimals = this.deps.priceDecimals(alert.symbol);
+      const contact = await store.chat(userId);
+      const lang = contact.lang;
       const text = isIndicatorAlert(alert)
-        ? describeIndicatorFiring(alert, 'value' in e ? e.value : undefined)
-        : describeFiring(alert, decimals);
+        ? describeIndicatorFiring(alert, 'value' in e ? e.value : undefined, lang)
+        : describeFiring(alert, decimals, lang);
       this.deps.onFired?.(userId, {
         alertId: alert.id,
         kind: isIndicatorAlert(alert) ? 'indicator' : 'price',
@@ -158,7 +160,7 @@ export class AlertService {
         price: e.price,
         time: e.time,
       });
-      const chat = await this.target(userId);
+      const chat = contact.blocked ? undefined : (contact.chatId ?? this.deps.devChatId);
       const delivery: Delivery = !this.deps.notify || !chat ? 'none' : 'pending';
       const logId = await store.log({ userId, alertId: alert.id, symbol: alert.symbol, text, price: e.price, delivery });
       if (e.done) await store.setStatus(userId, alert.id, 'triggered', this.now());
@@ -166,7 +168,7 @@ export class AlertService {
         const lines = [`🔔 ${text}`];
         const note = alert.message?.trim();
         if (note) lines.push(note);
-        lines.push(`Price: ${formatPrice(e.price, decimals)}`);
+        lines.push(`${lang === 'tr' ? 'Fiyat' : 'Price'}: ${formatPrice(e.price, decimals)}`);
         this.deps.notify({
           chatId: chat,
           text: lines.join('\n'),
@@ -181,9 +183,4 @@ export class AlertService {
     }
   }
 
-  private async target(userId: string): Promise<string | undefined> {
-    const { chatId, blocked } = await this.deps.store.chat(userId);
-    if (blocked) return undefined;
-    return chatId ?? this.deps.devChatId;
-  }
 }

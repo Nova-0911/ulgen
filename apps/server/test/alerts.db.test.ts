@@ -157,4 +157,17 @@ describe.skipIf(!url)('server alerts (database)', () => {
       expect(a.status).toBe('triggered');
     });
   });
+
+  it('writes Telegram alerts in the language the browser reports', async () => {
+    expect((await call('PUT', '/api/me/lang', { lang: 'xx' })).statusCode).toBe(400);
+    expect((await call('PUT', '/api/me/lang', { lang: 'tr' })).statusCode).toBe(200);
+    const now = Date.now();
+    await call('PUT', '/api/alerts/t1', alert({ id: 't1', symbol: 'ADAUSDT', price: 1, updatedAt: now }));
+    const before = sent.length;
+    service.onTrade('ADAUSDT', trade(0.9, now));
+    service.onTrade('ADAUSDT', trade(1.1, now + 10));
+    await vi.waitFor(() => expect(sent.length).toBe(before + 1));
+    expect(sent.at(-1)!.text).toBe('🔔 ADAUSDT 1.0 seviyesini yukarı kesti\nFiyat: 1.1');
+    await call('PUT', '/api/me/lang', { lang: 'en' });
+  });
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { ALERT_LANGS } from '@ulgen/alerts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
@@ -103,6 +104,14 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
     const user = await devUser(db, body.data.name);
     await startSession(reply, user);
     return { user };
+  });
+
+  // The interface language, for the user's Telegram alerts. The browser reports it.
+  app.put('/api/me/lang', { preHandler: requireUser(db) }, async (req, reply) => {
+    const body = z.object({ lang: z.enum(ALERT_LANGS) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'lang must be one of en, tr' });
+    await db.query('UPDATE users SET lang = $1 WHERE id = $2', [body.data.lang, req.user!.id]);
+    return { ok: true };
   });
 
   app.post('/api/auth/logout', async (req, reply) => {

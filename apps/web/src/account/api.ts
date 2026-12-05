@@ -50,3 +50,13 @@ export async function devLogin(name: string): Promise<AccountUser> {
 export async function logout(): Promise<void> {
   await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
 }
+
+/** The interface language, so the user's Telegram alerts read in it. Best effort. */
+export async function sendLang(lang: 'en' | 'tr'): Promise<void> {
+  await fetch('/api/me/lang', {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ lang }),
+  }).catch(() => undefined);
+}
