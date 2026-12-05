@@ -63,7 +63,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), coinIcons(import.meta.url), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
     worker: { format: 'es' },
     // The API server (apps/server) in development; in production Caddy serves both on one origin.
-    server: { proxy: { '/api': API_PROXY } },
+    // Fixed port: the site links to the chart by it (PUBLIC_CHART_URL), so never drift to 5174.
+    server: { port: 5173, strictPort: true, proxy: { '/api': API_PROXY } },
     preview: { proxy: { '/api': API_PROXY } },
   };
 });
