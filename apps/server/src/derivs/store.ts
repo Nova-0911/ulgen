@@ -42,6 +42,11 @@ export interface DerivsStore {
   insertHistory(venue: VenueId, symbol: string, points: readonly HistoryPoint[]): Promise<void>;
   /** Forced orders; duplicates are dropped. Returns how many were new. */
   insertLiquidations(rows: readonly Liquidation[]): Promise<number>;
+  /**
+   * Materializes the hourly aggregate over [from, to): rows written into hours it had
+   * already materialized (a backfill) show only after this or its next scheduled run.
+   */
+  refreshHourly(from: number, to: number): Promise<void>;
   /** Oldest stored reading of a venue and symbol (ms), if any. */
   oldest(venue: VenueId, symbol: string): Promise<number | undefined>;
   /** Open interest per venue, the last reading of each bucket of `tfMs`, oldest first. */
@@ -112,6 +117,12 @@ export function pgDerivsStore(db: Db): DerivsStore {
         cols,
       );
       return r.rowCount ?? 0;
+    },
+
+    async refreshHourly(from, to) {
+      const lo = Math.floor(from / HOUR) * HOUR;
+      const hi = Math.ceil(to / HOUR) * HOUR;
+      await db.query(`CALL refresh_continuous_aggregate('derivs_1h', ${MS(1)}, ${MS(2)})`, [lo, hi]);
     },
 
     async oldest(venue, symbol) {

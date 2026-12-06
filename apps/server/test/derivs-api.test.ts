@@ -27,6 +27,7 @@ function store(over: Partial<DerivsStore> = {}): DerivsStore {
     upsertSnapshots: async () => {},
     insertHistory: async () => {},
     insertLiquidations: async () => 0,
+    refreshHourly: async () => {},
     oldest: async () => undefined,
     oi: async () => [],
     funding: async () => [],

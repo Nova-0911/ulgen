@@ -207,6 +207,8 @@ export class DerivsCollector {
   private async backfill(): Promise<void> {
     const days = this.d.backfillDays ?? 30;
     const symbols = this.scope.slice(0, this.d.backfillScope ?? 50);
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
     for (const v of this.d.venues) {
       if (!v.oiHistory || !v.venueSymbol) continue;
       for (const symbol of symbols) {
@@ -228,12 +230,15 @@ export class DerivsCollector {
             symbol,
             points.map((p) => ({ time: p.time, oiBase: p.oi / per, ...(p.oiUsd !== undefined ? { oiUsd: p.oiUsd } : {}) })),
           );
+          for (const p of points) (lo = Math.min(lo, p.time)), (hi = Math.max(hi, p.time + 1));
         } catch (err) {
           this.d.logger.debug(`derivs: ${v.id} history failed`, { symbol, error: String(err) });
         }
         await new Promise((r) => setTimeout(r, 300));
       }
     }
+    // The hours were likely materialized already: show the backfill now, not at the next run.
+    if (lo < hi) await this.d.store.refreshHourly(lo, hi).catch((err: unknown) => this.d.logger.warn('derivs: hourly refresh failed', { error: String(err) }));
     this.d.logger.info('derivs: history backfill done');
   }
 }

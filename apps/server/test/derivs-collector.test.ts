@@ -21,6 +21,7 @@ function memoryStore() {
       liqs.push(...rows);
       return rows.length;
     },
+    refreshHourly: async () => {},
     oldest: async () => undefined,
     oi: async () => [],
     funding: async () => [],

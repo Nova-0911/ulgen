@@ -26,6 +26,8 @@ describe.skipIf(!url)('derivs store (database)', () => {
   let db: Db;
   const clean = async () => {
     await db.query('DELETE FROM derivs_snap WHERE symbol = $1', [SYMBOL]);
+    // Earlier runs' hours may be materialized: let the aggregate forget them too.
+    await db.query(`CALL refresh_continuous_aggregate('derivs_1h', now() - interval '2 days', now() - interval '1 hour')`);
     await db.query('DELETE FROM liquidations WHERE symbol = $1', [SYMBOL]);
   };
   beforeAll(async () => {
@@ -61,6 +63,7 @@ describe.skipIf(!url)('derivs store (database)', () => {
     const h = Math.floor(Date.now() / 3_600_000) * 3_600_000 - 5 * 3_600_000;
     await store.insertHistory('bybit', SYMBOL, [{ time: h, oiBase: 7 }, { time: h + 3_600_000, oiBase: 8, oiUsd: 80 }]);
     await store.insertHistory('bybit', SYMBOL, [{ time: h, oiBase: 999 }]);
+    await store.refreshHourly(h, h + 2 * 3_600_000);
     const rows = (await store.oi(SYMBOL, 3_600_000, h, h + 2 * 3_600_000)).filter((r) => r.venue === 'bybit');
     expect(rows).toEqual([
       { time: h, venue: 'bybit', oiBase: 7, oiUsd: null },
