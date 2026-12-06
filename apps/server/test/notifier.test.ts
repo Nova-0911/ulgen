@@ -3,15 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { type SendResult, TelegramNotifier } from '../src/notifier/telegram.ts';
 
 /** A notifier on a fake clock: sleeping just moves the clock. */
-function setup(respond: (chatId: string, n: number) => { status: number; body: unknown }) {
+function setup(respond: (chatId: string, n: number, method: string) => { status: number; body: unknown }) {
   let now = 1_000_000;
   const sent: Array<{ chatId: string; at: number; text: string; raw: Record<string, unknown> }> = [];
   let calls = 0;
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    expect(String(url)).toBe('https://api.telegram.org/botTOKEN/sendMessage');
-    const body = JSON.parse(String(init?.body)) as { chat_id: string; text: string } & Record<string, unknown>;
+    const method = /^https:\/\/api\.telegram\.org\/botTOKEN\/(sendMessage|sendPhoto)$/.exec(String(url))?.[1];
+    expect(method).toBeDefined();
+    // A photo goes up as multipart: its fields read back as an object, the caption as `text`.
+    const form = init?.body instanceof FormData ? init.body : undefined;
+    const body = (form ? { ...Object.fromEntries([...form.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : v])), text: form.get('caption') } : JSON.parse(String(init?.body))) as {
+      chat_id: string;
+      text: string;
+    } & Record<string, unknown>;
     calls++;
-    const r = respond(body.chat_id, calls);
+    const r = respond(body.chat_id, calls, method!);
     if (r.status === 200) sent.push({ chatId: body.chat_id, at: now, text: body.text, raw: body });
     return new Response(JSON.stringify(r.body), { status: r.status });
   }) as typeof fetch;
@@ -26,12 +32,27 @@ function setup(respond: (chatId: string, n: number) => { status: number; body: u
 const OK = { status: 200, body: { ok: true } };
 
 describe('telegram notifier', () => {
+  it('uploads a photo with its caption, and falls back to text if Telegram refuses it', async () => {
+    const { n, sent } = setup((_c, _n, method) => (method === 'sendPhoto' && _c === 'b' ? { status: 400, body: { ok: false, description: 'IMAGE_PROCESS_FAILED' } } : OK));
+    const results: SendResult[] = [];
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    n.send({ chatId: 'a', text: '<b>x</b>', html: true, photo: png, buttons: [{ text: 'Open', url: 'https://ulgen.app/chart/' }], done: (r) => results.push(r) });
+    n.send({ chatId: 'b', text: 'y', photo: png, done: (r) => results.push(r) });
+    await n.idle();
+    expect(sent[0]!.raw).toMatchObject({ chat_id: 'a', text: '<b>x</b>', parse_mode: 'HTML' });
+    expect(sent[0]!.raw.photo).toBeInstanceOf(Blob);
+    expect(JSON.parse(String(sent[0]!.raw.reply_markup))).toEqual({ inline_keyboard: [[{ text: 'Open', url: 'https://ulgen.app/chart/' }]] });
+    expect(sent[1]).toMatchObject({ chatId: 'b', text: 'y' });
+    expect(sent[1]!.raw).not.toHaveProperty('photo');
+    expect(results).toEqual(['sent', 'sent']);
+  });
+
   it('sends HTML and a link button only when asked', async () => {
     const { n, sent } = setup(() => OK);
-    n.send({ chatId: 'a', text: '<b>x</b>', html: true, button: { text: 'Open', url: 'https://ulgen.app/chart/' } });
+    n.send({ chatId: 'a', text: '<b>x</b>', html: true, buttons: [{ text: 'Open', url: 'https://ulgen.app/chart/' }, { text: 'Alerts', url: 'https://ulgen.app/chart/?open=alerts' }] });
     n.send({ chatId: 'b', text: 'plain' });
     await n.idle();
-    expect(sent[0]!.raw).toMatchObject({ parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open', url: 'https://ulgen.app/chart/' }]] } });
+    expect(sent[0]!.raw).toMatchObject({ parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open', url: 'https://ulgen.app/chart/' }, { text: 'Alerts', url: 'https://ulgen.app/chart/?open=alerts' }]] } });
     expect(sent[1]!.raw).not.toHaveProperty('parse_mode');
     expect(sent[1]!.raw).not.toHaveProperty('reply_markup');
   });

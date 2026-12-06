@@ -17,8 +17,10 @@ export interface Message {
   readonly text: string;
   /** `text` is Telegram HTML (<b>, <code>, <blockquote>…); its dynamic parts escaped by the caller. */
   readonly html?: boolean;
-  /** One link button under the message (an https URL; Telegram refuses others). */
-  readonly button?: { readonly text: string; readonly url: string };
+  /** Link buttons in one row under the message (https URLs; Telegram refuses others). */
+  readonly buttons?: readonly { readonly text: string; readonly url: string }[];
+  /** A PNG to send, `text` then its caption (sendPhoto, at most 1,024 characters). */
+  readonly photo?: Uint8Array;
   /** Told how it went (once). */
   readonly done?: (result: SendResult) => void;
 }
@@ -37,6 +39,7 @@ const MAX_ATTEMPTS = 4;
 /** Older messages are dropped past this (a flood must not grow without bound). */
 const MAX_QUEUE = 10_000;
 const MAX_TEXT = 4_096;
+const MAX_CAPTION = 1_024;
 
 const apiReply = z.object({
   ok: z.boolean(),
@@ -47,6 +50,25 @@ const apiReply = z.object({
 interface Job extends Message {
   attempts: number;
   notBefore: number;
+}
+
+/** The Bot API call's body: JSON for a text, multipart for a photo (the PNG uploaded). */
+function request(job: Message): { headers?: Record<string, string>; body: string | FormData } {
+  const markup = job.buttons?.length ? { reply_markup: { inline_keyboard: [job.buttons.map((b) => ({ text: b.text, url: b.url }))] } } : {};
+  const mode = job.html ? { parse_mode: 'HTML' } : {};
+  if (!job.photo) {
+    return {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: job.chatId, text: job.text, link_preview_options: { is_disabled: true }, ...mode, ...markup }),
+    };
+  }
+  const form = new FormData();
+  form.set('chat_id', job.chatId);
+  form.set('caption', job.text);
+  if (job.html) form.set('parse_mode', 'HTML');
+  if ('reply_markup' in markup) form.set('reply_markup', JSON.stringify(markup.reply_markup));
+  form.set('photo', new Blob([job.photo], { type: 'image/png' }), 'alert.png');
+  return { body: form };
 }
 
 export class TelegramNotifier {
@@ -66,7 +88,8 @@ export class TelegramNotifier {
 
   /** Queues a message; resolves nothing (the result goes to `done`). */
   send(m: Message): void {
-    const text = m.text.length > MAX_TEXT ? `${m.text.slice(0, MAX_TEXT - 1)}…` : m.text;
+    const max = m.photo ? MAX_CAPTION : MAX_TEXT;
+    const text = m.text.length > max ? `${m.text.slice(0, max - 1)}…` : m.text;
     this.queue.push({ ...m, text, attempts: 0, notBefore: 0 });
     if (this.queue.length > MAX_QUEUE) this.queue.shift()?.done?.('failed');
     this.running ??= this.run().finally(() => (this.running = undefined));
@@ -116,17 +139,10 @@ export class TelegramNotifier {
     let status = 0;
     let reply: z.infer<typeof apiReply> | undefined;
     try {
-      const res = await fetchImpl(`https://api.telegram.org/bot${this.deps.token}/sendMessage`, {
+      const res = await fetchImpl(`https://api.telegram.org/bot${this.deps.token}/${job.photo ? 'sendPhoto' : 'sendMessage'}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: job.chatId,
-          text: job.text,
-          link_preview_options: { is_disabled: true },
-          ...(job.html ? { parse_mode: 'HTML' } : {}),
-          ...(job.button ? { reply_markup: { inline_keyboard: [[{ text: job.button.text, url: job.button.url }]] } } : {}),
-        }),
-        signal: AbortSignal.timeout(10_000),
+        ...request(job),
+        signal: AbortSignal.timeout(job.photo ? 20_000 : 10_000),
       });
       status = res.status;
       reply = apiReply.safeParse(await res.json().catch(() => ({}))).data;
@@ -141,6 +157,13 @@ export class TelegramNotifier {
       this.deps.logger?.warn(`telegram: rate limited for ${wait / 1_000} s`);
       job.attempts--; // a pause, not a failure
       this.queue.unshift(job);
+      return;
+    }
+    // A picture Telegram would not take still leaves the words: send them as text.
+    if (status === 400 && job.photo) {
+      this.deps.logger?.warn(`telegram: photo refused (${reply?.description ?? 'bad request'}), sending text`);
+      const { photo: _photo, ...text } = job;
+      this.queue.push({ ...text, attempts: 0, notBefore: 0 });
       return;
     }
     const retryable = status === 0 || status >= 500;

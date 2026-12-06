@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The glyphs of the Telegram alert card (apps/server/src/alerts/card/), drawn once by an
+ * installed Edge/Chrome in the site's own fonts and stored as alpha masks with their
+ * advances and kerning. The server then sets text with no font engine, no native module
+ * and no font files in its image. Run again after changing a face, a size or the set:
+ *
+ *   node tools/og/glyphs.mjs
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const fonts = join(root, 'apps', 'site', 'node_modules', '@fontsource-variable');
+const out = join(root, 'apps', 'server', 'src', 'alerts', 'card', 'glyphs.ts');
+const b64 = (file) => `data:font/woff2;base64,${readFileSync(file).toString('base64')}`;
+const face = (family, dir, file) => `@font-face { font-family: ${family}; font-weight: 100 900; src: url(${b64(join(fonts, dir, 'files', file))}) format('woff2'); }`;
+
+const ASCII = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+const TEXT = `${ASCII}İıŞşĞğÜüÖöÇç·−…–—’`;
+/** Name → [CSS font, characters]. Sizes are the card's pixels (1200 × 630). */
+const FACES = {
+  label: ['600 19px Inter', TEXT],
+  body: ['500 28px Inter', TEXT],
+  strong: ['600 30px Inter', TEXT],
+  title: ['800 54px Jakarta', TEXT],
+  huge: ['800 92px Jakarta', '0123456789.,+-−% '],
+};
+const KERN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-−%';
+
+const browser = await chromium.launch({ channel: process.env.OG_BROWSER ?? 'msedge' });
+const page = await browser.newPage();
+await page.setContent(`<!doctype html><style>
+${face('Inter', 'inter', 'inter-latin-wght-normal.woff2')}
+${face('Inter', 'inter', 'inter-latin-ext-wght-normal.woff2').replace('{', '{ unicode-range: U+0100-024F, U+1E00-1EFF;')}
+${face('Jakarta', 'plus-jakarta-sans', 'plus-jakarta-sans-latin-wght-normal.woff2')}
+${face('Jakarta', 'plus-jakarta-sans', 'plus-jakarta-sans-latin-ext-wght-normal.woff2').replace('{', '{ unicode-range: U+0100-024F, U+1E00-1EFF;')}
+</style><body>`);
+
+const faces = await page.evaluate(async ({ FACES, KERN }) => {
+  const result = {};
+  for (const [name, [font, chars]] of Object.entries(FACES)) {
+    await document.fonts.load(font, chars);
+    const size = Number(/(\d+)px/.exec(font)[1]);
+    const pad = Math.ceil(size * 0.6);
+    const box = size * 2 + pad * 2;
+    const c = document.createElement('canvas');
+    c.width = box;
+    c.height = box;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.font = font;
+    const m = g.measureText('Hg');
+    const ascent = Math.ceil(m.fontBoundingBoxAscent);
+    const descent = Math.ceil(m.fontBoundingBoxDescent);
+    const glyphs = [];
+    for (const ch of chars) {
+      g.clearRect(0, 0, box, box);
+      g.font = font;
+      g.fillStyle = '#000';
+      g.textBaseline = 'alphabetic';
+      const ox = pad;
+      const oy = pad + size;
+      g.fillText(ch, ox, oy);
+      const adv = g.measureText(ch).width;
+      const d = g.getImageData(0, 0, box, box).data;
+      let x0 = box, y0 = box, x1 = -1, y1 = -1;
+      for (let y = 0; y < box; y++)
+        for (let x = 0; x < box; x++)
+          if (d[(y * box + x) * 4 + 3]) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+      if (x1 < 0) {
+        glyphs.push({ ch, adv, x: 0, y: 0, w: 0, h: 0, a: [] });
+        continue;
+      }
+      const w = x1 - x0 + 1;
+      const h = y1 - y0 + 1;
+      const a = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) a.push(d[(y * box + x) * 4 + 3]);
+      glyphs.push({ ch, adv, x: x0 - ox, y: y0 - oy, w, h, a });
+    }
+    const kern = {};
+    const set = [...KERN].filter((k) => chars.includes(k));
+    const width = (s) => g.measureText(s).width;
+    for (const l of set)
+      for (const r of set) {
+        const k = width(l + r) - width(l) - width(r);
+        if (Math.abs(k) >= 0.4) kern[l + r] = Math.round(k * 10) / 10;
+      }
+    result[name] = { size, ascent, descent, glyphs, kern };
+  }
+  return result;
+}, { FACES, KERN });
+await browser.close();
+
+// One alpha buffer for every mask, deflated; the metrics stay readable JSON.
+const alpha = [];
+const meta = {};
+for (const [name, f] of Object.entries(faces)) {
+  meta[name] = { size: f.size, ascent: f.ascent, descent: f.descent, kern: f.kern, glyphs: {} };
+  for (const gl of f.glyphs) {
+    meta[name].glyphs[gl.ch] = [Math.round(gl.adv * 100) / 100, gl.x, gl.y, gl.w, gl.h, alpha.length];
+    alpha.push(...gl.a);
+  }
+}
+const packed = deflateSync(Buffer.from(alpha), { level: 9 }).toString('base64');
+writeFileSync(
+  out,
+  `// SPDX-License-Identifier: AGPL-3.0-or-later
+// Generated by tools/og/glyphs.mjs from the site's fonts (Inter, Plus Jakarta Sans; SIL OFL 1.1). Do not edit.
+
+/** Per face: size, ascent, descent, kerning pairs, and per glyph [advance, x, y, w, h, offset into ALPHA]. */
+export const FACES = ${JSON.stringify(meta)} as const;
+
+/** Every glyph's alpha mask, row by row, deflated and base64 encoded. */
+export const ALPHA = '${packed}';
+`,
+);
+console.log(`${Object.keys(meta).length} faces, ${alpha.length} alpha bytes, ${packed.length} base64 chars → ${out}`);
