@@ -19,6 +19,10 @@ const dark = createTheme({
   colors: { background: BRAND.colors.background, text: '#8b8e95', grid: '#111114', border: '#1f1f22', up: BRAND.colors.up, down: BRAND.colors.down },
   tokens: {
     bg: BRAND.colors.background,
+    // Neutral text greys: Vela's defaults lean blue, which reads as someone else's chart.
+    'fg-bright': '#fafafa',
+    fg: '#d8d8da',
+    'fg-muted': '#8e8e93',
     surface: BRAND.colors.background,
     'surface-elev': BRAND.colors.surface,
     'surface-sunken': '#000000',
@@ -46,6 +50,9 @@ const light = createTheme({
   colors: { background: BRAND.colors.lightBackground, text: '#5f626a', grid: '#f1f2f4', border: '#e6e7ea', up: BRAND.colors.up, down: BRAND.colors.down },
   tokens: {
     bg: BRAND.colors.lightBackground,
+    'fg-bright': '#0b0c0e',
+    fg: '#26272a',
+    'fg-muted': '#66676c',
     surface: BRAND.colors.lightBackground,
     'surface-elev': BRAND.colors.lightSurface,
     border: '#e6e7ea',

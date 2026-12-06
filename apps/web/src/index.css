@@ -283,3 +283,20 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-ll-del:hover { color: var(--vela-down); }
 .ulgen-ll-empty { padding: 12px 8px; color: var(--vela-fg-muted); }
 .ulgen-af > input { width: 100%; box-sizing: border-box; }
+
+/* Chrome selection marks: a sharp line, not a grey slab. The current timeframe is
+   underlined; the chosen drawing tool gets a hairline frame. Inactive tools stay muted
+   and light up on hover. */
+.vela-widget-tf[data-current='1'] {
+  background: transparent;
+  color: var(--vela-fg-bright);
+  box-shadow: inset 0 -2px 0 var(--vela-fg-bright);
+  border-radius: 0;
+}
+.vela-widget-tf[data-current='1']:hover { background: var(--vela-hover); }
+.vela-dtb-btn[data-active='1'] .vela-dtb-hit,
+.vela-dtb-cell[data-active='1'] .vela-dtb-icon .vela-dtb-hit {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vela-fg-bright);
+}
+.vela-dtb-cell[data-active='1'] .vela-dtb-icon { color: var(--vela-fg-bright); }
