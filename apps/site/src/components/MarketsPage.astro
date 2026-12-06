@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { type Lang, T } from '../lib/i18n.ts';
 import { HEAT_LEGEND, heatColour } from '../scripts/heatmap.ts';
+import '../styles/derivs.css';
 
 interface Props {
   lang: Lang;
@@ -15,6 +16,7 @@ const t = T[lang];
     <div class="tabs" role="group">
       <button type="button" data-view="table" aria-pressed="true">{t.table}</button>
       <button type="button" data-view="heat" aria-pressed="false">{t.heatmap}</button>
+      <button type="button" data-view="derivs" aria-pressed="false">{t.derivs}</button>
     </div>
     <input class="filter" type="search" placeholder={t.filter} aria-label={t.filter} />
   </div>
@@ -25,6 +27,15 @@ const t = T[lang];
     <div class="heat-legend">
       <span>{lang === 'tr' ? 'Kutunun büyüklüğü 24 saatlik hacmi, rengi günlük değişimi gösterir. En hacimli 120 kontrat.' : 'A tile’s size follows 24 h volume, its colour the day’s change. The 120 busiest contracts.'}</span>
       <span class="heat-scale">{HEAT_LEGEND.map((p) => <i style={`background:${heatColour(p)}`}>{p > 0 ? `+${p}` : p}%</i>)}</span>
+    </div>
+  </div>
+  <div data-pane="derivs" hidden>
+    <p class="drv-intro">{t.derivsText}</p>
+    <div class="drv-grid" data-labels={JSON.stringify({ long: t.derivsLong, short: t.derivsShort, error: t.derivsError, change: t.derivsOiChange })}>
+      <section class="drv-card" data-list="oi"><h2>{t.derivsOi}</h2><ol><li class="muted">{t.loading}</li></ol></section>
+      <section class="drv-card" data-list="fundingHigh"><h2 title={t.derivsFunding8h}>{t.derivsFundingHigh}</h2><ol><li class="muted">{t.loading}</li></ol></section>
+      <section class="drv-card" data-list="fundingLow"><h2 title={t.derivsFunding8h}>{t.derivsFundingLow}</h2><ol><li class="muted">{t.loading}</li></ol></section>
+      <section class="drv-card" data-list="liqs"><h2>{t.derivsLiqs}</h2><ol><li class="muted">{t.loading}</li></ol></section>
     </div>
   </div>
   <div data-pane="table">
@@ -46,5 +57,7 @@ const t = T[lang];
 </div>
 <script>
   import { startMarkets } from '../scripts/markets.ts';
+  import { startDerivsLeaders } from '../scripts/derivs-leaders.ts';
   startMarkets();
+  startDerivsLeaders();
 </script>

@@ -25,7 +25,7 @@ export function startMarkets(): void {
   const heatmap = createHeatmap(heatEl, { link: (s) => linkFor(lang, s), filter: () => filter.value, count: 120, labels });
   let sort: SortKey = 'quoteVolume';
   let desc = true;
-  let view: 'table' | 'heat' = 'table';
+  let view: 'table' | 'heat' | 'derivs' = 'table';
   let latest: ReadonlyMap<string, Ticker> = new Map();
   const prev = new Map<string, number>();
 
@@ -36,6 +36,7 @@ export function startMarkets(): void {
       const d = sort === 'symbol' ? a.symbol.localeCompare(b.symbol) : a[sort] - b[sort];
       return desc ? -d : d;
     });
+    if (view === 'derivs') return;
     if (view === 'heat') return heatmap.update(latest);
     body.innerHTML = rows
       .slice(0, 300)
@@ -66,13 +67,14 @@ export function startMarkets(): void {
   }
   for (const btn of bar.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     btn.addEventListener('click', () => {
-      view = btn.dataset.view as 'table' | 'heat';
+      view = btn.dataset.view as 'table' | 'heat' | 'derivs';
       for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', String(b === btn));
       for (const pane of document.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== view;
       if (view === 'heat') heatmap.layout();
       render();
     });
   }
-  // The header menu links straight to the heatmap with #heat.
+  // The header menu links straight to the heatmap with #heat (and #derivs).
   if (location.hash === '#heat') bar.querySelector<HTMLButtonElement>('[data-view="heat"]')?.click();
+  if (location.hash === '#derivs') bar.querySelector<HTMLButtonElement>('[data-view="derivs"]')?.click();
 }

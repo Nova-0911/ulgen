@@ -126,6 +126,46 @@ Second history (decided 2026-12-05, the one exception to "no middleman"): the tr
 
 
 
+\## Derivatives data (multi-exchange)
+
+
+
+Decided 2026-12-06, the second exception to "no middleman": the server (`apps/server/src/derivs/`) collects open interest, funding and liquidations from five exchanges around the clock, because no browser could gather five venues' history on its own and most of them keep none. Prices and the chart's live data still go straight from Binance to the browser; only these derivatives series come from our server (`/api/derivs/*`, public, rate limit bucket `derivs`: 120 a minute per IP).
+
+
+
+| Venue | Open interest (one side, base coin) | History | Funding | Liquidations |
+
+|---|---|---|---|---|
+
+| Binance | `/fapi/v1/openInterest`, one request per symbol (top 100 only) | `/futures/data/openInterestHist`, under 30 days | `/fapi/v1/premiumIndex` + `/fapi/v1/fundingInfo` (missing = 8 h) | `!forceOrder@arr` on `/market/stream`; `BUY` closes a short |
+
+| Bybit | `/v5/market/tickers?category=linear`, `singleOpenInterest` (`openInterest` counts both sides) | `/v5/market/open-interest` | same tickers call | `allLiquidation.{SYMBOL}`, only for symbols the last snapshot listed; `Buy` = a long liquidated |
+
+| OKX | `/api/v5/public/open-interest?instType=SWAP` (`oiCcy`) | rubik `open-interest-history` | `/public/funding-rate?instId=ANY` | `liquidation-orders` SWAP; size = `sz` × `ctVal`; replays old rows on subscribe (deduped by a unique key) |
+
+| Bitget | `/api/v2/mix/market/tickers` (`holdingAmount`) | none: ours from the day the collector started | `current-fund-rate` | none: no public feed |
+
+| Hyperliquid | `POST /info metaAndAssetCtxs` | none: ours | same call, hourly | none: no public feed |
+
+
+
+Every venue's symbol maps to the Binance one (`1000PEPEUSDT` ↔ OKX `PEPE-USDT-SWAP` ×1000, Hyperliquid `kPEPE`); a row whose mark is more than 10 % off Binance's is dropped as a wrong mapping. Hyperliquid quotes in USD and settles in USDC; the UI says so. Funding intervals differ (1, 4, 8 h): each rate is stored with its interval and shown as the 8 h equivalent; the total is the mean weighted by each venue's open interest in USD. The UI states that liquidations come from Binance, Bybit and OKX only.
+
+
+
+Budget: every minute one snapshot per venue for the 150 most traded Binance USDT perpetuals (Binance open interest about 110 weight a minute; with the screener's ~320, under 20 % of 2400), the three liquidation sockets always open, and on start a throttled backfill of 30 days of hourly open interest for the top 50 from the three venues that keep it. Measured: server 105 MB of 384 MB, database 116 MB of 768 MB.
+
+
+
+Storage (migration `009_derivs.sql`): `derivs_snap` (venue, symbol, minute: open interest in coins and USD, mark, funding and its interval; compressed after 2 days, kept 90 days), `derivs_1h` (a real-time continuous aggregate of the last reading per hour, kept for good) and `liquidations` (compressed after 7 days, kept 90 days). `DERIVS=0` turns the collector off.
+
+
+
+In the app: four native indicators (`apps/web/src/derivs/`: open interest, its change, funding in basis points, liquidations) read the coarsest server bucket inside a bar (minute readings hold over second bars), the Derivatives side panel (`apps/web/src/panels/derivs/`) shows the symbol per venue with a live liquidation tape (server-sent events), the screener has the aggregates, and the site's markets page has a derivatives tab (`/api/derivs/leaders`).
+
+
+
 \## Binance USDⓈ-M Futures specifics
 
 
