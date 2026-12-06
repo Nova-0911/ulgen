@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds the site and the chart app into one folder nginx serves (deploy/nginx/ulgen.conf).
+# Usage: deploy/build.sh [out-dir]   (default deploy/out; copy its contents to /var/www/ulgen)
+set -eu
+cd "$(dirname "$0")/.."
+OUT="${1:-deploy/out}"
+rm -rf "$OUT"
+pnpm --filter @ulgen/site build
+pnpm --filter @ulgen/web build --base /chart/
+mkdir -p "$OUT/chart"
+cp -R apps/site/dist/. "$OUT/"
+cp -R apps/web/dist/. "$OUT/chart/"
+test -f "$OUT/404.html" || { echo "404.html missing from the site build" >&2; exit 1; }
+echo "built into $OUT"

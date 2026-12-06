@@ -24,6 +24,7 @@ import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timefram
 import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
+import { bindScreenshot, registerScreenshot } from './screenshot.ts';
 import { bareTicker } from '../panels/watchlist/format.ts';
 import { savedTheme, themeFor } from './theme.ts';
 import { M } from '../i18n/messages.ts';
@@ -49,6 +50,7 @@ function registerContributions(): void {
   // Never remove both.
   registerRendererDefaults({ attribution: false });
   registerIcon('ulgen-logo', LOGO_ICON_SVG);
+  registerScreenshot();
   registerPine();
   registerPinePersistence();
   registerPineEditor();
@@ -226,6 +228,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const offLayouts = bindLayouts(ws);
   const offAccount = bindAccount(ws);
   const offInstall = bindInstall(ws);
+  const offScreenshot = bindScreenshot(ws);
 
   // First pixels of candles: Vela's load:end with bars (ready() may resolve later).
   const offFirstPaint = ws.active.chart.on('load:end', ({ bars }) => {
@@ -262,6 +265,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     offLayouts();
     offAccount();
     offInstall();
+    offScreenshot();
     offAppMenu();
     destroy();
   };
