@@ -264,21 +264,27 @@ html.sheet-open .top .btn-primary { background: var(--bright); color: var(--bg);
 @media (max-width: 900px) { .show-pill { bottom: 16px; padding-right: 20px; } .show-pill small { display: none; } }
 @media (max-width: 600px) { .show-frame { padding: 5px; border-radius: 16px; } .show-screen { border-radius: 11px; } .show-pill { bottom: 10px; gap: 10px; padding: 6px 14px 6px 6px; white-space: nowrap; } .show-pill-ic { width: 32px; height: 32px; } .show-pill-ic svg { width: 16px; height: 16px; } .show-pill b { font-size: 14px; } }
 /* ── login ─────────────────────────────────────────── */
-.login { display: grid; grid-template-columns: 1.15fr 1fr; min-height: calc(100svh - var(--header)); }
-.login-art { position: relative; overflow: hidden; background: #000; color: #fff; isolation: isolate; }
-.login-plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 54% 30%; filter: grayscale(1); }
-.login-art::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, transparent 45%, rgb(0 0 0 / .94) 90%); }
-.login-art-txt { position: absolute; z-index: 2; left: clamp(28px, 5vw, 72px); right: clamp(28px, 5vw, 72px); bottom: clamp(28px, 6vh, 64px); }
+/* One dark stage in both themes: the statue fills the left, the card stands in the dark on the right. */
+.login {
+  position: relative; display: grid; grid-template-columns: 1.15fr 1fr; min-height: calc(100svh - var(--header));
+  overflow: hidden; isolation: isolate; background: #000; color: #fff; color-scheme: dark;
+  --bright: #fafafa; --fg: #d8d8da; --muted: rgb(255 255 255 / .58); --border: rgb(255 255 255 / .14);
+  --surface-2: rgb(255 255 255 / .06); --inv-bg: #fff; --inv-fg: #000;
+}
+.login-art { position: absolute; inset: 0; z-index: -1; }
+.login-plate { position: absolute; top: 0; left: -20%; width: 120%; max-width: none; height: 100%; object-fit: cover; object-position: 50% 32%; filter: grayscale(1); }
+.login-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 52%, rgb(0 0 0 / .88) 70%), linear-gradient(180deg, transparent 55%, rgb(0 0 0 / .9) 94%); }
+.login-art-txt { position: absolute; z-index: 1; left: clamp(28px, 5vw, 72px); width: min(760px, 52vw); bottom: clamp(28px, 6vh, 64px); }
 .login-pitch { margin: 0 0 22px; font: 800 clamp(30px, 3.2vw, 48px)/1.05 var(--font-display); letter-spacing: -.03em; }
-.login-art-txt ul { display: grid; gap: 8px; max-width: 520px; margin: 0; padding: 0; list-style: none; color: rgb(255 255 255 / .8); font-size: 15px; }
-.login-side { display: grid; place-items: center; padding: 48px 24px; background: var(--bg); }
+.login-art-txt ul { display: grid; gap: 8px; max-width: 560px; margin: 0; padding: 0; list-style: none; color: rgb(255 255 255 / .78); font-size: 15px; }
+.login-side { grid-column: 2; display: grid; place-items: center; padding: 48px 24px; }
 .login-card { width: min(420px, 100%); }
 .login-card h1 { margin: 0; color: var(--bright); font: 800 34px/1.1 var(--font-display); letter-spacing: -.025em; }
 .login-sub { margin: 10px 0 28px; color: var(--muted); font-size: 16px; }
 .login-tg, .login-guest { width: 100%; }
 .login-tg.is-off { opacity: .45; pointer-events: none; }
 .login-note { margin: 10px 2px 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.login-alert { margin: -12px 0 18px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--down) 12%, transparent); color: var(--down); font-size: 14px; }
+.login-alert { margin: -12px 0 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); color: var(--bright); font-size: 14px; }
 .login-or { display: flex; align-items: center; gap: 14px; margin: 26px 0; color: var(--muted); font-size: 13px; }
 .login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 .login-me { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
@@ -287,7 +293,13 @@ html.sheet-open .top .btn-primary { background: var(--bright); color: var(--bg);
 .login-me b { color: var(--bright); font: 800 28px/1.1 var(--font-display); letter-spacing: -.02em; }
 [data-view='in'] .login-guest { margin-top: 10px; }
 .login-legal { margin: 36px 0 0; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }
-@media (max-width: 900px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } .login-side { align-items: start; padding-top: 56px; } }
+@media (max-width: 900px) {
+  .login { grid-template-columns: 1fr; }
+  .login-plate { left: 0; width: 100%; height: 46svh; object-position: 50% 30%; }
+  .login-art::after { background: linear-gradient(180deg, transparent 20%, #000 46svh); }
+  .login-art-txt { display: none; }
+  .login-side { grid-column: 1; align-items: start; padding-top: 34svh; }
+}
 
 /* ── home body ─────────────────────────────────────── */
 .home-body { padding-top: 72px; background: var(--bg); }
