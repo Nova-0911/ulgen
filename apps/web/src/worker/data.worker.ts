@@ -388,7 +388,7 @@ scope.addEventListener('message', (e) => {
       book.watch(m.symbol, m.step, m.levels);
       break;
     case 'watchHeat':
-      heat.watch(m.symbol);
+      heat.watch(m.symbols);
       break;
     case 'watchTape':
       watchTape(m.symbol);

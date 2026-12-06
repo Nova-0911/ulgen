@@ -63,12 +63,12 @@ describe('BookHub', () => {
     const dom = new BookFeed({ adapter, runtime: clock, logger: silentLogger, post, hub });
     const heat = new HeatFeed({ hub, runtime: clock, post });
     dom.watch('BTCUSDT', 0.1, 3);
-    heat.watch('btcusdt');
+    heat.watch(['btcusdt']);
     expect(opened).toHaveLength(1);
     dom.watch(null, 0.1, 3);
     clock.advance(60_000);
     expect(opened[0]!.live.stopped).toBe(false); // the heatmap still reads it
-    heat.watch(null);
+    heat.watch([]);
     clock.advance(29_999);
     expect(opened[0]!.live.stopped).toBe(false);
     clock.advance(1);
@@ -81,7 +81,7 @@ describe('HeatFeed', () => {
   it('posts a column every interval on the venue clock, only while synced', () => {
     const { clock, out, opened, hub, post } = setup();
     const heat = new HeatFeed({ hub, runtime: clock, post, intervalMs: 500 });
-    heat.watch('BTCUSDT');
+    heat.watch(['BTCUSDT']);
     clock.advance(500);
     expect(out).toHaveLength(0); // no update yet: nothing known to time it by
     opened[0]!.h.onUpdate(5_000_000);
@@ -97,8 +97,18 @@ describe('HeatFeed', () => {
     opened[0]!.live.synced = true;
     clock.advance(500);
     expect(out).toHaveLength(2);
-    heat.watch(null);
+    heat.watch(['BTCUSDT', 'ETHUSDT']);
+    expect(opened.map((o) => o.symbol)).toEqual(['BTCUSDT', 'ETHUSDT']);
+    opened[1]!.h.onUpdate(5_000_100);
+    clock.advance(500);
+    expect(out.slice(2).map((m) => (m as { symbol: string }).symbol)).toEqual(['BTCUSDT', 'ETHUSDT']);
+    heat.watch([]);
     clock.advance(5_000);
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(4);
+    // the step is kept for the session: a reopened symbol keeps its rows
+    heat.watch(['BTCUSDT']);
+    opened[0]!.h.onUpdate(5_010_000);
+    clock.advance(500);
+    expect((out.at(-1) as { step: number }).step).toBe(5);
   });
 });

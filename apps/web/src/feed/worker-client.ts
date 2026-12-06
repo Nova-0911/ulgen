@@ -17,6 +17,7 @@ export type BarsListener = (subId: number, bars: readonly Bar[]) => void;
 export type LatencyListener = (samples: Float64Array, held: Float64Array) => void;
 export type BookMessage = Extract<WorkerToMain, { type: 'book' }>;
 export type TapeMessage = Extract<WorkerToMain, { type: 'tape' }>;
+export type HeatMessage = Extract<WorkerToMain, { type: 'heat' }>;
 export type AlertFiredMessage = Extract<WorkerToMain, { type: 'alertFired' }>;
 
 export class WorkerClient {
@@ -34,6 +35,7 @@ export class WorkerClient {
     tickers: new Set<(rows: readonly Ticker[]) => void>(),
     book: new Set<(m: BookMessage) => void>(),
     tape: new Set<(m: TapeMessage) => void>(),
+    heat: new Set<(m: HeatMessage) => void>(),
     mark: new Set<(m: MarkPrice) => void>(),
     openInterest: new Set<(oi: OpenInterest) => void>(),
     overview: new Set<(m: Extract<WorkerToMain, { type: 'overview' }>) => void>(),
@@ -123,6 +125,9 @@ export class WorkerClient {
         break;
       case 'tape':
         for (const fn of this.listeners.tape) fn(m);
+        break;
+      case 'heat':
+        for (const fn of this.listeners.heat) fn(m);
         break;
       case 'bars':
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);

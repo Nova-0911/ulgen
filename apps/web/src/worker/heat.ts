@@ -15,69 +15,83 @@ export interface HeatFeedDeps {
   readonly intervalMs?: number;
 }
 
+interface Watch {
+  readonly lease: BookLease;
+  /** The newest venue event time and when it arrived here, to time columns on the venue clock. */
+  eventTime: number;
+  eventAt: number;
+}
+
 /**
- * The order book heatmap's columns: every interval, the shared book summed into price
- * buckets. The step is fixed when the symbol opens, so the chart's rows stay put. While
- * the book resyncs nothing is sent: its frozen contents are not what the venue holds.
+ * The order book heatmap's columns: every interval, each watched symbol's shared book
+ * summed into price buckets. A symbol's step is fixed the first time it opens and kept
+ * for the session, so the chart's rows (and stored columns) stay put. While a book
+ * resyncs nothing is sent for it: its frozen contents are not what the venue holds.
  */
 export class HeatFeed {
   private readonly d: HeatFeedDeps;
   private readonly intervalMs: number;
-  private symbol: string | null = null;
-  private lease: BookLease | undefined;
+  private readonly watches = new Map<string, Watch>();
+  private readonly steps = new Map<string, number>();
   private timer: TimerHandle | undefined;
-  private step = Number.NaN;
-  /** The newest venue event time and when it arrived here, to time columns on the venue clock. */
-  private eventTime = 0;
-  private eventAt = 0;
 
   constructor(d: HeatFeedDeps) {
     this.d = d;
     this.intervalMs = d.intervalMs ?? HEAT_INTERVAL_MS;
   }
 
-  watch(symbol: string | null): void {
-    const s = symbol?.toUpperCase() ?? null;
-    if (s === this.symbol) return;
-    this.lease?.release();
-    this.lease = undefined;
-    if (this.timer !== undefined) this.d.runtime.clearTimeout(this.timer);
-    this.timer = undefined;
-    this.symbol = s;
-    this.step = Number.NaN;
-    this.eventTime = 0;
-    if (s === null) return;
-    this.lease = this.d.hub.acquire(s, {
-      onUpdate: (t) => {
-        this.eventTime = t;
-        this.eventAt = this.d.runtime.now();
-      },
-    });
-    this.tick();
+  /** The symbols whose columns are wanted now (every chart showing a heatmap). */
+  watch(symbols: readonly string[]): void {
+    const want = new Set(symbols.map((s) => s.toUpperCase()));
+    for (const [s, w] of this.watches) {
+      if (want.has(s)) continue;
+      w.lease.release();
+      this.watches.delete(s);
+    }
+    for (const s of want) {
+      if (this.watches.has(s)) continue;
+      const w: Watch = {
+        lease: this.d.hub.acquire(s, {
+          onUpdate: (t) => {
+            w.eventTime = t;
+            w.eventAt = this.d.runtime.now();
+          },
+        }),
+        eventTime: 0,
+        eventAt: 0,
+      };
+      this.watches.set(s, w);
+    }
+    if (this.watches.size > 0 && this.timer === undefined) this.tick();
+    if (this.watches.size === 0 && this.timer !== undefined) {
+      this.d.runtime.clearTimeout(this.timer);
+      this.timer = undefined;
+    }
   }
 
   private tick(): void {
     this.timer = this.d.runtime.setTimeout(() => {
-      this.sample();
-      if (this.symbol !== null) this.tick();
+      this.timer = undefined;
+      for (const [s, w] of this.watches) this.sample(s, w);
+      if (this.watches.size > 0) this.tick();
     }, this.intervalMs);
   }
 
-  private sample(): void {
-    const live = this.lease?.live;
-    if (!live || this.symbol === null || !live.synced || this.eventTime === 0) return;
-    if (!(this.step > 0)) {
+  private sample(symbol: string, w: Watch): void {
+    const live = w.lease.live;
+    if (!live.synced || w.eventTime === 0) return;
+    let step = this.steps.get(symbol);
+    if (step === undefined) {
       const bid = live.book.bestBid();
       const ask = live.book.bestAsk();
       if (bid === undefined || ask === undefined) return;
-      this.step = heatStep((bid + ask) / 2);
+      step = heatStep((bid + ask) / 2);
+      if (!(step > 0)) return;
+      this.steps.set(symbol, step);
     }
-    const col = heatColumn(live.book, this.step);
+    const col = heatColumn(live.book, step);
     if (!col || col.prices.length === 0) return;
-    const time = this.eventTime + (this.d.runtime.now() - this.eventAt);
-    this.d.post(
-      { type: 'heat', symbol: this.symbol, time, step: this.step, mid: col.mid, prices: col.prices, sizes: col.sizes },
-      [col.prices.buffer, col.sizes.buffer] as ArrayBuffer[],
-    );
+    const time = w.eventTime + (this.d.runtime.now() - w.eventAt);
+    this.d.post({ type: 'heat', symbol, time, step, mid: col.mid, prices: col.prices, sizes: col.sizes }, [col.prices.buffer, col.sizes.buffer] as ArrayBuffer[]);
   }
 }

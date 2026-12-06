@@ -52,8 +52,8 @@ export type MainToWorker =
   | { readonly type: 'watchDetails'; readonly symbol: string | null }
   /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
   | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
-  /** Send this symbol's order book heatmap columns (null = none). */
-  | { readonly type: 'watchHeat'; readonly symbol: string | null }
+  /** Send order book heatmap columns for these symbols (empty = none). */
+  | { readonly type: 'watchHeat'; readonly symbols: readonly string[] }
   /** Stream this symbol's live trades for the tape (null = none). */
   | { readonly type: 'watchTape'; readonly symbol: string | null }
   /** Rank the market's movers about once a minute while on (one weight-40 request each). */
