@@ -120,7 +120,9 @@ function registerContributions(): void {
         if (bars === 0) return;
         offOpen();
         const target = takeOpenTarget();
-        const mobile = ctx.host.closest<HTMLElement>('[data-layout]')?.dataset.layout === 'mobile';
+        // A tablet-wide window too: a 280 px column would leave the chart a sliver.
+        const shell = ctx.host.closest<HTMLElement>('[data-layout]');
+        const mobile = shell?.dataset.layout === 'mobile' || (shell?.clientWidth ?? innerWidth) < 1000;
         whenIdle(() => {
           if (target) applyOpenTarget(ctx, target);
           else if (!mobile) ctx.togglePanel(WATCHLIST_PANEL, true);

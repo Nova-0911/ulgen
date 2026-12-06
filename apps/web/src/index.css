@@ -155,10 +155,23 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 /* Watchlist panel: the list scrolls, the symbol card stays at the foot. */
 .ulgen-wl-body { display: flex; flex-direction: column; height: 100%; }
 .ulgen-wl-list { flex: 1; min-height: 0; }
-/* On a phone the list keeps most of the screen and the card scrolls in what is left. */
-[data-layout='mobile'] .ulgen-wl-list { flex: 1 0 55%; }
-[data-layout='mobile'] .ulgen-card { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-.ulgen-card { flex: none; padding: 12px 12px 10px; border-top: 1px solid var(--vela-border); font-size: 12px; color: var(--vela-fg); font-variant-numeric: tabular-nums; }
+/* The list always keeps room (a short window, a tablet, a phone): the card under it
+   shrinks and scrolls instead of pushing the rows out. */
+.ulgen-wl-list { flex: 1 0 40%; }
+[data-layout='mobile'] .ulgen-wl-list { flex-basis: 55%; }
+.ulgen-card { min-height: 0; overflow-y: auto; }
+.ulgen-wl-body > .ulgen-card { flex: 0 1 auto; }
+
+/* A narrow desktop (tablets, small laptops): the topbar keeps to icons so it fits beside
+   the right rail; the timeframes fold into their menu below 900 px. */
+@media (max-width: 1240px) {
+  [data-layout='desktop'] .vela-widget-topbar :is(.vela-widget-indicators, .vela-widget-action-left, .vela-widget-action):not(.vela-widget-symbol) { font-size: 0; gap: 0; }
+}
+@media (max-width: 900px) {
+  [data-layout='desktop'] .vela-widget-topbar .vela-widget-tf[aria-label] { display: none; }
+  [data-layout='desktop'] .vela-widget-topbar :is(.vela-widget-undo, .vela-widget-redo, .vela-widget-compare) { display: none; }
+}
+.ulgen-card { padding: 12px 12px 10px; border-top: 1px solid var(--vela-border); font-size: 12px; color: var(--vela-fg); font-variant-numeric: tabular-nums; }
 .ulgen-card-head { display: flex; align-items: center; gap: 6px; }
 .ulgen-card-sym { font-size: 14px; font-weight: 700; color: var(--vela-fg-bright); }
 .ulgen-card-badge { padding: 0 5px; border: 1px solid var(--vela-border); border-radius: 3px; font-size: 10px; line-height: 16px; color: var(--vela-fg-muted); }
