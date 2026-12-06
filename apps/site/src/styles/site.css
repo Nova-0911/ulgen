@@ -322,6 +322,7 @@ a.tile:hover { box-shadow: var(--shadow); }
 .row small, .row-px small, .tcard small { margin-left: 3px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .logo { display: inline-grid; place-items: center; flex: none; border-radius: 50%; }
 .logo-text { color: #fff; font-weight: 700; }
+.logo-stock { background: var(--inv-bg); color: var(--inv-fg); letter-spacing: -0.02em; line-height: 1; overflow: hidden; }
 
 .spark-card { display: flex; flex-direction: column; }
 .spark-head { display: flex; align-items: center; gap: 8px; }
@@ -376,7 +377,7 @@ a.tile:hover { box-shadow: var(--shadow); }
 .tcard { display: flex; flex-direction: column; gap: 6px; min-height: 152px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); scroll-snap-align: start; transition: box-shadow .15s, border-color .15s; }
 .tcard:hover { box-shadow: var(--shadow); }
 .tcard-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; min-width: 0; }
-.tcard-head > span { display: flex; flex-direction: column; min-width: 0; }
+.tcard-head > span:not(.logo) { display: flex; flex-direction: column; min-width: 0; }
 .tcard-head b { color: var(--bright); font-weight: 600; }
 .tcard-head small { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
 .tcard-px [data-f='last'] { color: var(--bright); font-size: 16px; }
@@ -537,7 +538,7 @@ table.market { width: 100%; border-collapse: collapse; }
 .live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--up); }
 .live-dot::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--up); animation: pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
-.sym { padding-bottom: 96px; }
+.wrap.sym { padding-bottom: 96px; }
 .sym [data-dir='up'] { color: var(--up); }
 .sym [data-dir='down'] { color: var(--down); }
 .sym-crumbs { display: flex; flex-wrap: wrap; gap: 8px; padding: 28px 0 0; color: var(--muted); font-size: 13px; }

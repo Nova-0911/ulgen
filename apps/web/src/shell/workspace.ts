@@ -26,6 +26,7 @@ import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerA
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
 import { bindScreenshot, registerScreenshot } from './screenshot.ts';
+import { registerBackdrop } from './backdrop.ts';
 import { bareTicker } from '../panels/watchlist/format.ts';
 import { savedTheme, themeFor } from './theme.ts';
 import { M } from '../i18n/messages.ts';
@@ -52,6 +53,7 @@ function registerContributions(): void {
   registerRendererDefaults({ attribution: false });
   registerIcon('ulgen-logo', LOGO_ICON_SVG);
   registerScreenshot();
+  registerBackdrop();
   registerPine();
   registerPinePersistence();
   registerPineEditor();

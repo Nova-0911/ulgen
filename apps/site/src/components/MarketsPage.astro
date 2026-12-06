@@ -18,6 +18,12 @@ const t = T[lang];
       <button type="button" data-view="heat" aria-pressed="false">{t.heatmap}</button>
       <button type="button" data-view="derivs" aria-pressed="false">{t.derivs}</button>
     </div>
+    <div class="tabs" role="group" aria-label={t.filter}>
+      <button type="button" data-class="all" aria-pressed="true">{t.all}</button>
+      <button type="button" data-class="crypto" aria-pressed="false">{t.crypto}</button>
+      <button type="button" data-class="stock" aria-pressed="false">{t.stocks}</button>
+      <button type="button" data-class="commodity" aria-pressed="false">{t.commodities}</button>
+    </div>
     <input class="filter" type="search" placeholder={t.filter} aria-label={t.filter} />
   </div>
   <div data-pane="heat" hidden>

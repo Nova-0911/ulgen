@@ -163,7 +163,12 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-wl-body > .ulgen-card { flex: 0 1 auto; }
 
 /* A narrow desktop (tablets, small laptops): the topbar keeps to icons so it fits beside
-   the right rail; the timeframes fold into their menu below 900 px. */
+   the right rail, the right-hand actions first (below 1320 px they would wrap to two
+   lines), then all; the timeframes fold into their menu below 900 px. */
+.vela-widget-topbar :is(.vela-widget-action-left, .vela-widget-action) { white-space: nowrap; }
+@media (max-width: 1320px) {
+  [data-layout='desktop'] .vela-widget-topbar .vela-widget-action { font-size: 0; gap: 0; }
+}
 @media (max-width: 1240px) {
   [data-layout='desktop'] .vela-widget-topbar :is(.vela-widget-indicators, .vela-widget-action-left, .vela-widget-action):not(.vela-widget-symbol) { font-size: 0; gap: 0; }
 }
@@ -300,3 +305,33 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
   box-shadow: inset 0 0 0 1px var(--vela-fg-bright);
 }
 .vela-dtb-cell[data-active='1'] .vela-dtb-icon { color: var(--vela-fg-bright); }
+
+/* The Ulgen mark behind the chart (shell/backdrop.ts): centred on the price pane, between
+   the drawing rail and the price scale. The plot paints an opaque ground, so the mark
+   lies just above it (z-index 1, where Vela's own symbol watermark goes) and stays so
+   faint that candles read through it untouched. */
+.ulgen-backdrop {
+  position: absolute;
+  top: var(--vela-price-pane-top, 0px);
+  bottom: var(--vela-price-pane-bottom, 0px);
+  inset-inline-start: var(--vela-toolbar-gutter, 0px);
+  inset-inline-end: var(--vela-scale-gutter, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28em;
+  container-type: size;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  color: var(--vela-fg-bright);
+  opacity: 0.05;
+  overflow: hidden;
+}
+.ulgen-backdrop svg { width: min(15cqw, 24cqh); height: min(15cqw, 24cqh); flex: none; }
+.ulgen-backdrop span {
+  font-size: min(11cqw, 17.5cqh);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}

@@ -4,6 +4,7 @@ import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, symbolPath } from '../lib/i18n.ts';
 import { formatCompact, formatLast, formatPct, type Ticker } from '../lib/market.ts';
 import { SITE_SYMBOLS } from '../lib/symbols.ts';
+import { type AssetClass, assetClass } from '../lib/tradfi.ts';
 import { createHeatmap } from './heatmap.ts';
 import { onBoard } from './live.ts';
 
@@ -27,17 +28,21 @@ export function startMarkets(): void {
   let desc = true;
   let view: 'table' | 'heat' | 'derivs' = 'table';
   let latest: ReadonlyMap<string, Ticker> = new Map();
+  // Asset class shown: all, or crypto, stocks or commodities (currencies and pre-IPO only under all).
+  let only: AssetClass | 'all' = 'all';
+  const inClass = (t: Ticker) => only === 'all' || assetClass(t.symbol) === only;
+  const shown = (): ReadonlyMap<string, Ticker> => (only === 'all' ? latest : new Map([...latest].filter(([, t]) => inClass(t))));
   const prev = new Map<string, number>();
 
   const render = () => {
     const q = filter.value.trim().toUpperCase();
-    const rows = [...latest.values()].filter((t) => !q || t.symbol.includes(q));
+    const rows = [...latest.values()].filter((t) => inClass(t) && (!q || t.symbol.includes(q)));
     rows.sort((a, b) => {
       const d = sort === 'symbol' ? a.symbol.localeCompare(b.symbol) : a[sort] - b[sort];
       return desc ? -d : d;
     });
     if (view === 'derivs') return;
-    if (view === 'heat') return heatmap.update(latest);
+    if (view === 'heat') return heatmap.update(shown());
     body.innerHTML = rows
       .slice(0, 300)
       .map((t) => {
@@ -74,6 +79,23 @@ export function startMarkets(): void {
       render();
     });
   }
+  for (const btn of bar.querySelectorAll<HTMLButtonElement>('[data-class]')) {
+    btn.addEventListener('click', () => {
+      only = btn.dataset.class as AssetClass | 'all';
+      for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-class]')) b.setAttribute('aria-pressed', String(b === btn));
+      render();
+      if (view === 'heat') heatmap.layout();
+    });
+  }
+  // Links into a class: #kripto / #crypto, #hisseler / #stocks, #emtia / #commodities.
+  const CLASS_HASH: Readonly<Record<string, AssetClass>> = { '#kripto': 'crypto', '#crypto': 'crypto', '#hisseler': 'stock', '#stocks': 'stock', '#emtia': 'commodity', '#commodities': 'commodity' };
+  const fromHash = CLASS_HASH[location.hash];
+  if (fromHash) bar.querySelector<HTMLButtonElement>(`[data-class="${fromHash}"]`)?.click();
+  // The header's class links also work while this page is open (only the hash changes).
+  addEventListener('hashchange', () => {
+    const c = CLASS_HASH[location.hash];
+    if (c) bar.querySelector<HTMLButtonElement>(`[data-class="${c}"]`)?.click();
+  });
   // The header menu links straight to the heatmap with #heat (and #derivs).
   if (location.hash === '#heat') bar.querySelector<HTMLButtonElement>('[data-view="heat"]')?.click();
   if (location.hash === '#derivs') bar.querySelector<HTMLButtonElement>('[data-view="derivs"]')?.click();

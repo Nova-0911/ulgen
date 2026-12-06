@@ -5,6 +5,7 @@ import { logoHtml } from '../lib/icons.ts';
 import type { Lang } from '../lib/i18n.ts';
 import { fetchFunding, fetchKlines, formatCompact, formatLast, formatPct, type Funding, type Ticker } from '../lib/market.ts';
 import { SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
+import { assetClass } from '../lib/tradfi.ts';
 import { onBoard } from './live.ts';
 import { esc, fetchNews, when } from './news.ts';
 
@@ -81,9 +82,13 @@ export function startHome(): void {
 
   const track = body.querySelector<HTMLElement>('[data-trending]');
   onBoard((board) => {
-    const all = [...board.values()];
+    // The crypto lists hold coins only; stocks get their own section.
+    const all = [...board.values()].filter((t) => assetClass(t.symbol) === 'crypto');
     // Movers among contracts with real volume (thin ones swing wildly).
     const liquid = all.filter((t) => t.quoteVolume > 20_000_000);
+    const stocks = [...board.values()].filter((t) => assetClass(t.symbol) === 'stock' && t.quoteVolume > 1_000_000).sort((a, b) => b.changePct - a.changePct);
+    fill(body.querySelector('[data-list="stockGainers"]'), stocks.slice(0, 6), (t) => listRow(t, true));
+    fill(body.querySelector('[data-list="stockLosers"]'), stocks.slice(-6).reverse(), (t) => listRow(t, true));
     const byChange = [...liquid].sort((a, b) => b.changePct - a.changePct);
     const byVolume = [...all].sort((a, b) => b.quoteVolume - a.quoteVolume);
     fill(track, byVolume.slice(0, 14), tcard);
@@ -173,20 +178,22 @@ function spySections(root: ParentNode): void {
   window.addEventListener('scroll', mark, { passive: true });
 }
 
-/** The trending rail: arrow buttons page through the cards. */
+/** The card rails (trending coins, big stocks): arrow buttons page through the cards. */
 function syncRail(root: ParentNode): void {
-  const track = root.querySelector<HTMLElement>('[data-trending]');
-  const prev = root.querySelector<HTMLButtonElement>('.rail-prev');
-  const next = root.querySelector<HTMLButtonElement>('.rail-next');
-  if (!track || !prev || !next) return;
-  const sync = () => {
-    prev.hidden = track.scrollLeft < 8;
-    next.hidden = track.scrollLeft + track.clientWidth > track.scrollWidth - 8;
-  };
-  prev.addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.8, behavior: 'smooth' }));
-  next.addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.8, behavior: 'smooth' }));
-  track.addEventListener('scroll', sync, { passive: true });
-  new ResizeObserver(sync).observe(track);
+  for (const rail of root.querySelectorAll<HTMLElement>('.rail')) {
+    const track = rail.querySelector<HTMLElement>('.rail-track');
+    const prev = rail.querySelector<HTMLButtonElement>('.rail-prev');
+    const next = rail.querySelector<HTMLButtonElement>('.rail-next');
+    if (!track || !prev || !next) continue;
+    const sync = () => {
+      prev.hidden = track.scrollLeft < 8;
+      next.hidden = track.scrollLeft + track.clientWidth > track.scrollWidth - 8;
+    };
+    prev.addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.8, behavior: 'smooth' }));
+    next.addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.8, behavior: 'smooth' }));
+    track.addEventListener('scroll', sync, { passive: true });
+    new ResizeObserver(sync).observe(track);
+  }
 }
 
 /** News shows only when our news API answers; the section stays hidden otherwise. */
