@@ -168,6 +168,11 @@ a.mi:hover, button.mi:hover, .mi.on { background: var(--surface-2); }
 .sheet-row { display: flex; justify-content: space-between; align-items: center; }
 .sheet-row .lang { display: inline-flex; }
 html.sheet-open { overflow: hidden; }
+/* The header's frosted glass (backdrop-filter) would make it the containing block of the
+   fixed sheet inside it, shrinking the sheet to the header's own height: off while open. */
+html.sheet-open .top { backdrop-filter: none !important; background: var(--bg) !important; color: var(--bright) !important; border-color: var(--border) !important; }
+html.sheet-open .top .brand-mark { background: var(--bright); color: var(--bg); }
+html.sheet-open .top .btn-primary { background: var(--bright); color: var(--bg); }
 .btn-ghost { background: transparent; color: var(--bright); border-color: var(--border); }
 .btn-ghost:hover { background: var(--surface-2); }
 .top-end { margin-left: auto; display: flex; align-items: center; gap: 6px; }
