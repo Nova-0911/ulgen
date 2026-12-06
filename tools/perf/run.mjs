@@ -7,6 +7,7 @@
  *   pnpm perf            # after `pnpm --filter @ulgen/web build`
  *   pnpm perf -- --runs 5 --live 30
  *   pnpm perf -- --live-only 1 --indicators 50 --live 30   # 25 Pine + 25 native
+ *   pnpm perf -- --live-only 1 --heatmap 1 --live 30        # with the order book heatmap
  *
  * Two first-paint scenarios: a COLD visit (fresh profile: no HTTP cache, no
  * IndexedDB) and a RELOAD (same profile, after the app ran long enough to save
@@ -25,6 +26,7 @@ const liveSeconds = Number(args.live ?? 30);
 const port = Number(args.port ?? 4180);
 const indicators = Number(args.indicators ?? 0);
 const liveOnly = Boolean(args['live-only']);
+const heatmap = Boolean(args.heatmap);
 const url = `http://localhost:${port}/`;
 
 const server = spawn('npx', ['pnpm@10', '--filter', '@ulgen/web', 'exec', 'vite', 'preview', '--configLoader', 'runner', '--port', String(port), '--strictPort', '--bypass-lock'], {
@@ -148,6 +150,10 @@ try {
     load = await addIndicators(page, indicators);
     if (load.timeout) throw new Error('Pine scripts did not all become ready within 90 s');
     await sleep(2_000); // let the panes settle before measuring
+  }
+  if (heatmap) {
+    await page.evaluate(() => globalThis.ulgen.workspace.active.chart.addNativeIndicator('ulgen.bookHeatmap'));
+    await sleep(20_000); // the book's snapshot, then some columns
   }
   await page.evaluate(() => {
     globalThis.__frames = [];
