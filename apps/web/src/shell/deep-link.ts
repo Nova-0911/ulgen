@@ -7,6 +7,7 @@ import { MOVERS_PANEL, NEWS_PANEL } from '../panels/market/register.ts';
 import { ORDERFLOW_PANEL } from '../panels/orderflow/register.ts';
 import { WATCHLIST_PANEL } from '../panels/watchlist/register.ts';
 import { PAPER_PANEL } from '../paper/register.ts';
+import { DERIVS_PANEL } from '../panels/derivs/register.ts';
 import { SCREENER_PANEL } from '../panels/screener/register.ts';
 
 /**
@@ -22,6 +23,7 @@ export const OPEN_TARGETS = {
   movers: MOVERS_PANEL,
   news: NEWS_PANEL,
   screener: SCREENER_PANEL,
+  derivs: DERIVS_PANEL,
   pine: 'pine',
 } as const;
 

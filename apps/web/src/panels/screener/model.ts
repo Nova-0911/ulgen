@@ -27,6 +27,10 @@ export const screenerRowSchema = z.object({
   change4h: num.optional(),
   rating: rating.optional(),
   techAt: num.optional(),
+  oiUsd: num.optional(),
+  oiChange24h: num.optional(),
+  aggFunding: num.optional(),
+  venues: z.number().int().optional(),
 });
 export type ScreenerRow = z.infer<typeof screenerRowSchema>;
 
@@ -43,7 +47,7 @@ export function parseScreener(body: unknown): { at: number; rows: ScreenerRow[] 
 }
 
 /** Columns a filter or the sort can read. */
-export const COLUMNS = ['change', 'quoteVolume', 'funding', 'rsi', 'ma50', 'ma200', 'change1h', 'change4h', 'fromHigh', 'rating', 'last'] as const;
+export const COLUMNS = ['change', 'quoteVolume', 'funding', 'aggFunding', 'oiUsd', 'oiChange24h', 'rsi', 'ma50', 'ma200', 'change1h', 'change4h', 'fromHigh', 'rating', 'last'] as const;
 export type Column = (typeof COLUMNS)[number];
 export type SortColumn = Column | 'symbol';
 
@@ -55,6 +59,8 @@ export function columnValue(row: ScreenerRow, col: Column): number | undefined {
   switch (col) {
     case 'funding':
       return row.funding === undefined ? undefined : row.funding * 100;
+    case 'aggFunding':
+      return row.aggFunding === undefined ? undefined : row.aggFunding * 100;
     case 'fromHigh':
       return row.high > 0 ? ((row.last - row.high) / row.high) * 100 : undefined;
     case 'rating':
@@ -92,6 +98,12 @@ export const PRESETS = {
   momentum1h: [{ col: 'change1h', op: '|>|', value: 2 }],
   strongBuy: [{ col: 'rating', op: '>', value: 0.5 }],
   strongSell: [{ col: 'rating', op: '<', value: -0.5 }],
+  oiSurge: [{ col: 'oiChange24h', op: '>', value: 10 }],
+  oiUpPriceDown: [
+    { col: 'oiChange24h', op: '>', value: 5 },
+    { col: 'change', op: '<', value: -2 },
+  ],
+  aggFundingExtreme: [{ col: 'aggFunding', op: '|>|', value: 0.03 }],
 } as const satisfies Record<string, readonly Filter[]>;
 export type PresetId = keyof typeof PRESETS;
 export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];

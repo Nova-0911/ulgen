@@ -14,6 +14,7 @@ import { MOVERS_PANEL, NEWS_PANEL, registerMarketPanels } from '../panels/market
 import { PAPER_PANEL, registerPaper } from '../paper/register.ts';
 import { registerReplay } from '../replay/register.ts';
 import { registerDerivsIndicators } from '../derivs/indicators.ts';
+import { registerDerivsPanel } from '../panels/derivs/register.ts';
 import { registerFlowIndicators } from '../flow/indicators.ts';
 import { registerFootprint } from '../footprint/register.ts';
 import { registerScreener } from '../panels/screener/register.ts';
@@ -56,6 +57,7 @@ function registerContributions(): void {
   registerAlerts();
   registerMarketPanels();
   registerScreener();
+  registerDerivsPanel();
   registerPaper();
   registerReplay();
   registerFlowIndicators();

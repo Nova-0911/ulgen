@@ -19,8 +19,8 @@
 .ulgen-scr-add:disabled { opacity: 0.5; cursor: default; }
 .ulgen-scr-table { flex: 1; overflow: auto; }
 .ulgen-scr-grid {
-  display: grid; align-items: center; gap: 8px; padding: 0 10px; min-width: 660px;
-  grid-template-columns: minmax(100px, 1.3fr) minmax(76px, 1fr) repeat(6, minmax(54px, 1fr)) 72px;
+  display: grid; align-items: center; gap: 8px; padding: 0 10px; min-width: 790px;
+  grid-template-columns: minmax(100px, 1.3fr) minmax(76px, 1fr) repeat(8, minmax(54px, 1fr)) 72px;
 }
 .ulgen-scr-head { position: sticky; top: 0; z-index: 1; height: 28px; background: var(--vela-bg); border-bottom: 1px solid var(--vela-border); }
 .ulgen-scr-head button {

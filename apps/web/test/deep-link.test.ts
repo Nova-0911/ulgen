@@ -9,6 +9,7 @@ vi.mock('../src/panels/orderflow/register.ts', () => ({ ORDERFLOW_PANEL: 'ulgen.
 vi.mock('../src/panels/watchlist/register.ts', () => ({ WATCHLIST_PANEL: 'ulgen.watchlist' }));
 vi.mock('../src/paper/register.ts', () => ({ PAPER_PANEL: 'ulgen.paper' }));
 vi.mock('../src/panels/screener/register.ts', () => ({ SCREENER_PANEL: 'ulgen.screener' }));
+vi.mock('../src/panels/derivs/register.ts', () => ({ DERIVS_PANEL: 'ulgen.derivs' }));
 
 const { openTargetFromQuery } = await import('../src/shell/deep-link.ts');
 

@@ -23,10 +23,10 @@ export function registerScreener(): void {
     title: M.scrTitle,
     icon: 'ulgen-screener',
     order: 45,
-    width: 600,
+    width: 720,
     resizable: true,
     minWidth: 320,
-    maxWidth: 900,
+    maxWidth: 1000,
     mount(ctx, body) {
       let view: ScreenerView | undefined;
       let disposed = false;
