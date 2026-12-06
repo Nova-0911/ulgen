@@ -138,7 +138,7 @@ Decided 2026-12-06, the second exception to "no middleman": the server (`apps/se
 
 |---|---|---|---|---|
 
-| Binance | `/fapi/v1/openInterest`, one request per symbol (top 100 only) | `/futures/data/openInterestHist`, under 30 days | `/fapi/v1/premiumIndex` + `/fapi/v1/fundingInfo` (missing = 8 h) | `!forceOrder@arr` on `/market/stream`; `BUY` closes a short |
+| Binance | `/fapi/v1/openInterest`, one request per symbol (every symbol in scope) | `/futures/data/openInterestHist`, under 30 days | `/fapi/v1/premiumIndex` + `/fapi/v1/fundingInfo` (missing = 8 h) | `!forceOrder@arr` on `/market/stream`; `BUY` closes a short |
 
 | Bybit | `/v5/market/tickers?category=linear`, `singleOpenInterest` (`openInterest` counts both sides) | `/v5/market/open-interest` | same tickers call | `allLiquidation.{SYMBOL}`, only for symbols the last snapshot listed; `Buy` = a long liquidated |
 
@@ -146,15 +146,15 @@ Decided 2026-12-06, the second exception to "no middleman": the server (`apps/se
 
 | Bitget | `/api/v2/mix/market/tickers` (`holdingAmount`) | none: ours from the day the collector started | `current-fund-rate` | none: no public feed |
 
-| Hyperliquid | `POST /info metaAndAssetCtxs` | none: ours | same call, hourly | none: no public feed |
+| Hyperliquid | `POST /info metaAndAssetCtxs`, plus the HIP-3 dex `xyz` (`"dex": "xyz"`: stocks, commodities, currencies, named `xyz:GOLD`) | none: ours | same call, hourly | none: no public feed |
 
 
 
-Every venue's symbol maps to the Binance one (`1000PEPEUSDT` ↔ OKX `PEPE-USDT-SWAP` ×1000, Hyperliquid `kPEPE`); a row whose mark is more than 10 % off Binance's is dropped as a wrong mapping. Hyperliquid quotes in USD and settles in USDC; the UI says so. Funding intervals differ (1, 4, 8 h): each rate is stored with its interval and shown as the 8 h equivalent; the total is the mean weighted by each venue's open interest in USD. The UI states that liquidations come from Binance, Bybit and OKX only.
+Every venue's symbol maps to the Binance one (`1000PEPEUSDT` ↔ OKX `PEPE-USDT-SWAP` ×1000, Hyperliquid `kPEPE`; HIP-3 `xyz:GOLD` → `XAUUSDT`, `SILVER` → `XAG`, `BRENTOIL` → `BZ`, stocks by ticker). Binance's TradFi contracts (stocks, ETFs, metals, oil) are in scope like any other perpetual when they trade enough; an instrument with no Binance twin (Hyperliquid's `SP500` index, forex pairs other venues list) is not collected, since the chart has no Binance symbol to show it on; a row whose mark is more than 10 % off Binance's is dropped as a wrong mapping. Hyperliquid quotes in USD and settles in USDC; the UI says so. Funding intervals differ (1, 4, 8 h): each rate is stored with its interval and shown as the 8 h equivalent; the total is the mean weighted by each venue's open interest in USD. The UI states that liquidations come from Binance, Bybit and OKX only.
 
 
 
-Budget: every minute one snapshot per venue for the 150 most traded Binance USDT perpetuals (Binance open interest about 110 weight a minute; with the screener's ~320, under 20 % of 2400), the three liquidation sockets always open, and on start a throttled backfill of 30 days of hourly open interest for the top 50 from the three venues that keep it. Measured: server 105 MB of 384 MB, database 116 MB of 768 MB.
+Budget: every minute one snapshot per venue for the 150 most traded Binance USDT perpetuals (Binance open interest about 160 weight a minute; with the screener's ~320, about 20 % of 2400), the three liquidation sockets always open, and on start a throttled backfill of 30 days of hourly open interest for the top 50 from the three venues that keep it. Measured: server 105 MB of 384 MB, database 116 MB of 768 MB.
 
 
 

@@ -29,6 +29,7 @@ import okx_instruments from './fixtures/derivs/okx-instruments.json' with { type
 import bitget_tickers from './fixtures/derivs/bitget-tickers.json' with { type: 'json' };
 import bitget_funding from './fixtures/derivs/bitget-funding.json' with { type: 'json' };
 import hyperliquid_meta from './fixtures/derivs/hyperliquid-meta.json' with { type: 'json' };
+import hyperliquid_xyz from './fixtures/derivs/hyperliquid-xyz.json' with { type: 'json' };
 
 const FIXTURES: Record<string, unknown> = {
   'bybit-tickers.json': bybit_tickers,
@@ -39,6 +40,7 @@ const FIXTURES: Record<string, unknown> = {
   'bitget-tickers.json': bitget_tickers,
   'bitget-funding.json': bitget_funding,
   'hyperliquid-meta.json': hyperliquid_meta,
+  'hyperliquid-xyz.json': hyperliquid_xyz,
 };
 const fixture = (name: string): unknown => FIXTURES[name];
 const pick = (rows: VenueSnapshot[], venueSymbol: string) => rows.find((r) => r.venueSymbol === venueSymbol);
@@ -55,6 +57,18 @@ describe('symbol units', () => {
     expect(parseOkxSwap('BTC-USD-SWAP')).toBeUndefined();
     expect(parseHyperliquidCoin('kPEPE')).toEqual({ coin: 'PEPE', scale: 1000 });
     expect(parseHyperliquidCoin('BTC')).toEqual({ coin: 'BTC', scale: 1 });
+    expect(parseHyperliquidCoin('xyz:GOLD')).toEqual({ coin: 'XAU', scale: 1 });
+    expect(parseHyperliquidCoin('xyz:NVDA')).toEqual({ coin: 'NVDA', scale: 1 });
+    expect(parseHyperliquidCoin('xyz:BRENTOIL')).toEqual({ coin: 'BZ', scale: 1 });
+    expect(parseHyperliquidCoin('XYZ:GOLD')).toBeUndefined();
+  });
+
+  it('keeps the larger of two rows of one venue on one symbol', () => {
+    const u = universeOf([{ symbol: 'EURUSDT', mark: 1.1 }]);
+    const base = { venue: 'hyperliquid', coin: 'EUR', scale: 1, mark: 1.1, funding: 0, fundingIntervalH: 1, time: 1 } as const;
+    const out = canonicalSnapshots([{ ...base, venueSymbol: 'km:EUR', oi: 5 }, { ...base, venueSymbol: 'xyz:EUR', oi: 50 }], u);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.oiBase).toBe(50);
   });
 
   it('rescales to the canonical unit and drops price mismatches', () => {
@@ -109,13 +123,23 @@ describe('venue snapshots from recorded answers', () => {
   });
 
   it('hyperliquid: hourly funding, k-prefixed coins', async () => {
+    let xyzDown = false;
     const post: HttpPost = async (_url, body) => {
-      expect(JSON.parse(body)).toEqual({ type: 'metaAndAssetCtxs' });
-      return { status: 200, headers: { get: () => null }, json: async () => fixture('hyperliquid-meta.json') };
+      const b = JSON.parse(body) as { type: string; dex?: string };
+      expect(b.type).toBe('metaAndAssetCtxs');
+      if (b.dex === 'xyz' && xyzDown) return { status: 500, headers: { get: () => null }, json: async () => ({}) };
+      return { status: 200, headers: { get: () => null }, json: async () => fixture(b.dex === 'xyz' ? 'hyperliquid-xyz.json' : 'hyperliquid-meta.json') };
     };
     const { http } = fakeHttp({});
     const rt = new FakeRuntime();
     const rows = await new HyperliquidDerivs({ http, post, runtime: rt }).snapshot();
+    // HIP-3 markets (stocks, commodities, currencies) come from the xyz dex, prefixed
+    expect(pick(rows, 'xyz:GOLD')).toMatchObject({ coin: 'XAU', scale: 1, fundingIntervalH: 1 });
+    expect(pick(rows, 'xyz:NVDA')!.oi).toBeGreaterThan(0);
+    xyzDown = true;
+    const mainOnly = await new HyperliquidDerivs({ http, post, runtime: rt }).snapshot();
+    expect(mainOnly.some((r) => r.venueSymbol.startsWith('xyz:'))).toBe(false);
+    expect(pick(mainOnly, 'BTC')).toBeDefined();
     expect(pick(rows, 'BTC')).toMatchObject({ coin: 'BTC', fundingIntervalH: 1 });
     expect(pick(rows, 'kPEPE')).toMatchObject({ coin: 'PEPE', scale: 1000 });
     expect(pick(rows, 'BTC')!.nextFunding! % 3_600_000).toBe(0);

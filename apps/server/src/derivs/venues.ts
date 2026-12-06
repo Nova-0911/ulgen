@@ -14,8 +14,8 @@ import {
 import { nodeHttp, nodePost, nodeRuntime, nodeSocket } from '../collector/binance.ts';
 import type { MarketSymbol } from './collector.ts';
 
-/** Binance open interest costs one request per symbol: only this many of the most traded. */
-export const BINANCE_OI_SYMBOLS = 100;
+/** Binance open interest costs one request per symbol (weight 1): every symbol in scope, TradFi contracts included. */
+export const BINANCE_OI_SYMBOLS = 150;
 /** A 24 h ticker whose window closed longer ago than this belongs to a halted contract. */
 const STALE_MS = 3_600_000;
 

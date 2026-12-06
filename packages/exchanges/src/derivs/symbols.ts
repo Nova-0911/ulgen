@@ -43,7 +43,28 @@ export function parseOkxSwap(instId: string): CoinUnit | undefined {
 }
 
 /** Hyperliquid `kPEPE` → PEPE × 1000, `BTC` → BTC × 1. */
+/**
+ * Hyperliquid's builder-deployed (HIP-3) markets carry their dex's prefix (`xyz:NVDA`) and
+ * their own names for commodities; these map to Binance's TradFi contracts. Stocks keep
+ * their ticker. A pair that is not the same instrument is caught by the mark check.
+ */
+const HIP3_ALIASES: Readonly<Record<string, string>> = {
+  GOLD: 'XAU',
+  SILVER: 'XAG',
+  PLATINUM: 'XPT',
+  PALLADIUM: 'XPD',
+  BRENTOIL: 'BZ',
+  SMSN: 'SAMSUNG',
+  SKHX: 'SKHYNIX',
+};
+
 export function parseHyperliquidCoin(name: string): CoinUnit | undefined {
+  const i = name.indexOf(':');
+  if (i >= 0) {
+    const asset = name.slice(i + 1);
+    if (!/^[a-z0-9]+$/.test(name.slice(0, i)) || !/^[A-Z0-9]+$/.test(asset)) return undefined;
+    return { coin: HIP3_ALIASES[asset] ?? asset, scale: 1 };
+  }
   if (!/^k?[A-Z0-9]+$/.test(name)) return undefined;
   return name.startsWith('k') ? { coin: name.slice(1), scale: 1_000 } : scaled(name);
 }
@@ -63,16 +84,21 @@ export function universeOf(symbols: Iterable<{ symbol: string; mark?: number }>)
 
 export const MAX_MARK_GAP = 0.1;
 
-/** Venue rows in canonical symbols and units; rows outside the universe or off in price are dropped. */
+/**
+ * Venue rows in canonical symbols and units; rows outside the universe or off in price are
+ * dropped. Two rows of one venue on one symbol (a coin listed on two Hyperliquid dexes)
+ * keep the one with more open interest.
+ */
 export function canonicalSnapshots(rows: readonly VenueSnapshot[], universe: Universe): DerivSnapshot[] {
   const out: DerivSnapshot[] = [];
+  const at = new Map<string, number>();
   for (const r of rows) {
     const c = universe.get(r.coin);
     if (!c || !(r.oi >= 0) || !(r.mark > 0)) continue;
     const k = r.scale / c.scale;
     const mark = r.mark / k;
     if (c.mark !== undefined && Math.abs(mark - c.mark) / c.mark > MAX_MARK_GAP) continue;
-    out.push({
+    const row: DerivSnapshot = {
       venue: r.venue,
       symbol: c.symbol,
       oiBase: r.oi * k,
@@ -82,7 +108,13 @@ export function canonicalSnapshots(rows: readonly VenueSnapshot[], universe: Uni
       fundingIntervalH: r.fundingIntervalH,
       ...(r.nextFunding !== undefined ? { nextFunding: r.nextFunding } : {}),
       time: r.time,
-    });
+    };
+    const key = `${r.venue}|${c.symbol}`;
+    const seen = at.get(key);
+    if (seen === undefined) {
+      at.set(key, out.length);
+      out.push(row);
+    } else if (row.oiUsd > out[seen]!.oiUsd) out[seen] = row;
   }
   return out;
 }
