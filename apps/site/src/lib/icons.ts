@@ -4,6 +4,7 @@ import { COIN_ICON_BASE, COIN_ICONS } from 'virtual:coin-icons';
 import xag from '../icons/xag.svg?url';
 import xau from '../icons/xau.svg?url';
 import { baseAsset } from './base-asset.ts';
+import { STOCK_LOGOS } from './stock-logos.ts';
 import { STOCKS } from './tradfi.ts';
 
 const OWN: Readonly<Record<string, string>> = { XAU: xau, XAG: xag, PAXG: xau };
@@ -22,7 +23,10 @@ export function logoHtml(symbol: string, size = 24): string {
   const url = iconUrl(symbol);
   if (url) return `<img class="logo" src="${url}" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`;
   const base = baseAsset(symbol);
-  // Stocks: the ticker in black and white (company logos are trademarks we do not carry).
+  // Stocks: the company's one-colour mark painted in the badge's ink, or else the ticker.
+  if (STOCK_LOGOS.has(symbol)) {
+    return `<span class="logo logo-stock logo-mark" style="width:${size}px;height:${size}px;--mark:url(/stocks/${base.toLowerCase()}.svg)"></span>`;
+  }
   if (STOCKS.has(symbol)) {
     const tick = base.slice(0, 4);
     const k = tick.length <= 2 ? 0.4 : tick.length === 3 ? 0.32 : 0.26;
