@@ -2,12 +2,12 @@
 
 import { chartLink, type Lang, symbolPath } from './i18n.ts';
 
-/** Symbols with their own page (built statically): the most traded and the metals. */
+/** Symbols with their own page (built statically): the most traded coins, the metals and big stocks. */
 export interface SiteSymbol {
   readonly symbol: string;
   readonly base: string;
   readonly name: string;
-  readonly kind: 'crypto' | 'commodity';
+  readonly kind: 'crypto' | 'commodity' | 'stock';
   readonly about: Readonly<Record<Lang, string>>;
 }
 
@@ -17,6 +17,18 @@ const crypto = (symbol: string, name: string, tr: string, en: string): SiteSymbo
   name,
   kind: 'crypto',
   about: { tr, en },
+});
+
+/** A stock perpetual: the contract follows the share price; it is not the share itself. */
+const stock = (symbol: string, name: string, tr: string, en: string): SiteSymbol => ({
+  symbol,
+  base: symbol.replace(/USDT$/, ''),
+  name,
+  kind: 'stock',
+  about: {
+    tr: `${tr} ${symbol}, bu hissenin dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); hissenin kendisi değildir.`,
+    en: `${en} ${symbol} is a perpetual contract tracking the share’s dollar price (Binance TradFi); it is not the share itself.`,
+  },
 });
 
 export const SITE_SYMBOLS: readonly SiteSymbol[] = [
@@ -50,6 +62,16 @@ export const SITE_SYMBOLS: readonly SiteSymbol[] = [
       en: 'XAGUSDT is a perpetual contract tracking the dollar price of one troy ounce of silver (Binance TradFi).',
     },
   },
+  stock('NVDAUSDT', 'Nvidia', 'Nvidia, yapay zekâ ve oyun için grafik işlemcileri (GPU) üreten ABD’li çip şirketidir.', 'Nvidia is the US chipmaker behind the graphics processors (GPUs) used for AI and gaming.'),
+  stock('AAPLUSDT', 'Apple', 'Apple, iPhone, Mac ve iPad’in üreticisi ABD’li teknoloji şirketidir.', 'Apple is the US technology company that makes the iPhone, Mac and iPad.'),
+  stock('TSLAUSDT', 'Tesla', 'Tesla, elektrikli otomobil ve enerji depolama sistemleri üreten ABD’li şirkettir.', 'Tesla is the US maker of electric cars and energy storage.'),
+  stock('MSFTUSDT', 'Microsoft', 'Microsoft, Windows, Office ve Azure bulutunun sahibi ABD’li yazılım şirketidir.', 'Microsoft is the US software company behind Windows, Office and the Azure cloud.'),
+  stock('AMZNUSDT', 'Amazon', 'Amazon, e-ticaret ve AWS bulut hizmetleriyle bilinen ABD’li şirkettir.', 'Amazon is the US company known for online retail and AWS cloud services.'),
+  stock('GOOGLUSDT', 'Alphabet', 'Alphabet, Google arama, YouTube ve Android’in çatı şirketidir.', 'Alphabet is the parent of Google Search, YouTube and Android.'),
+  stock('METAUSDT', 'Meta', 'Meta, Facebook, Instagram ve WhatsApp’ın sahibi ABD’li şirkettir.', 'Meta is the US company that owns Facebook, Instagram and WhatsApp.'),
+  stock('COINUSDT', 'Coinbase', 'Coinbase, ABD’nin en büyük kripto para borsasını işleten halka açık şirkettir.', 'Coinbase is the listed company that runs the largest US crypto exchange.'),
+  stock('MSTRUSDT', 'Strategy', 'Strategy (eski adıyla MicroStrategy), bilançosunda en çok Bitcoin tutan halka açık şirkettir.', 'Strategy (formerly MicroStrategy) is the listed company holding the most Bitcoin on its balance sheet.'),
+  stock('SPYUSDT', 'S&P 500 ETF', 'SPY, ABD’nin en büyük 500 şirketinden oluşan S&P 500 endeksini izleyen borsa yatırım fonudur.', 'SPY is the exchange-traded fund tracking the S&P 500 index of the 500 largest US companies.'),
 ];
 
 export const NAME_TR: Readonly<Record<string, string>> = { Gold: 'Altın', Silver: 'Gümüş' };

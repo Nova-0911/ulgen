@@ -18,58 +18,70 @@ import { onBoard } from './live.ts';
 const W = 2400;
 const H = 1350;
 
-// Geometry, read off the screenshot.
-const PANE = { left: 66, right: 1818, top: 142, bottom: 1262 };
-const PLOT = { top: 196, bottom: 1105 };
-const VOL = { base: 1230, height: 235 };
-const STEP = 10.33;
-const LAST_X = 1712;
+// Geometry, read off the screenshot (the app at 1280x720, 1.875 pixels per CSS pixel).
+const PANE = { left: 83, right: 1673, top: 73, bottom: 1200 };
+const PLOT = { top: 200, bottom: 1070 };
+const VOL = { base: 1198, height: 215 };
+const STEP = 10;
+const LAST_X = 1573;
 const COUNT = Math.floor((LAST_X - PANE.left - 4) / STEP) + 1;
 const EMA_LEN = 21;
 const BB_LEN = 20;
 const BB_K = 2;
 
+/** Each timeframe button: its label, centre and width. */
 const TIMEFRAMES = [
-  ['1s', 291],
-  ['1m', 341],
-  ['5m', 398],
-  ['15m', 460],
-  ['1h', 517],
-  ['4h', 568],
-  ['1D', 620],
+  ['1s', 363, 54],
+  ['1m', 426.5, 65],
+  ['5m', 497.5, 69],
+  ['15m', 575, 78],
+  ['1h', 647, 58],
+  ['4h', 710, 62],
+  ['1D', 775.5, 61],
 ] as const;
+const TOP_Y = 36;
 const ROWS = [
-  { symbol: 'BTCUSDT', y: 316 },
-  { symbol: 'ETHUSDT', y: 361 },
-  { symbol: 'SOLUSDT', y: 406 },
+  { symbol: 'BTCUSDT', y: 398 },
+  { symbol: 'ETHUSDT', y: 454 },
+  { symbol: 'SOLUSDT', y: 510 },
 ] as const;
+const ROW = { left: 1809, right: 2302, height: 56 };
 const NAMES: Readonly<Record<string, string>> = { BTCUSDT: 'Bitcoin', ETHUSDT: 'Ethereum', SOLUSDT: 'Solana' };
-const MENU = { x: 772, y: 62, w: 450, row: 58, head: 92 };
+const MENU = { x: 955, y: 74, w: 450, row: 58, head: 92 };
 const MENU_ITEMS = ['Üssel hareketli ortalama (EMA)', 'Basit hareketli ortalama (SMA)', 'Bollinger Bantları', 'RSI', 'MACD', 'VWAP'];
 
+// The app's own colours (pure black ground, neutral greys, green and red for direction).
 const C = {
-  bg: '#0b0e13',
-  rowSel: '#2d1e17',
-  rowHover: '#151920',
-  selBar: '#ec8f52',
-  tfSel: '#313439',
-  grid: '#15181d',
-  line: '#22252a',
-  axis: '#a2a5aa',
-  label: '#7d8087',
-  sub: '#868992',
-  text: '#eef0f3',
-  up: '#2ebd96',
-  down: '#ef5361',
-  upVol: 'rgba(46, 189, 150, 0.42)',
-  downVol: 'rgba(239, 83, 97, 0.42)',
+  bg: '#000000',
+  rowSel: 'rgba(255, 255, 255, 0.08)',
+  rowHover: 'rgba(255, 255, 255, 0.05)',
+  rowLine: '#111113',
+  selBar: '#fafafa',
+  grid: '#111114',
+  line: '#1f1f22',
+  axis: '#8b8e95',
+  label: '#8e8e93',
+  sub: '#8e8e93',
+  text: '#fafafa',
+  legend: '#d8d8da',
+  up: '#22c08a',
+  down: '#f2545b',
+  upVol: 'rgba(8, 153, 129, 0.5)',
+  downVol: 'rgba(242, 54, 69, 0.5)',
   ema: '#5c9cff',
   bb: '#c9a0ff',
   bbFill: 'rgba(201, 160, 255, 0.07)',
-  menu: '#141821',
-  menuLine: '#262a33',
-  menuHover: '#1e232d',
+  menu: '#0c0c0d',
+  menuLine: '#2c2c30',
+  menuHover: 'rgba(255, 255, 255, 0.06)',
 };
+/** Pieces of the picture redrawn as they are over the chart's ground: x, y, w, h. */
+const KEEP = [[96, 140, 74, 36]] as const;
+/** The legend's live dot in the picture; drawn after the market name, wherever that ends. */
+const DOT = [434, 94, 40, 40] as const;
+/** The Ulgen mark behind the chart, as the app draws it: centred on the price pane. */
+const MARK = new Path2D('M5.6 14.3a12 12 0 0 1 24 0zM2.4 17.7a12 12 0 0 0 24 0z');
+const BACKDROP = { x: (PANE.left + PANE.right) / 2, y: (PANE.top + PANE.bottom) / 2, mark: 238, font: 175, gap: 7 };
 const FONT = '"Inter Variable", Inter, system-ui, sans-serif';
 
 type Interval = '1m' | '5m';
@@ -114,6 +126,7 @@ export function startTerminal(): void {
   const screen = document.querySelector<HTMLElement>('.show-screen');
   const canvas = screen?.querySelector<HTMLCanvasElement>('canvas[data-terminal]');
   const g = canvas?.getContext('2d');
+  const shot = screen?.querySelector<HTMLImageElement>('img');
   if (!screen || !canvas || !g) return;
 
   const state = { symbol: 'BTCUSDT', interval: '1m' as Interval, ema: false, bb: false, menu: false, menuHover: -1, rowHover: '' };
@@ -184,13 +197,32 @@ export function startTerminal(): void {
   };
 
   const drawTopBar = () => {
-    patch(78, 8, 128, 44);
-    text(state.symbol, 84, 29, C.text, 22, 700);
-    patch(272, 4, 378, 52);
-    for (const [tf, x] of TIMEFRAMES) {
-      if (tf === state.interval) round(x - 26, 6, 52, 45, 6, C.tfSel);
-      text(tf, x, 29, C.text, 20, 600, 'center');
+    patch(96, 12, 150, 48);
+    text(state.symbol, 105, TOP_Y, C.text, 26, 600);
+    patch(332, 8, 476, 56);
+    for (const [tf, x, w] of TIMEFRAMES) {
+      // The current timeframe is underlined, as in the app.
+      if (tf === state.interval) patch(x - w / 2, 60, w, 4, C.text);
+      text(tf, x, TOP_Y, C.text, 22.5, 600, 'center');
     }
+  };
+  const drawBackdrop = () => {
+    const { x, y, mark, font, gap } = BACKDROP;
+    g.font = `700 ${font}px ${FONT}`;
+    g.letterSpacing = `${-0.02 * font}px`;
+    const w = g.measureText('Ulgen').width;
+    const left = x - (mark + gap + w) / 2;
+    g.save();
+    g.globalAlpha = 0.05;
+    g.fillStyle = C.text;
+    g.translate(left, y - mark / 2);
+    g.scale(mark / 32, mark / 32);
+    g.fill(MARK);
+    g.restore();
+    g.globalAlpha = 0.05;
+    text('Ulgen', left + mark + gap, y + font * 0.04, C.text, font, 700);
+    g.globalAlpha = 1;
+    g.letterSpacing = '0px';
   };
 
   const drawChart = () => {
@@ -212,12 +244,14 @@ export function startTerminal(): void {
     const maxVol = Math.max(...list.map((c) => c.volume)) || 1;
 
     // Ground, the axes, the grid.
-    patch(PANE.right, 62, 94, PANE.top - 58);
-    patch(PANE.left, PANE.top, W - 488 - PANE.left, PANE.bottom - PANE.top + 1);
+    patch(PANE.left, PANE.top, 1793 - PANE.left, 1241 - PANE.top);
     g.fillStyle = C.line;
-    g.fillRect(PANE.right, 62, 2, PANE.bottom - 62);
-    g.fillRect(PANE.left, PANE.bottom + 1, PANE.right - PANE.left, 2);
-    const ticks = priceTicks(lo, hi, 8);
+    g.fillRect(PANE.right - 1, PANE.top, 2, PANE.bottom - PANE.top);
+    g.fillRect(PANE.left, PANE.bottom - 1, PANE.right - PANE.left, 2);
+    drawBackdrop();
+    // The legend's fixed pieces (the live dot, the volume label) come back from the picture.
+    for (const [sx, sy, sw, sh] of KEEP) if (shot?.complete) g.drawImage(shot, sx, sy, sw, sh, sx, sy, sw, sh);
+    const ticks = priceTicks(lo, hi, 9);
     g.fillStyle = C.grid;
     for (const v of ticks) g.fillRect(PANE.left, Math.round(y(v)), PANE.right - PANE.left, 2);
     list.forEach((c, i) => {
@@ -225,9 +259,9 @@ export function startTerminal(): void {
       const t = new Date(c.time);
       g.fillStyle = C.grid;
       g.fillRect(Math.round(x(i)), PANE.top, 2, VOL.base - PANE.top);
-      text(`${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`, x(i), 1246, C.axis, 17, 500, 'center');
+      text(`${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`, x(i), 1220, C.axis, 20.5, 500, 'center');
     });
-    for (const v of ticks) text(fix(v, d), PANE.right + 8, y(v), C.axis, 17);
+    for (const v of ticks) if (y(v) > PANE.top + 14) text(fix(v, d), PANE.right + 10, y(v), C.axis, 20.5);
 
     // Volume, then candles, then the average if it is on.
     list.forEach((c, i) => {
@@ -277,101 +311,109 @@ export function startTerminal(): void {
     const dir = last.close >= last.open ? C.up : C.down;
     g.fillStyle = dir;
     for (let dx = PANE.left; dx < PANE.right; dx += 8) g.fillRect(dx, Math.round(ly), 4, 2);
-    g.fillRect(PANE.right + 2, ly - 24, 74, 50);
-    text(fix(last.close, d), PANE.right + 39, ly - 11, C.bg, 15.5, 500, 'center');
+    g.fillRect(PANE.right + 1, ly - 30, 92, 60);
+    text(fix(last.close, d), PANE.right + 8, ly - 14, C.bg, 20.5, 500);
     const left = Math.max(0, Math.ceil((last.time + MS[state.interval] - Date.now()) / 1000));
-    text(`${pad(Math.floor(left / 60))}:${pad(left % 60)}`, PANE.right + 39, ly + 13, C.bg, 15.5, 500, 'center');
+    text(`${pad(Math.floor(left / 60))}:${pad(left % 60)}`, PANE.right + 8, ly + 15, C.bg, 20.5, 500);
 
     // The legend: the pair, then open, high, low, close and volume of the forming candle.
-    patch(78, 74, 272, 34);
-    icon(state.symbol, 82, 78, 26);
-    let lx = 120 + text(state.symbol, 120, 92, C.text, 19, 700);
-    text(` · BINANCE · ${state.interval}`, lx, 92, C.sub, 18);
-    patch(380, 76, 560, 32);
-    lx = 386;
+    patch(96, 88, 340, 46);
+    icon(state.symbol, 101, 96, 32);
+    let lx = 150 + text(state.symbol, 150, 112, C.legend, 26, 600) + 7;
+    lx += text(`· BINANCE · ${state.interval}`, lx, 113, C.sub, 22.5, 600) + 10;
+    patch(lx, 90, 760, 40);
+    const [dx, dy, dw, dh] = DOT;
+    if (shot?.complete) g.drawImage(shot, dx, dy, dw, dh, lx, dy, dw, dh);
+    lx += dw + 7;
     const leg = (label: string, value: string) => {
-      lx += text(label, lx, 92, C.label, 18) + 5;
-      lx += text(value, lx, 92, dir, 18) + 10;
+      lx += text(label, lx, 113, C.label, 22.5, 400) + 5;
+      lx += text(value, lx, 113, dir, 22.5, 500) + 8;
     };
     leg('O', fix(last.open, d));
     leg('H', fix(last.high, d));
     leg('L', fix(last.low, d));
     leg('C', fix(last.close, d));
     const ch = last.close - last.open;
-    text(`${sign(ch)}${fix(Math.abs(ch), d)} (${sign(ch)}${fix(Math.abs((ch / last.open) * 100), 2)}%)`, lx, 92, dir, 18);
-    patch(140, 114, 160, 28);
-    text(fix(last.volume, 2), 142, 128, dir, 18);
+    text(`${sign(ch)}${fix(Math.abs(ch), d)} (${sign(ch)}${fix(Math.abs((ch / last.open) * 100), 2)}%)`, lx + 7, 113, dir, 22.5, 400);
+    patch(172, 140, 180, 36);
+    text(fix(last.volume, 2), 177, 158, last.close >= last.open ? 'rgb(8, 153, 129)' : 'rgb(242, 54, 69)', 22.5, 400);
     // One legend line per indicator, in the order they were added.
-    let ly2 = 164;
+    let ly2 = 203;
     for (const name of order) {
       if (name === 'bb' && state.bb) {
         const b = band.at(-1)!;
-        const w = text(`BB ${BB_LEN} ${BB_K}`, 81, ly2, C.label, 18);
-        text(`${fix(b.mid, d)}  ${fix(b.up, d)}  ${fix(b.dn, d)}`, 81 + w + 10, ly2, C.bb, 18);
-        ly2 += 34;
+        const w = text(`BB ${BB_LEN} ${BB_K}`, 101, ly2, C.label, 22.5, 600);
+        text(`${fix(b.mid, d)}  ${fix(b.up, d)}  ${fix(b.dn, d)}`, 101 + w + 12, ly2, C.bb, 22.5, 400);
+        ly2 += 45;
       }
       if (name === 'ema' && state.ema) {
-        const w = text(`EMA ${EMA_LEN} close`, 81, ly2, C.label, 18);
-        text(fix(avg.at(-1)!, d), 81 + w + 10, ly2, C.ema, 18);
-        ly2 += 34;
+        const w = text(`EMA ${EMA_LEN} close`, 101, ly2, C.label, 22.5, 600);
+        text(fix(avg.at(-1)!, d), 101 + w + 12, ly2, C.ema, 22.5, 400);
+        ly2 += 45;
       }
     }
   };
 
   const drawPanel = () => {
-    // Watchlist rows: the open pair is marked; the one under the cursor lights up.
+    // Watchlist rows: the open pair has a white bar and a faint ground; the one under the
+    // cursor lights up.
     for (const { symbol, y } of ROWS) {
       const r = board.get(symbol);
       const sel = symbol === state.symbol;
-      patch(1928, y - 23, 394, 45, sel ? C.rowSel : symbol === state.rowHover ? C.rowHover : C.bg);
-      if (sel) patch(1928, y - 23, 4, 45, C.selBar);
-      icon(symbol, 1940, y - 13, 26);
-      text(symbol, 1976, y, C.text, 18, 700);
+      const top = y - ROW.height / 2;
+      patch(ROW.left, top, ROW.right - ROW.left, ROW.height);
+      if (sel || symbol === state.rowHover) patch(ROW.left, top, ROW.right - ROW.left, ROW.height, sel ? C.rowSel : C.rowHover);
+      if (sel) patch(ROW.left, top, 4, ROW.height, C.selBar);
+      patch(ROW.left, top + ROW.height - 2, ROW.right - ROW.left, 2, C.rowLine);
+      icon(symbol, 1825, y - 15, 30);
+      text(symbol, 1869, y, C.text, 22.5, 600);
       if (!r) continue;
       const tone = r.changePct >= 0 ? C.up : C.down;
-      text(fix(r.last, r.last >= 1000 ? 1 : 2), 2164, y, tone, 18, 400, 'right');
-      text(`${sign(r.changePct)}${fix(Math.abs(r.changePct), 2)}%`, 2272, y, tone, 18, 400, 'right');
+      text(fix(r.last, r.last >= 1000 ? 1 : 2), 2104, y, tone, 22.5, 400, 'right');
+      text(`${sign(r.changePct)}${fix(Math.abs(r.changePct), 2)}%`, 2239, y, tone, 22.5, 400, 'right');
     }
 
     // The open pair in detail.
-    patch(1940, 448, 146, 44);
-    icon(state.symbol, 1945, 454, 32);
-    text(state.symbol, 1988, 471, C.text, 21, 700);
-    patch(1940, 490, 380, 28);
-    text(`${NAMES[state.symbol] ?? state.symbol} / TetherUS vadesiz · Binance`, 1945, 503, C.sub, 17);
+    patch(1828, 562, 176, 52);
+    icon(state.symbol, 1832, 567, 41);
+    text(state.symbol, 1884, 588, C.text, 26, 700);
+    patch(1828, 613, 400, 34);
+    text(`${NAMES[state.symbol] ?? state.symbol} / TetherUS vadesiz · Binance`, 1832, 630, C.sub, 20.6, 400);
     const t = board.get(state.symbol);
     const d = dec(state.symbol);
     if (t) {
       const tone = t.changePct >= 0 ? C.up : C.down;
-      patch(1940, 532, 380, 50);
-      const w = text(fix(t.last, d), 1944, 556, tone, 36, 600);
+      patch(1828, 658, 440, 66);
+      const w = text(fix(t.last, d), 1832, 692, tone, 41, 600);
       const ch = t.last - t.open;
-      text(`${sign(ch)}${fix(Math.abs(ch), d)} ${sign(t.changePct)}${fix(Math.abs(t.changePct), 2)}%`, 1944 + w + 16, 561, tone, 18);
-      patch(1940, 620, 180, 28);
-      text(fix(t.high, d), 1945, 634, C.text, 18);
-      patch(2130, 620, 180, 28);
-      text(fix(t.low, d), 2134, 634, C.text, 18);
-      patch(1940, 686, 180, 28);
-      text(`${formatCompact(t.quoteVolume)} USDT`, 1945, 700, C.text, 18);
+      text(`${sign(ch)}${fix(Math.abs(ch), d)} ${sign(t.changePct)}${fix(Math.abs(t.changePct), 2)}%`, 1832 + w + 19, 699, tone, 22.5, 400);
+      patch(1828, 774, 220, 34);
+      text(fix(t.high, d), 1832, 791, C.text, 22.5, 400);
+      patch(2063, 774, 220, 34);
+      text(fix(t.low, d), 2067, 791, C.text, 22.5, 400);
+      patch(1828, 856, 220, 34);
+      text(`${formatCompact(t.quoteVolume)} USDT`, 1832, 873, C.text, 22.5, 400);
       if (oi) {
-        patch(1940, 816, 360, 28);
-        text(`${formatCompact(oi)} ≈ ${formatCompact(oi * t.last)} USDT`, 1945, 830, C.text, 18);
+        patch(1828, 1019, 440, 34);
+        const base = state.symbol.replace(/USDT$/, '');
+        const w2 = text(`${formatCompact(oi)} ${base}`, 1832, 1036, C.text, 22.5, 400);
+        text(`≈ ${formatCompact(oi * t.last)} USDT`, 1832 + w2 + 7, 1036, C.sub, 22.5, 400);
       }
     }
     if (premium) {
-      patch(2130, 686, 180, 28);
-      text(fix(premium.mark, d), 2134, 700, C.text, 18);
-      patch(1940, 750, 180, 28);
-      text(fix(premium.index, d), 1945, 764, C.text, 18);
-      patch(2130, 750, 190, 28);
+      patch(2063, 856, 220, 34);
+      text(fix(premium.mark, d), 2067, 873, C.text, 22.5, 400);
+      patch(1828, 937, 220, 34);
+      text(fix(premium.index, d), 1832, 954, C.text, 22.5, 400);
+      patch(2063, 937, 230, 34);
       const rate = `${(premium.rate * 100).toFixed(4)}%`;
-      const w = text(rate, 2134, 764, premium.rate >= 0 ? C.up : C.down, 18);
+      const w = text(rate, 2067, 954, premium.rate >= 0 ? C.up : C.down, 22.5, 400);
       const s = Math.max(0, Math.round((premium.next - Date.now()) / 1000));
-      text(`${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`, 2134 + w + 8, 764, C.text, 18);
+      text(`${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`, 2067 + w + 6, 954, C.sub, 22.5, 400);
     }
     const now = new Date();
-    patch(2132, 1280, 132, 30);
-    text(`${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}  UTC`, 2257, 1294, C.text, 18, 600, 'right');
+    patch(2060, 1258, 108, 40);
+    text(`${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}`, 2164, 1279, C.text, 22.5, 600, 'right');
   };
 
   /** The indicator list under its button. */
@@ -382,15 +424,15 @@ export function startTerminal(): void {
     g.shadowColor = 'rgba(0, 0, 0, 0.6)';
     g.shadowBlur = 40;
     g.shadowOffsetY = 12;
-    round(MENU.x, MENU.y, MENU.w, h, 14, C.menu);
+    round(MENU.x, MENU.y, MENU.w, h, 8, C.menu);
     g.restore();
-    round(MENU.x, MENU.y, MENU.w, h, 14, C.menu, C.menuLine);
-    round(MENU.x + 16, MENU.y + 16, MENU.w - 32, 54, 10, C.bg, C.menuLine);
-    text('İndikatör ara', MENU.x + 36, MENU.y + 43, C.label, 18);
+    round(MENU.x, MENU.y, MENU.w, h, 8, C.menu, C.menuLine);
+    round(MENU.x + 16, MENU.y + 16, MENU.w - 32, 54, 6, C.bg, C.menuLine);
+    text('İndikatör ara', MENU.x + 36, MENU.y + 43, C.label, 21);
     MENU_ITEMS.forEach((item, i) => {
       const iy = MENU.y + MENU.head + i * MENU.row;
-      if (i === state.menuHover) round(MENU.x + 8, iy, MENU.w - 16, MENU.row - 4, 8, C.menuHover);
-      text(item, MENU.x + 28, iy + (MENU.row - 4) / 2, C.text, 18, 500);
+      if (i === state.menuHover) round(MENU.x + 8, iy, MENU.w - 16, MENU.row - 4, 4, C.menuHover);
+      text(item, MENU.x + 28, iy + (MENU.row - 4) / 2, C.text, 21, 500);
     });
   };
 
@@ -512,7 +554,7 @@ export function startTerminal(): void {
   const tf = (name: string) => TIMEFRAMES.find(([t]) => t === name)![1];
   const item = (i: number) => MENU.y + MENU.head + i * MENU.row + (MENU.row - 4) / 2;
   const pickPair = async (symbol: string) => {
-    await move(2010, row(symbol));
+    await move(1990, row(symbol));
     set({ rowHover: symbol });
     await wait(350);
     await click();
@@ -520,7 +562,7 @@ export function startTerminal(): void {
   };
   /** Opens the indicator list, glides past a neighbour, and adds item `i`. */
   const addIndicator = async (i: number, via: number, on: Partial<typeof state>) => {
-    await move(850, 30);
+    await move(1050, TOP_Y);
     await wait(250);
     await click();
     set({ menu: true });
@@ -535,7 +577,7 @@ export function startTerminal(): void {
     set({ menu: false, menuHover: -1, ...on });
   };
   const pickTimeframe = async (name: Interval) => {
-    await move(tf(name), 30);
+    await move(tf(name), TOP_Y);
     await wait(300);
     await click();
     set({ interval: name });

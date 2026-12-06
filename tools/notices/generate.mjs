@@ -62,6 +62,31 @@ function licenseOf(p) {
   return l;
 }
 
+const authorOf = (pkg) => (typeof pkg.author === 'string' ? pkg.author : pkg.author?.name)?.replace(/\s*[<(].*$/, '');
+const mitText = (holder) => `(No license file in the package; the standard MIT License text, copyright holder from its package.json.)
+
+MIT License
+
+Copyright (c) ${holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
 function filesLike(dir, re) {
   return readdirSync(dir).filter((f) => re.test(f)).sort().map((f) => readText(join(dir, f))).filter(Boolean);
 }
@@ -75,6 +100,9 @@ export function render() {
       text = 'GNU Affero General Public License v3.0: the same text as Ulgen\'s own LICENSE.';
     } else {
       const licenses = filesLike(p.dir, /^(licen[cs]e|copying)(\.|$)/i);
+      // MIT packages that ship no license file (e.g. @web3icons): the standard MIT text,
+      // copyright from the package's author field.
+      if (!licenses.length && license === 'MIT' && authorOf(p.pkg)) licenses.push(mitText(authorOf(p.pkg)));
       if (!licenses.length) throw new Error(`${p.name}@${p.version}: no license file`);
       text = [...licenses, ...filesLike(p.dir, /^notice(\.|$)/i)].join('\n\n');
     }

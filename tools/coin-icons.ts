@@ -20,7 +20,9 @@ export interface CoinIconsPlugin {
 }
 
 /**
- * Coin logos from cryptocurrency-icons (CC0), served from our own origin under
+ * Coin logos from @web3icons/core (MIT, kept current: about 1,800 tokens, the white mark
+ * on the brand colour) and, for names it lacks, cryptocurrency-icons (CC0, the same
+ * look, no longer updated). Served from our own origin under
  * /coins/<name>.svg: no third-party CDN sees our users, and the chart's PNG export
  * stays CORS-clean. `virtual:coin-icons` lists the names that exist (a few kB), so
  * the provider never asks for a logo it does not have. Each file is fetched only
@@ -32,12 +34,23 @@ const PREFIX = 'coins/';
 
 /** `from`: the calling config's `import.meta.url` (the package is resolved from that app). */
 export function coinIcons(from: string): CoinIconsPlugin {
-  const dir = join(dirname(createRequire(from).resolve('cryptocurrency-icons/package.json')), 'svg', 'color');
-  const names = readdirSync(dir)
-    .filter((f) => f.endsWith('.svg'))
-    .map((f) => f.slice(0, -4))
-    .sort();
-  const known = new Set(names);
+  const req = createRequire(from);
+  const sources = new Map<string, () => Buffer>();
+  // The fallback set first, so the current one overwrites every name both carry.
+  const old = join(dirname(req.resolve('cryptocurrency-icons/package.json')), 'svg', 'color');
+  for (const f of readdirSync(old)) if (f.endsWith('.svg')) sources.set(f.slice(0, -4), () => readFileSync(join(old, f)));
+  // @web3icons ships each SVG as a JS module holding one string literal.
+  const fresh = join(dirname(req.resolve('@web3icons/core')), 'svgs', 'tokens', 'background');
+  for (const f of readdirSync(fresh)) {
+    if (!f.endsWith('.svg.js')) continue;
+    const name = f.slice(0, -7).toLowerCase();
+    if (!/^[a-z0-9-]+$/.test(name)) continue;
+    sources.set(name, () => {
+      const m = /'([\s\S]*)'/.exec(readFileSync(join(fresh, f), 'utf8'));
+      return Buffer.from(m ? m[1]!.replace(/\\n/g, '\n').replace(/\\'/g, "'") : '');
+    });
+  }
+  const names = [...sources.keys()].sort();
   let base = '/';
   return {
     name: 'ulgen-coin-icons',
@@ -52,14 +65,15 @@ export function coinIcons(from: string): CoinIconsPlugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const m = /^\/coins\/([a-z0-9-]+)\.svg$/.exec(req.url ?? '');
-        if (!m || !known.has(m[1]!)) return next();
+        const read = m ? sources.get(m[1]!) : undefined;
+        if (!read) return next();
         res.setHeader('content-type', 'image/svg+xml');
-        res.end(readFileSync(join(dir, `${m[1]}.svg`)));
+        res.end(read());
       });
     },
     generateBundle() {
       if (this.environment && this.environment.name !== 'client') return;
-      for (const n of names) this.emitFile({ type: 'asset', fileName: `${PREFIX}${n}.svg`, source: readFileSync(join(dir, `${n}.svg`)) });
+      for (const n of names) this.emitFile({ type: 'asset', fileName: `${PREFIX}${n}.svg`, source: sources.get(n)!() });
     },
   };
 }

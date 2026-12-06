@@ -4,6 +4,7 @@ import { COIN_ICON_BASE, COIN_ICONS } from 'virtual:coin-icons';
 import xag from '../icons/xag.svg?url';
 import xau from '../icons/xau.svg?url';
 import { baseAsset } from './base-asset.ts';
+import { STOCKS } from './tradfi.ts';
 
 const OWN: Readonly<Record<string, string>> = { XAU: xau, XAG: xag, PAXG: xau };
 
@@ -21,6 +22,12 @@ export function logoHtml(symbol: string, size = 24): string {
   const url = iconUrl(symbol);
   if (url) return `<img class="logo" src="${url}" width="${size}" height="${size}" alt="" loading="lazy" decoding="async">`;
   const base = baseAsset(symbol);
+  // Stocks: the ticker in black and white (company logos are trademarks we do not carry).
+  if (STOCKS.has(symbol)) {
+    const tick = base.slice(0, 4);
+    const k = tick.length <= 2 ? 0.4 : tick.length === 3 ? 0.32 : 0.26;
+    return `<span class="logo logo-text logo-stock" style="width:${size}px;height:${size}px;font-size:${Math.round(size * k)}px">${tick}</span>`;
+  }
   let h = 0;
   for (const c of base) h = (h * 31 + c.charCodeAt(0)) % 360;
   return `<span class="logo logo-text" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;background:hsl(${h} 45% 45%)">${base.slice(0, base.length > 3 ? 1 : 2)}</span>`;

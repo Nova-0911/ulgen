@@ -72,6 +72,9 @@ importers:
       '@ulgen/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@web3icons/core':
+        specifier: ^4.0.62
+        version: 4.0.62
       astro:
         specifier: 6.4.8
         version: 6.4.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.70.0)(tsx@4.23.15)(yaml@2.9.1)
@@ -126,6 +129,9 @@ importers:
       '@ulgen/paper':
         specifier: workspace:*
         version: link:../../packages/paper
+      '@web3icons/core':
+        specifier: ^4.0.62
+        version: 4.0.62
       cryptocurrency-icons:
         specifier: 0.18.1
         version: 0.18.1
@@ -1415,6 +1421,12 @@ packages:
 
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
+
+  '@web3icons/common@0.11.57':
+    resolution: {integrity: sha512-NfMBtchsM+W2ER/tvPl4oI5/ONB/zFgogIhPjr4d/ynkCDzGUnaDaLlrn3bqCASYBwghIFlijM49BoQnS3fF0A==}
+
+  '@web3icons/core@4.0.62':
+    resolution: {integrity: sha512-GjIFXVr941dd6LquI5BK3Sdof3rD1jtdsfCq5e6f4fE54/Qq4wyU2ZieT8VTkpSPGqInoOG6vkqCxUo5KNhFow==}
 
   '@zag-js/anatomy@1.49.0':
     resolution: {integrity: sha512-rPx7ejfUsrwmLUSZAA+6YECD03CsL/S4iO/DU9Gy9Q9cY2aw9AQ/4dOjRrkWflfkr/PT++52dwHZQ9nRQUfyVw==}
@@ -3761,6 +3773,12 @@ snapshots:
       vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
+
+  '@web3icons/common@0.11.57': {}
+
+  '@web3icons/core@4.0.62':
+    dependencies:
+      '@web3icons/common': 0.11.57
 
   '@zag-js/anatomy@1.49.0': {}
 

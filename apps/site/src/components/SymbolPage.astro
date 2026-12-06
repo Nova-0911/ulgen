@@ -17,11 +17,12 @@ const perf = tr ? ['1H', '1A', '3A', '6A', 'YBB', '1Y'] : ['1W', '1M', '3M', '6M
 const ranges = tr
   ? [['1G', '15m'], ['1H', '1h'], ['1A', '4h'], ['1Y', '1d']]
   : [['1D', '15m'], ['1W', '1h'], ['1M', '4h'], ['1Y', '1d']];
-const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol);
+// Others of the same kind first, then the rest.
+const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol).sort((a, b) => Number(b.kind === sym.kind) - Number(a.kind === sym.kind));
 const L = tr
   ? {
       markets: 'Piyasalar',
-      kind: sym.kind === 'crypto' ? 'Kripto' : 'Metaller',
+      kind: { crypto: 'Kripto', commodity: 'Metaller', stock: 'Hisseler' }[sym.kind],
       alert: 'Alarm kur',
       stats: 'Önemli veriler',
       range: 'Günlük aralık',
@@ -40,7 +41,7 @@ const L = tr
     }
   : {
       markets: 'Markets',
-      kind: sym.kind === 'crypto' ? 'Crypto' : 'Metals',
+      kind: { crypto: 'Crypto', commodity: 'Metals', stock: 'Stocks' }[sym.kind],
       alert: 'Set an alert',
       stats: 'Key stats',
       range: 'Day’s range',

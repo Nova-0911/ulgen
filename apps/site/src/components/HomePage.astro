@@ -17,6 +17,9 @@ const OTHER_NAMES: Readonly<Record<string, string>> = { PAXGUSDT: 'PAX Gold' };
 const name = (s: string) => OTHER_NAMES[s] ?? displayName(site(s), lang);
 const more = icon('chevronRight', 18);
 const majors = ['ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'XAUUSDT', 'XAGUSDT'];
+const stocks = SITE_SYMBOLS.filter((x) => x.kind === 'stock').map((x) => x.symbol);
+const stocksHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#hisseler' : '#stocks'}`;
+const cryptoHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#kripto' : '#crypto'}`;
 const funding = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT'];
 const row = (s: string, size = 40) => `
   <a class="row" href="${symbolHref(lang, s)}" data-row="${s}">
@@ -133,12 +136,13 @@ const row = (s: string, size = 40) => `
   <nav class="segs" aria-label={t.navMarkets}>
     <a href="#overview">{h.tabOverview}</a>
     <a href="#crypto">{h.tabCrypto}</a>
+    <a href="#stocks">{h.tabStocks}</a>
     <a href="#learn">{h.tabLearn}</a>
     <a href="#news" data-news-tab hidden>{h.tabNews}</a>
   </nav>
 
   <section class="wrap sec" id="crypto">
-    <h2 class="h-xl"><a href={ROUTES.markets[lang]}>{h.crypto}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <h2 class="h-xl"><a href={cryptoHref}>{h.crypto}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
     <h3 class="h-md">{h.trending}</h3>
     <div class="rail">
       <div class="rail-track" data-trending>
@@ -150,27 +154,58 @@ const row = (s: string, size = 40) => `
 
     <div class="split">
       <div>
-        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.gainers}<Fragment set:html={more} /></a></h3>
+        <h3 class="h-lg"><a href={cryptoHref}>{h.gainers}<Fragment set:html={more} /></a></h3>
         <div class="list" data-list="gainers"></div>
-        <a class="more" href={ROUTES.markets[lang]}>{h.seeGainers}<Fragment set:html={more} /></a>
+        <a class="more" href={cryptoHref}>{h.seeGainers}<Fragment set:html={more} /></a>
       </div>
       <div>
-        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.losers}<Fragment set:html={more} /></a></h3>
+        <h3 class="h-lg"><a href={cryptoHref}>{h.losers}<Fragment set:html={more} /></a></h3>
         <div class="list" data-list="losers"></div>
-        <a class="more" href={ROUTES.markets[lang]}>{h.seeLosers}<Fragment set:html={more} /></a>
+        <a class="more" href={cryptoHref}>{h.seeLosers}<Fragment set:html={more} /></a>
       </div>
     </div>
 
     <div class="split">
       <div>
-        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.volume}<Fragment set:html={more} /></a></h3>
+        <h3 class="h-lg"><a href={cryptoHref}>{h.volume}<Fragment set:html={more} /></a></h3>
         <div class="grid2" data-list="volume"></div>
-        <a class="more" href={ROUTES.markets[lang]}>{h.seeVolume}<Fragment set:html={more} /></a>
+        <a class="more" href={cryptoHref}>{h.seeVolume}<Fragment set:html={more} /></a>
       </div>
       <div>
-        <h3 class="h-lg"><a href={ROUTES.markets[lang]}>{h.movers}<Fragment set:html={more} /></a></h3>
+        <h3 class="h-lg"><a href={cryptoHref}>{h.movers}<Fragment set:html={more} /></a></h3>
         <div class="grid2" data-list="movers"></div>
-        <a class="more" href={ROUTES.markets[lang]}>{h.seeMovers}<Fragment set:html={more} /></a>
+        <a class="more" href={cryptoHref}>{h.seeMovers}<Fragment set:html={more} /></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="stocks">
+    <h2 class="h-xl"><a href={stocksHref}>{h.stocks}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <p class="h-sub">{h.stocksSub}</p>
+    <h3 class="h-md">{h.bigStocks}</h3>
+    <div class="rail">
+      <div class="rail-track">
+        <Fragment set:html={stocks.map((s) => `
+          <a class="tcard" href="${symbolHref(lang, s)}" data-tcard="${s}">
+            <span class="tcard-head">${logoHtml(s, 40)}<span><b>${s.replace(/USDT$/, '')}</b><small>${name(s)}</small></span></span>
+            <span class="tcard-px"><span class="num" data-f="last">–</span><small>USDT</small></span>
+            <span class="num" data-f="chg">–</span>
+          </a>`).join('')} />
+      </div>
+      <button class="rail-btn rail-prev" type="button" aria-label="‹" hidden><Fragment set:html={icon('chevronLeft', 20)} /></button>
+      <button class="rail-btn rail-next" type="button" aria-label="›"><Fragment set:html={icon('chevronRight', 20)} /></button>
+    </div>
+
+    <div class="split">
+      <div>
+        <h3 class="h-lg"><a href={stocksHref}>{h.stockGainers}<Fragment set:html={more} /></a></h3>
+        <div class="list" data-list="stockGainers"></div>
+        <a class="more" href={stocksHref}>{h.seeStocks}<Fragment set:html={more} /></a>
+      </div>
+      <div>
+        <h3 class="h-lg"><a href={stocksHref}>{h.stockLosers}<Fragment set:html={more} /></a></h3>
+        <div class="list" data-list="stockLosers"></div>
+        <a class="more" href={stocksHref}>{h.seeStocks}<Fragment set:html={more} /></a>
       </div>
     </div>
   </section>
