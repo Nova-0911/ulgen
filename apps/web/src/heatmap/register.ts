@@ -4,7 +4,7 @@ import type { InputValue } from '@luxalgo/vela';
 import { type HeatmapPalette, type HeatmapView, defineHeatmap } from '@luxalgo/vela/plugin';
 import { chartSymbol } from '../derivs/model.ts';
 import { client } from '../feed/boot.ts';
-import type { HeatMessage } from '../feed/worker-client.ts';
+import type { HeatHistory, HeatMessage } from '../feed/worker-client.ts';
 import { M } from '../i18n/messages.ts';
 import { HEAT_INTERVAL_MS } from '../worker/heat.ts';
 
@@ -23,6 +23,18 @@ const ASKS: HeatmapPalette = ['rgba(127, 29, 29, 0)', 'rgba(220, 38, 38, 0.55)',
 const BIDS: HeatmapPalette = ['rgba(6, 78, 59, 0)', 'rgba(5, 150, 105, 0.55)', '#34d399', '#d1fae5'];
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+
+/** The stored columns as the grid takes them (the arrays are views of the message's buffers). */
+function historyColumns(h: HeatHistory): Array<{ time: number; prices: Float64Array; sizes: Float32Array }> {
+  const cols: Array<{ time: number; prices: Float64Array; sizes: Float32Array }> = [];
+  let k = 0;
+  for (let i = 0; i < h.times.length; i++) {
+    const n = h.counts[i]!;
+    cols.push({ time: h.times[i]!, prices: h.prices.subarray(k, k + n), sizes: h.sizes.subarray(k, k + n) });
+    k += n;
+  }
+  return cols;
+}
 
 function view(inputs: Readonly<Record<string, InputValue>>): HeatmapView {
   const split = inputs['split'] === true;
@@ -88,15 +100,28 @@ export function registerBookHeatmap(): void {
       if (!symbol) return;
       let step = Number.NaN;
       let off: (() => void) | undefined;
+      let stopped = false;
+      const setStep = (s: number): void => {
+        if (s === step) return;
+        step = s;
+        ctx.grid.setRows({ step }); // empties the grid: columns are bound to their rows
+      };
       const onHeat = (m: HeatMessage): void => {
         if (m.symbol !== symbol) return;
-        if (m.step !== step) {
-          step = m.step;
-          ctx.grid.setRows({ step });
-        }
+        setStep(m.step);
         ctx.grid.add({ time: m.time, prices: m.prices, sizes: m.sizes });
         ctx.setStatus('live');
       };
+      // What this browser saw of the symbol in the last two hours (also after a reload, and
+      // the only thing a bar replay can show). Live columns may already be in: the grid
+      // places each by time, so the order does not matter, only the step.
+      void client.heatHistory(symbol).then((h) => {
+        if (stopped || !(h.step > 0) || h.times.length === 0) return;
+        if (Number.isNaN(step)) setStep(h.step);
+        if (h.step !== step) return;
+        ctx.grid.add(historyColumns(h));
+        if (!ctx.live) ctx.setStatus('idle');
+      });
       const start = (): void => {
         // In a bar replay there is no live book to show.
         if (off || !ctx.live) return;
@@ -112,7 +137,14 @@ export function registerBookHeatmap(): void {
       };
       start();
       if (!ctx.live) ctx.setStatus('idle');
-      return { suspend: pause, resume: start, stop: pause };
+      return {
+        suspend: pause,
+        resume: start,
+        stop: () => {
+          stopped = true;
+          pause();
+        },
+      };
     },
   });
 }

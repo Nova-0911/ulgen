@@ -18,6 +18,7 @@ export type LatencyListener = (samples: Float64Array, held: Float64Array) => voi
 export type BookMessage = Extract<WorkerToMain, { type: 'book' }>;
 export type TapeMessage = Extract<WorkerToMain, { type: 'tape' }>;
 export type HeatMessage = Extract<WorkerToMain, { type: 'heat' }>;
+export type HeatHistory = Extract<WorkerToMain, { type: 'heatHistory' }>;
 export type AlertFiredMessage = Extract<WorkerToMain, { type: 'alertFired' }>;
 
 export class WorkerClient {
@@ -25,6 +26,7 @@ export class WorkerClient {
   private nextId = 1;
   private readonly loads = new Map<number, PendingLoad>();
   private readonly footprintReqs = new Map<number, (data: Float64Array) => void>();
+  private readonly heatReqs = new Map<number, (m: HeatHistory) => void>();
   private readonly symbolReqs = new Map<number, { resolve(list: readonly SymbolMeta[]): void; reject(err: Error): void }>();
   private readonly listeners = {
     bars: new Set<BarsListener>(),
@@ -84,6 +86,14 @@ export class WorkerClient {
     return done;
   }
 
+  /** The heatmap columns the worker stored for a symbol (the last two hours this browser saw). */
+  heatHistory(symbol: string): Promise<HeatHistory> {
+    const reqId = this.newId();
+    const done = new Promise<HeatHistory>((resolve) => this.heatReqs.set(reqId, resolve));
+    this.send({ type: 'heatHistory', reqId, symbol });
+    return done;
+  }
+
   /** Footprint bars of a range, encoded (decode with decodeFootprint). */
   footprint(q: { symbol: string; tf: Timeframe; tickSize: number; rowTicks: number; from: number; to: number }): Promise<Float64Array> {
     const reqId = this.newId();
@@ -128,6 +138,10 @@ export class WorkerClient {
         break;
       case 'heat':
         for (const fn of this.listeners.heat) fn(m);
+        break;
+      case 'heatHistory':
+        this.heatReqs.get(m.reqId)?.(m);
+        this.heatReqs.delete(m.reqId);
         break;
       case 'bars':
         for (const u of m.updates) for (const fn of this.listeners.bars) fn(u.subId, u.bars);

@@ -4,6 +4,7 @@ import { heatColumn, heatStep } from '@ulgen/core';
 import type { Runtime, TimerHandle } from '@ulgen/exchanges';
 import type { WorkerToMain } from '../protocol.ts';
 import type { BookHub, BookLease } from './book-hub.ts';
+import type { HeatStore } from './heat-store.ts';
 
 /** One heatmap column this often. */
 export const HEAT_INTERVAL_MS = 500;
@@ -13,6 +14,8 @@ export interface HeatFeedDeps {
   readonly runtime: Runtime;
   post(msg: WorkerToMain, transfer?: ArrayBuffer[]): void;
   readonly intervalMs?: number;
+  /** Keeps the columns over reloads; its step for a symbol is reused while it still fits. */
+  readonly store?: HeatStore;
 }
 
 interface Watch {
@@ -82,16 +85,24 @@ export class HeatFeed {
     if (!live.synced || w.eventTime === 0) return;
     let step = this.steps.get(symbol);
     if (step === undefined) {
+      const store = this.d.store;
+      if (store && !store.ready) return void store.open();
       const bid = live.book.bestBid();
       const ask = live.book.bestAsk();
       if (bid === undefined || ask === undefined) return;
       step = heatStep((bid + ask) / 2);
       if (!(step > 0)) return;
+      // Stored columns' rows line up only with their own step: keep it unless the price
+      // has moved so far that it would give far too many or too few rows.
+      const kept = store?.stepOf(symbol);
+      if (kept !== undefined && kept / step > 0.4 && kept / step < 2.5) step = kept;
       this.steps.set(symbol, step);
     }
     const col = heatColumn(live.book, step);
     if (!col || col.prices.length === 0) return;
     const time = w.eventTime + (this.d.runtime.now() - w.eventAt);
+    // The store keeps its own copy: the arrays below are handed to the main thread.
+    this.d.store?.add(symbol, step, { time, prices: col.prices.slice(), sizes: col.sizes.slice() });
     this.d.post({ type: 'heat', symbol, time, step, mid: col.mid, prices: col.prices, sizes: col.sizes }, [col.prices.buffer, col.sizes.buffer] as ArrayBuffer[]);
   }
 }

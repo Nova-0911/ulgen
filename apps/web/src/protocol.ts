@@ -52,6 +52,8 @@ export type MainToWorker =
   | { readonly type: 'watchDetails'; readonly symbol: string | null }
   /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
   | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
+  /** The stored order book heatmap columns of a symbol (answered with `heatHistory`). */
+  | { readonly type: 'heatHistory'; readonly reqId: number; readonly symbol: string }
   /** Send order book heatmap columns for these symbols (empty = none). */
   | { readonly type: 'watchHeat'; readonly symbols: readonly string[] }
   /** Stream this symbol's live trades for the tape (null = none). */
@@ -136,6 +138,16 @@ export type WorkerToMain =
       readonly bidQty: Float64Array;
       readonly askPx: Float64Array;
       readonly askQty: Float64Array;
+    }
+  /** Stored heatmap columns, oldest first, flattened: column i has `counts[i]` buckets. `step` is NaN when none. */
+  | {
+      readonly type: 'heatHistory';
+      readonly reqId: number;
+      readonly step: number;
+      readonly times: Float64Array;
+      readonly counts: Uint32Array;
+      readonly prices: Float64Array;
+      readonly sizes: Float32Array;
     }
   /** One order book heatmap column (every 500 ms): resting notional per price bucket. */
   | {

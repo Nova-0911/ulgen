@@ -6,6 +6,8 @@ import type { WorkerToMain } from '../src/protocol.ts';
 import { BookFeed } from '../src/worker/book.ts';
 import { BookHub } from '../src/worker/book-hub.ts';
 import { HeatFeed } from '../src/worker/heat.ts';
+import { HeatStore } from '../src/worker/heat-store.ts';
+import { memoryKv } from '../src/storage/idb.ts';
 
 class Clock implements Runtime {
   time = 1_000;
@@ -110,5 +112,22 @@ describe('HeatFeed', () => {
     opened[0]!.h.onUpdate(5_010_000);
     clock.advance(500);
     expect((out.at(-1) as { step: number }).step).toBe(5);
+  });
+
+  it('reuses the stored step while it fits, so stored rows line up, and stores each column', async () => {
+    const { clock, opened, hub, post } = setup();
+    const kv = memoryKv();
+    const old = new HeatStore(kv);
+    old.add('BTCUSDT', 2.5, { time: 1, prices: Float64Array.of(43_600), sizes: Float32Array.of(1) });
+    await old.flush(2);
+    const store = new HeatStore(kv);
+    await store.load('BTCUSDT', 2); // reads the index
+    const out: WorkerToMain[] = [];
+    const heat = new HeatFeed({ hub, runtime: clock, post: (m) => void out.push(m), store });
+    heat.watch(['BTCUSDT']);
+    opened[0]!.h.onUpdate(5_000_000);
+    clock.advance(500);
+    expect((out[0] as { step: number }).step).toBe(2.5); // heatStep alone would give 5
+    expect((await store.load('BTCUSDT', 5_000_500))?.cols.map((c) => c.time)).toEqual([1, 5_000_500]);
   });
 });

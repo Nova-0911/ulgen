@@ -9,6 +9,7 @@ import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
 import { BookHub } from './book-hub.ts';
 import { HeatFeed } from './heat.ts';
+import { HeatStore } from './heat-store.ts';
 import { SymbolSession } from './session.ts';
 import { fetchArchive } from './archive.ts';
 import { PaperDesk } from './paper.ts';
@@ -253,7 +254,29 @@ function watchMovers(on: boolean): void {
 // One live book per symbol, shared by the DOM ladder and the chart heatmap.
 const books = new BookHub({ adapter, runtime, logger });
 const book = new BookFeed({ adapter, runtime, logger, post, hub: books });
-const heat = new HeatFeed({ hub: books, runtime, post });
+const heatStore = new HeatStore(idb);
+const heat = new HeatFeed({ hub: books, runtime, post, store: heatStore });
+setInterval(() => void heatStore.flush(Date.now()), 10_000);
+
+async function heatHistory(reqId: number, symbol: string): Promise<void> {
+  const got = await heatStore.load(symbol.toUpperCase(), Date.now()).catch(() => undefined);
+  const cols = got?.cols ?? [];
+  let n = 0;
+  for (const c of cols) n += c.prices.length;
+  const times = new Float64Array(cols.length);
+  const counts = new Uint32Array(cols.length);
+  const prices = new Float64Array(n);
+  const sizes = new Float32Array(n);
+  let k = 0;
+  cols.forEach((c, i) => {
+    times[i] = c.time;
+    counts[i] = c.prices.length;
+    prices.set(c.prices, k);
+    sizes.set(c.sizes, k);
+    k += c.prices.length;
+  });
+  post({ type: 'heatHistory', reqId, step: got?.step ?? Number.NaN, times, counts, prices, sizes }, [times.buffer, counts.buffer, prices.buffer, sizes.buffer]);
+}
 
 /** The symbol whose live trades go to the tape (its session forwards them). */
 let tapeSymbol: string | null = null;
@@ -351,6 +374,7 @@ scope.addEventListener('message', (e) => {
     case 'persist':
       for (const s of sessions.values()) void s.persist();
       void paper.persist();
+      void heatStore.flush(Date.now());
       break;
     case 'paper':
       void paper.run(m.cmd).then((r) => post(r.ok ? { type: 'paperResult', reqId: m.reqId, ok: true, ...(r.id !== undefined ? { id: r.id } : {}) } : { type: 'paperResult', reqId: m.reqId, ok: false, error: r.error }));
@@ -389,6 +413,9 @@ scope.addEventListener('message', (e) => {
       break;
     case 'watchHeat':
       heat.watch(m.symbols);
+      break;
+    case 'heatHistory':
+      void heatHistory(m.reqId, m.symbol);
       break;
     case 'watchTape':
       watchTape(m.symbol);
