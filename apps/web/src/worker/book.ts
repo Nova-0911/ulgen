@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { ExchangeAdapter, LiveBook, Logger, Runtime, TimerHandle } from '@ulgen/exchanges';
+import type { ExchangeAdapter, Logger, Runtime, TimerHandle } from '@ulgen/exchanges';
+import { type BookLease, BookHub } from './book-hub.ts';
 import type { WorkerToMain } from '../protocol.ts';
 
 export interface BookFeedDeps {
@@ -12,6 +13,8 @@ export interface BookFeedDeps {
   readonly intervalMs?: number;
   /** An unwatched book keeps its connection this long (a quick reopen needs no new snapshot). */
   readonly idleMs?: number;
+  /** The worker's shared books (one stream per symbol); a private one when absent. */
+  readonly hub?: BookHub;
 }
 
 /**
@@ -23,13 +26,12 @@ export interface BookFeedDeps {
 export class BookFeed {
   private readonly d: BookFeedDeps;
   private readonly intervalMs: number;
-  private readonly idleMs: number;
+  private readonly hub: BookHub;
   private symbol: string | null = null;
   private step = 0;
   private levels = 0;
-  private live: LiveBook | undefined;
+  private lease: BookLease | undefined;
   private liveSymbol: string | undefined;
-  private idleTimer: TimerHandle | undefined;
   private timer: TimerHandle | undefined;
   private lastPost = Number.NEGATIVE_INFINITY;
   private eventTime = 0;
@@ -38,7 +40,7 @@ export class BookFeed {
   constructor(deps: BookFeedDeps) {
     this.d = deps;
     this.intervalMs = deps.intervalMs ?? 50;
-    this.idleMs = deps.idleMs ?? 30_000;
+    this.hub = deps.hub ?? new BookHub({ adapter: deps.adapter, runtime: deps.runtime, logger: deps.logger, idleMs: deps.idleMs ?? 30_000 });
   }
 
   watch(symbol: string | null, step: number, levels: number): void {
@@ -49,19 +51,22 @@ export class BookFeed {
     this.levels = levels;
     if (s === null || !(step > 0) || !(levels > 0)) {
       this.symbol = null;
-      this.releaseLater();
+      // The hub keeps the connection a while: a quick reopen needs no new snapshot.
+      this.lease?.release();
+      this.lease = undefined;
+      this.liveSymbol = undefined;
       return;
     }
-    this.cancelIdle();
     if (this.liveSymbol !== s) this.open(s);
     else if (changed) this.post(); // a new grouping shows at once
   }
 
   private open(symbol: string): void {
-    this.live?.stop();
+    // A symbol switch drops the old book at once (unless another feature reads it).
+    this.lease?.release({ now: true });
     this.liveSymbol = symbol;
     this.eventTime = 0;
-    this.live = this.d.adapter.streamBook(symbol, {
+    this.lease = this.hub.acquire(symbol, {
       onUpdate: (E) => {
         this.eventTime = E;
         this.schedule();
@@ -82,7 +87,7 @@ export class BookFeed {
   }
 
   private post(): void {
-    const live = this.live;
+    const live = this.lease?.live;
     if (!live || this.symbol === null || this.symbol !== this.liveSymbol) return;
     this.dirty = false;
     this.lastPost = this.d.runtime.now();
@@ -104,23 +109,5 @@ export class BookFeed {
       },
       [l.bidPx.buffer, l.bidQty.buffer, l.askPx.buffer, l.askQty.buffer] as ArrayBuffer[],
     );
-  }
-
-  private releaseLater(): void {
-    if (!this.live || this.idleTimer !== undefined) return;
-    this.idleTimer = this.d.runtime.setTimeout(() => {
-      this.idleTimer = undefined;
-      if (this.symbol !== null) return;
-      this.d.logger.info(`book ${this.liveSymbol ?? ''} released (not shown for ${this.idleMs / 1000} s)`);
-      this.live?.stop();
-      this.live = undefined;
-      this.liveSymbol = undefined;
-    }, this.idleMs);
-  }
-
-  private cancelIdle(): void {
-    if (this.idleTimer === undefined) return;
-    this.d.runtime.clearTimeout(this.idleTimer);
-    this.idleTimer = undefined;
   }
 }

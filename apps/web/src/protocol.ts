@@ -52,6 +52,8 @@ export type MainToWorker =
   | { readonly type: 'watchDetails'; readonly symbol: string | null }
   /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
   | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
+  /** Send this symbol's order book heatmap columns (null = none). */
+  | { readonly type: 'watchHeat'; readonly symbol: string | null }
   /** Stream this symbol's live trades for the tape (null = none). */
   | { readonly type: 'watchTape'; readonly symbol: string | null }
   /** Rank the market's movers about once a minute while on (one weight-40 request each). */
@@ -134,6 +136,19 @@ export type WorkerToMain =
       readonly bidQty: Float64Array;
       readonly askPx: Float64Array;
       readonly askQty: Float64Array;
+    }
+  /** One order book heatmap column (every 500 ms): resting notional per price bucket. */
+  | {
+      readonly type: 'heat';
+      readonly symbol: string;
+      /** On the venue clock. */
+      readonly time: number;
+      /** Bucket height; fixed while the symbol stays open. */
+      readonly step: number;
+      readonly mid: number;
+      /** Bucket floors, ascending; empty buckets left out. */
+      readonly prices: Float64Array;
+      readonly sizes: Float32Array;
     }
   /** Live trades for the tape, oldest first (see TAPE_STRIDE). `reset`: a backlog that replaces what is shown. */
   | { readonly type: 'tape'; readonly symbol: string; readonly rows: Float64Array; readonly reset: boolean }

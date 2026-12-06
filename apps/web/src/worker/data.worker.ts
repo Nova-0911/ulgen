@@ -7,6 +7,8 @@ import type { MainToWorker, WorkerToMain } from '../protocol.ts';
 import { AlertEngine } from './alerts.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
+import { BookHub } from './book-hub.ts';
+import { HeatFeed } from './heat.ts';
 import { SymbolSession } from './session.ts';
 import { fetchArchive } from './archive.ts';
 import { PaperDesk } from './paper.ts';
@@ -248,7 +250,10 @@ function watchMovers(on: boolean): void {
 
 // ---- order book (DOM) and tape --------------------------------------------------------
 
-const book = new BookFeed({ adapter, runtime, logger, post });
+// One live book per symbol, shared by the DOM ladder and the chart heatmap.
+const books = new BookHub({ adapter, runtime, logger });
+const book = new BookFeed({ adapter, runtime, logger, post, hub: books });
+const heat = new HeatFeed({ hub: books, runtime, post });
 
 /** The symbol whose live trades go to the tape (its session forwards them). */
 let tapeSymbol: string | null = null;
@@ -381,6 +386,9 @@ scope.addEventListener('message', (e) => {
       break;
     case 'watchBook':
       book.watch(m.symbol, m.step, m.levels);
+      break;
+    case 'watchHeat':
+      heat.watch(m.symbol);
       break;
     case 'watchTape':
       watchTape(m.symbol);
