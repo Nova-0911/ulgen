@@ -15,6 +15,7 @@ import {
 import { formatPrice, type Trade } from '@ulgen/core';
 import type { Logger } from '@ulgen/exchanges';
 import type { Message } from '../notifier/telegram.ts';
+import { alertCard } from './card/alert-card.ts';
 import { firedMessage } from './telegram-text.ts';
 import { SeriesFeed, type SeriesSources } from './series.ts';
 import type { AlertStore, Delivery } from './store.ts';
@@ -168,9 +169,24 @@ export class AlertService {
       const logId = await store.log({ userId, alertId: alert.id, symbol: alert.symbol, text, price: e.price, delivery });
       if (e.done) await store.setStatus(userId, alert.id, 'triggered', this.now());
       if (delivery === 'pending' && chat && this.deps.notify) {
+        const priceText = formatPrice(e.price, decimals);
+        const card = await alertCard(this.deps.sources, {
+          lang,
+          symbol: alert.symbol,
+          ...(isIndicatorAlert(alert) ? { timeframe: alert.timeframe } : { level: { value: alert.price, text: formatPrice(alert.price, decimals) } }),
+          condition: isIndicatorAlert(alert) ? alert.rule.condition : alert.condition,
+          price: e.price,
+          priceText,
+          time: e.time,
+          sentence: text,
+        }).catch((err: unknown) => {
+          logger.warn(`alerts: no card for ${alert.symbol} (${(err as Error).message})`);
+          return undefined;
+        });
         this.deps.notify({
           chatId: chat,
-          ...firedMessage({ lang, symbol: alert.symbol, sentence: text, price: formatPrice(e.price, decimals), time: e.time, note: alert.message, origin: this.deps.publicOrigin }),
+          ...firedMessage({ lang, symbol: alert.symbol, sentence: text, price: priceText, time: e.time, note: alert.message, origin: this.deps.publicOrigin, card: Boolean(card) }),
+          ...(card ? { photo: card } : {}),
           done: (result) => {
             void store.setDelivery(logId, result);
             if (result === 'blocked') void store.markBlocked(userId);

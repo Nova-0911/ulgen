@@ -56,6 +56,7 @@ describe.skipIf(!url)('server alerts (database)', () => {
         klines: async () => [10, 10, 10, 9].map((c, i) => ({ time: KLINE_START + i * 60_000, open: c, high: c, low: c, close: c, volume: 1, buyVolume: 1, sellVolume: 0, trades: 1 })),
         bars1s: async () => [],
       },
+      publicOrigin: ORIGIN,
       notify: (m) => {
         sent.push(m);
         m.done?.('sent');
@@ -122,7 +123,10 @@ describe.skipIf(!url)('server alerts (database)', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.chatId).toBe('424242');
     expect(sent[0]!.html).toBe(true);
-    expect(sent[0]!.text).toMatch(/^🔔 <b>ETHUSDT crossed up 2,000\.0<\/b>\n\nPrice {2}<code>2,001\.5<\/code>\nTime {2}\d\d:\d\d:\d\d UTC\n\n<blockquote>take profit<\/blockquote>$/);
+    // The card carries price and time; the caption is the event and the note.
+    expect(sent[0]!.text).toBe('<b>ETHUSDT crossed up 2,000.0</b>\n<blockquote>take profit</blockquote>');
+    expect([...sent[0]!.photo!.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    expect(sent[0]!.buttons?.map((b) => b.url)).toEqual([`${ORIGIN}/chart/?symbol=ETHUSDT`, `${ORIGIN}/chart/?symbol=ETHUSDT&open=alerts`]);
 
     await vi.waitFor(async () => {
       const b1 = (await call('GET', '/api/alerts')).json().alerts.find((a: PriceAlert) => a.id === 'b1');
@@ -152,7 +156,8 @@ describe.skipIf(!url)('server alerts (database)', () => {
     const before = sent.length;
     service.onTrade('SOLUSDT', trade(20, Date.now()));
     await vi.waitFor(() => expect(sent.length).toBe(before + 1));
-    expect(sent.at(-1)!.text).toMatch(/^🔔 <b>SOLUSDT 1m Price crossed up SMA\(3\)<\/b>\n\nPrice {2}<code>20\.0<\/code>\n/);
+    expect(sent.at(-1)!.text).toBe('<b>SOLUSDT 1m Price crossed up SMA(3)</b>');
+    expect(sent.at(-1)!.photo).toBeDefined();
     await vi.waitFor(async () => {
       const a = (await call('GET', '/api/alerts')).json().alerts.find((x: { id: string }) => x.id === 'ind1');
       expect(a.status).toBe('triggered');
@@ -168,7 +173,7 @@ describe.skipIf(!url)('server alerts (database)', () => {
     service.onTrade('ADAUSDT', trade(0.9, now));
     service.onTrade('ADAUSDT', trade(1.1, now + 10));
     await vi.waitFor(() => expect(sent.length).toBe(before + 1));
-    expect(sent.at(-1)!.text).toMatch(/^🔔 <b>ADAUSDT 1\.0 seviyesini yukarı kesti<\/b>\n\nFiyat {2}<code>1\.1<\/code>\nSaat {2}\d\d:\d\d:\d\d TSİ$/);
+    expect(sent.at(-1)!.text).toBe('<b>ADAUSDT 1.0 seviyesini yukarı kesti</b>');
     await call('PUT', '/api/me/lang', { lang: 'en' });
   });
 });

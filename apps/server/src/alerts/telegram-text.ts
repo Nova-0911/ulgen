@@ -4,19 +4,16 @@ import type { AlertLang } from '@ulgen/alerts';
 import type { Message } from '../notifier/telegram.ts';
 
 /**
- * The Telegram message of a fired alert, in Telegram's HTML. The first line is what the
- * phone's notification shows, so it carries the whole event in bold; price and time
- * follow on their own lines, the user's note as a quote, and a button opens the chart on
- * the symbol (only with a public https origin: Telegram refuses other link buttons).
+ * The words of a fired alert's Telegram message, in Telegram's HTML and with no emoji.
+ * With the card (card/card.ts) the picture carries the price, the chart and the time, so
+ * the caption is the event in bold (what the phone's notification shows) and the user's
+ * note as a quote. Without it (the chart could not be fetched) price and time follow as
+ * lines of their own. Two buttons open the chart on the symbol and the alerts panel, only
+ * with a public https origin: Telegram refuses other link buttons.
  *
- *   🔔 BTCUSDT 51,200.0 seviyesini yukarı kesti
- *
- *   Fiyat  51,234.5
- *   Saat   14:32:05 TSİ
- *
+ *   BTCUSDT 51,200.0 seviyesini yukarı kesti
  *   ┃ take profit
- *
- *   [ Grafikte aç ]
+ *   [ Grafikte aç ] [ Alarmları yönet ]
  */
 
 export interface FiredText {
@@ -29,23 +26,33 @@ export interface FiredText {
   /** When it happened (venue time, ms). */
   readonly time: number;
   readonly note?: string | undefined;
-  /** The site's public origin (https://…), for the chart button. */
+  /** The site's public origin (https://…), for the buttons. */
   readonly origin?: string | undefined;
+  /** A card goes with it: the caption leaves price and time to the picture. */
+  readonly card?: boolean;
 }
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const WORDS = {
-  tr: { price: 'Fiyat', time: 'Saat', zone: 'TSİ', chart: 'Grafikte aç', tz: 'Europe/Istanbul' },
-  en: { price: 'Price', time: 'Time', zone: 'UTC', chart: 'Open the chart', tz: 'UTC' },
+  tr: { price: 'Fiyat', time: 'Saat', zone: 'TSİ', chart: 'Grafikte aç', alerts: 'Alarmları yönet', tz: 'Europe/Istanbul' },
+  en: { price: 'Price', time: 'Time', zone: 'UTC', chart: 'Open the chart', alerts: 'Manage alerts', tz: 'UTC' },
 } as const;
 
-export function firedMessage(f: FiredText): Pick<Message, 'text' | 'html' | 'button'> {
+/** "14:32:05 TSİ" in Istanbul for Turkish, "11:32:05 UTC" otherwise. */
+export function clockText(lang: AlertLang, time: number): string {
+  const w = WORDS[lang];
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: w.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(time);
+  return `${clock} ${w.zone}`;
+}
+
+export function firedMessage(f: FiredText): Pick<Message, 'text' | 'html' | 'buttons'> {
   const w = WORDS[f.lang];
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: w.tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(f.time);
-  const lines = [`🔔 <b>${esc(f.sentence)}</b>`, '', `${w.price}  <code>${esc(f.price)}</code>`, `${w.time}  ${clock} ${w.zone}`];
+  const lines = [`<b>${esc(f.sentence)}</b>`];
+  if (!f.card) lines.push(`${w.price}  <code>${esc(f.price)}</code>`, `${w.time}  ${clockText(f.lang, f.time)}`);
   const note = f.note?.trim();
-  if (note) lines.push('', `<blockquote>${esc(note)}</blockquote>`);
-  const button = f.origin?.startsWith('https://') ? { text: w.chart, url: `${f.origin.replace(/\/+$/, '')}/chart/?symbol=${encodeURIComponent(f.symbol)}` } : undefined;
-  return { text: lines.join('\n'), html: true, ...(button ? { button } : {}) };
+  if (note) lines.push(`<blockquote>${esc(note)}</blockquote>`);
+  const base = f.origin?.startsWith('https://') ? `${f.origin.replace(/\/+$/, '')}/chart/?symbol=${encodeURIComponent(f.symbol)}` : undefined;
+  const buttons = base ? [{ text: w.chart, url: base }, { text: w.alerts, url: `${base}&open=alerts` }] : undefined;
+  return { text: lines.join('\n'), html: true, ...(buttons ? { buttons } : {}) };
 }
