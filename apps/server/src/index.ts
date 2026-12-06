@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     },
     store: alertStore,
     ...(notifier ? { notify: (m) => notifier.send(m) } : {}),
+    ...(config.PUBLIC_ORIGIN ? { publicOrigin: config.PUBLIC_ORIGIN } : {}),
     ...(config.DEV_LOGIN && config.DEV_TELEGRAM_CHAT_ID ? { devChatId: config.DEV_TELEGRAM_CHAT_ID } : {}),
     priceDecimals: (s) => collector?.priceDecimals(s),
     onFired: (userId, event) => events.publish(userId, event),

@@ -5,14 +5,14 @@ import { type SendResult, TelegramNotifier } from '../src/notifier/telegram.ts';
 /** A notifier on a fake clock: sleeping just moves the clock. */
 function setup(respond: (chatId: string, n: number) => { status: number; body: unknown }) {
   let now = 1_000_000;
-  const sent: Array<{ chatId: string; at: number; text: string }> = [];
+  const sent: Array<{ chatId: string; at: number; text: string; raw: Record<string, unknown> }> = [];
   let calls = 0;
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
     expect(String(url)).toBe('https://api.telegram.org/botTOKEN/sendMessage');
-    const body = JSON.parse(String(init?.body)) as { chat_id: string; text: string };
+    const body = JSON.parse(String(init?.body)) as { chat_id: string; text: string } & Record<string, unknown>;
     calls++;
     const r = respond(body.chat_id, calls);
-    if (r.status === 200) sent.push({ chatId: body.chat_id, at: now, text: body.text });
+    if (r.status === 200) sent.push({ chatId: body.chat_id, at: now, text: body.text, raw: body });
     return new Response(JSON.stringify(r.body), { status: r.status });
   }) as typeof fetch;
   const n = new TelegramNotifier({
@@ -26,6 +26,16 @@ function setup(respond: (chatId: string, n: number) => { status: number; body: u
 const OK = { status: 200, body: { ok: true } };
 
 describe('telegram notifier', () => {
+  it('sends HTML and a link button only when asked', async () => {
+    const { n, sent } = setup(() => OK);
+    n.send({ chatId: 'a', text: '<b>x</b>', html: true, button: { text: 'Open', url: 'https://ulgen.app/chart/' } });
+    n.send({ chatId: 'b', text: 'plain' });
+    await n.idle();
+    expect(sent[0]!.raw).toMatchObject({ parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Open', url: 'https://ulgen.app/chart/' }]] } });
+    expect(sent[1]!.raw).not.toHaveProperty('parse_mode');
+    expect(sent[1]!.raw).not.toHaveProperty('reply_markup');
+  });
+
   it('sends at most one message a second to the same chat, others in between', async () => {
     const { n, sent } = setup(() => OK);
     const results: SendResult[] = [];

@@ -15,6 +15,7 @@ import {
 import { formatPrice, type Trade } from '@ulgen/core';
 import type { Logger } from '@ulgen/exchanges';
 import type { Message } from '../notifier/telegram.ts';
+import { firedMessage } from './telegram-text.ts';
 import { SeriesFeed, type SeriesSources } from './series.ts';
 import type { AlertStore, Delivery } from './store.ts';
 
@@ -34,6 +35,8 @@ export interface AlertServiceDeps {
   readonly store: AlertStore;
   /** Telegram, if a bot token is configured. */
   readonly notify?: (m: Message) => void;
+  /** The site's public origin, for the message's chart button. */
+  readonly publicOrigin?: string;
   /** Development only: where alerts of accounts without Telegram go. */
   readonly devChatId?: string;
   readonly priceDecimals: (symbol: string) => number | undefined;
@@ -165,13 +168,9 @@ export class AlertService {
       const logId = await store.log({ userId, alertId: alert.id, symbol: alert.symbol, text, price: e.price, delivery });
       if (e.done) await store.setStatus(userId, alert.id, 'triggered', this.now());
       if (delivery === 'pending' && chat && this.deps.notify) {
-        const lines = [`🔔 ${text}`];
-        const note = alert.message?.trim();
-        if (note) lines.push(note);
-        lines.push(`${lang === 'tr' ? 'Fiyat' : 'Price'}: ${formatPrice(e.price, decimals)}`);
         this.deps.notify({
           chatId: chat,
-          text: lines.join('\n'),
+          ...firedMessage({ lang, symbol: alert.symbol, sentence: text, price: formatPrice(e.price, decimals), time: e.time, note: alert.message, origin: this.deps.publicOrigin }),
           done: (result) => {
             void store.setDelivery(logId, result);
             if (result === 'blocked') void store.markBlocked(userId);

@@ -15,6 +15,10 @@ export type SendResult = 'sent' | 'blocked' | 'failed';
 export interface Message {
   readonly chatId: string;
   readonly text: string;
+  /** `text` is Telegram HTML (<b>, <code>, <blockquote>…); its dynamic parts escaped by the caller. */
+  readonly html?: boolean;
+  /** One link button under the message (an https URL; Telegram refuses others). */
+  readonly button?: { readonly text: string; readonly url: string };
   /** Told how it went (once). */
   readonly done?: (result: SendResult) => void;
 }
@@ -115,7 +119,13 @@ export class TelegramNotifier {
       const res = await fetchImpl(`https://api.telegram.org/bot${this.deps.token}/sendMessage`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: job.chatId, text: job.text, link_preview_options: { is_disabled: true } }),
+        body: JSON.stringify({
+          chat_id: job.chatId,
+          text: job.text,
+          link_preview_options: { is_disabled: true },
+          ...(job.html ? { parse_mode: 'HTML' } : {}),
+          ...(job.button ? { reply_markup: { inline_keyboard: [[{ text: job.button.text, url: job.button.url }]] } } : {}),
+        }),
         signal: AbortSignal.timeout(10_000),
       });
       status = res.status;

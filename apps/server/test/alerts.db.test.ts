@@ -121,7 +121,8 @@ describe.skipIf(!url)('server alerts (database)', () => {
     });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.chatId).toBe('424242');
-    expect(sent[0]!.text).toBe('🔔 ETHUSDT crossed up 2,000.0\ntake profit\nPrice: 2,001.5');
+    expect(sent[0]!.html).toBe(true);
+    expect(sent[0]!.text).toMatch(/^🔔 <b>ETHUSDT crossed up 2,000\.0<\/b>\n\nPrice {2}<code>2,001\.5<\/code>\nTime {2}\d\d:\d\d:\d\d UTC\n\n<blockquote>take profit<\/blockquote>$/);
 
     await vi.waitFor(async () => {
       const b1 = (await call('GET', '/api/alerts')).json().alerts.find((a: PriceAlert) => a.id === 'b1');
@@ -151,7 +152,7 @@ describe.skipIf(!url)('server alerts (database)', () => {
     const before = sent.length;
     service.onTrade('SOLUSDT', trade(20, Date.now()));
     await vi.waitFor(() => expect(sent.length).toBe(before + 1));
-    expect(sent.at(-1)!.text).toBe('🔔 SOLUSDT 1m Price crossed up SMA(3)\nPrice: 20.0');
+    expect(sent.at(-1)!.text).toMatch(/^🔔 <b>SOLUSDT 1m Price crossed up SMA\(3\)<\/b>\n\nPrice {2}<code>20\.0<\/code>\n/);
     await vi.waitFor(async () => {
       const a = (await call('GET', '/api/alerts')).json().alerts.find((x: { id: string }) => x.id === 'ind1');
       expect(a.status).toBe('triggered');
@@ -167,7 +168,7 @@ describe.skipIf(!url)('server alerts (database)', () => {
     service.onTrade('ADAUSDT', trade(0.9, now));
     service.onTrade('ADAUSDT', trade(1.1, now + 10));
     await vi.waitFor(() => expect(sent.length).toBe(before + 1));
-    expect(sent.at(-1)!.text).toBe('🔔 ADAUSDT 1.0 seviyesini yukarı kesti\nFiyat: 1.1');
+    expect(sent.at(-1)!.text).toMatch(/^🔔 <b>ADAUSDT 1\.0 seviyesini yukarı kesti<\/b>\n\nFiyat {2}<code>1\.1<\/code>\nSaat {2}\d\d:\d\d:\d\d TSİ$/);
     await call('PUT', '/api/me/lang', { lang: 'en' });
   });
 });
