@@ -13,6 +13,7 @@ import { WATCHLIST_PANEL, chartSymbol, registerWatchlist } from '../panels/watch
 import { MOVERS_PANEL, NEWS_PANEL, registerMarketPanels } from '../panels/market/register.ts';
 import { PAPER_PANEL, registerPaper } from '../paper/register.ts';
 import { registerReplay } from '../replay/register.ts';
+import { registerDerivsIndicators } from '../derivs/indicators.ts';
 import { registerFlowIndicators } from '../flow/indicators.ts';
 import { registerFootprint } from '../footprint/register.ts';
 import { registerScreener } from '../panels/screener/register.ts';
@@ -58,6 +59,7 @@ function registerContributions(): void {
   registerPaper();
   registerReplay();
   registerFlowIndicators();
+  registerDerivsIndicators();
   registerFootprint();
   registerAppMenu('ulgen-logo');
   registerLayoutMenu();
