@@ -11,6 +11,8 @@ export const DEFAULT_WATCHLIST: readonly string[] = [
   'BNBUSDT',
   'XRPUSDT',
   'DOGEUSDT',
+  'QQQUSDT',
+  'SPYUSDT',
   'XAUUSDT',
   'XAGUSDT',
 ];

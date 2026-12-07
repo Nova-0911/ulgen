@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DEFAULT_WATCHLIST } from '@ulgen/core';
+import { symbolKind } from '@ulgen/exchanges';
 import { create } from 'zustand';
-import { idb } from '../../storage/idb.ts';
+import { type KvStore, idb } from '../../storage/idb.ts';
 
 /** The user's watchlist: which symbols, in which order. UI state only; prices never live here. */
 interface WatchlistState {
@@ -37,11 +38,42 @@ export const useWatchlist = create<WatchlistState>()((set, get) => ({
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
 
+/** Marks that a saved list got the index symbols once (2026-12-07: QQQ and SPY joined the defaults). */
+const INDICES_KEY = 'watchlist:indices:v1';
+const INDICES = ['QQQUSDT', 'SPYUSDT'];
+
+/**
+ * A saved list from before the indices joined the defaults gets them once, after its
+ * last crypto symbol. Never again: a user who removes them keeps them removed.
+ */
+export async function restoreWatchlist(kv: KvStore): Promise<{ symbols?: string[]; collapsed?: string[] }> {
+  const [symbols, collapsed, indicesDone] = await Promise.all([kv.get<unknown>(KEY), kv.get<unknown>(COLLAPSED_KEY), kv.get<unknown>(INDICES_KEY)]);
+  const out: { symbols?: string[]; collapsed?: string[] } = {};
+  if (isStrings(collapsed)) out.collapsed = collapsed;
+  if (isStrings(symbols)) {
+    let list = symbols;
+    if (indicesDone !== true) {
+      const missing = INDICES.filter((s) => !list.includes(s));
+      if (missing.length > 0) {
+        let at = 0;
+        list.forEach((s, i) => {
+          if (symbolKind(s) === 'crypto') at = i + 1;
+        });
+        list = [...list.slice(0, at), ...missing, ...list.slice(at)];
+        await kv.set(KEY, list);
+      }
+    }
+    out.symbols = list;
+  }
+  if (indicesDone !== true) await kv.set(INDICES_KEY, true);
+  return out;
+}
+
 // Restore once, then persist every change.
 let restored = false;
-void Promise.all([idb.get<unknown>(KEY), idb.get<unknown>(COLLAPSED_KEY)]).then(([symbols, collapsed]) => {
-  if (isStrings(symbols)) useWatchlist.setState({ symbols });
-  if (isStrings(collapsed)) useWatchlist.setState({ collapsed });
+void restoreWatchlist(idb).then(({ symbols, collapsed }) => {
+  if (symbols) useWatchlist.setState({ symbols });
+  if (collapsed) useWatchlist.setState({ collapsed });
   restored = true;
 });
 useWatchlist.subscribe((state, prev) => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Bar, Timeframe } from '@ulgen/core';
-import type { SymbolMeta } from '@ulgen/exchanges';
+import { INDEX_ETFS, type SymbolMeta } from '@ulgen/exchanges';
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import type { FrameBatcher } from '../feed/frame-batcher.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
@@ -55,7 +55,7 @@ export class WorkerProvider implements DataProvider {
    */
   async listSymbols(): Promise<SymbolDescriptor[]> {
     const map = await this.symbolMap();
-    return [...map.values()].map((m) => ({ ticker: m.symbol, type: m.kind, description: describe(m) }));
+    return [...map.values()].map((m) => ({ ticker: m.symbol, type: velaType(m.kind), description: describe(m) }));
   }
 
   /** Coin logos from our own origin (see coin-icons.plugin.ts); undefined ⇒ initials. */
@@ -71,7 +71,7 @@ export class WorkerProvider implements DataProvider {
     return {
       ticker,
       description: meta ? describe(meta) : `${ticker} perpetual`,
-      type: meta?.kind ?? 'crypto',
+      type: velaType(meta?.kind ?? 'crypto'),
       timezone: 'Etc/UTC',
       session: '24x7',
       timeframes: { finest: '1S', default: toVelaTimeframe(savedTimeframe()) },
@@ -132,9 +132,16 @@ export class WorkerProvider implements DataProvider {
   }
 }
 
+/** The type Vela's symbol search files a symbol under (its tabs: stock, etf, crypto, commodity). Our index ETFs are ETFs. */
+function velaType(kind: SymbolMeta['kind']): string {
+  return kind === 'index' ? 'etf' : kind;
+}
+
 function describe(m: SymbolMeta): string {
   const pair = `${assetName(m.base)} / ${assetName(m.quote)} perpetual`;
-  return m.kind === 'commodity' ? `${pair} (TradFi)` : pair;
+  if (m.kind === 'crypto') return pair;
+  const index = INDEX_ETFS[m.base];
+  return index !== undefined ? `${index} · ${pair} (TradFi)` : `${pair} (TradFi)`;
 }
 
 function parseTf(timeframe: string): Timeframe {

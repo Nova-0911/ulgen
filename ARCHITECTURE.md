@@ -202,7 +202,7 @@ Rate limits: 2400 request weight per minute per IP (`/aggTrades` costs 20). Afte
 
 
 
-Symbols in scope for Phase 0/1: crypto perps plus `XAUUSDT` and `XAGUSDT` (gold and silver TradFi perps; same streams, no extra work).
+Symbols in scope: crypto perps plus Binance's TradFi perpetuals (`contractType: TRADIFI_PERPETUAL`) on stocks (US, Hong Kong, Korea, Taiwan, China), index ETFs and commodities (metals, oil, gas); same streams, no extra work. Pre-IPO (`PREMARKET`) and FX contracts are left out. Binance lists no index itself, so the ETFs that track one (`QQQ` Nasdaq 100, `SPY` S&P 500, `IWM` Russell 2000, `INDEX_ETFS` in the adapter) are shown as indices and in the watchlist's Indices section. They trade around the clock.
 
 
 

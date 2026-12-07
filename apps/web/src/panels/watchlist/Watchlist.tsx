@@ -11,9 +11,13 @@ import { t } from '../../i18n/t.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 
 type Kind = SymbolMeta['kind'];
-const SECTION_ORDER: readonly Kind[] = ['crypto', 'commodity'];
-/** Section headings. Commodities are gold and silver only for now (see the adapter's TRADFI). */
-const SECTION_LABEL = { crypto: M.sectionCrypto, commodity: M.sectionMetals } as const satisfies Record<Kind, unknown>;
+const SECTION_ORDER: readonly Kind[] = ['crypto', 'index', 'stock', 'commodity'];
+const SECTION_LABEL = {
+  crypto: M.sectionCrypto,
+  index: M.sectionIndices,
+  stock: M.sectionStocks,
+  commodity: M.sectionCommodities,
+} as const satisfies Record<Kind, unknown>;
 
 interface Cells {
   readonly last: HTMLSpanElement;
@@ -86,7 +90,12 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   );
 
   const listed = useMemo(() => new Set(list), [list]);
-  const sections = useMemo(() => groupSections(list, symbolKind, SECTION_ORDER), [list]);
+  // The list knows each symbol's class (a stock from its underlying); before it loads,
+  // the ticker alone gives a first guess. `all` changes when the list arrives.
+  const sections = useMemo(
+    () => groupSections(list, (s) => meta.current.get(s)?.kind ?? symbolKind(s), SECTION_ORDER),
+    [list, all],
+  );
   const matches = useMemo(() => matchSymbols(query, all, 8, listed), [query, all, listed]);
   const commit = (symbol: string | undefined): void => {
     if (!symbol) return;

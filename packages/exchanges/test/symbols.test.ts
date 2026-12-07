@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { exchangeInfoSchema } from '../src/binance/schemas.ts';
-import { BinanceFuturesAdapter, parseSymbols, significantDecimals } from '../src/index.ts';
+import { BinanceFuturesAdapter, parseSymbols, significantDecimals, symbolKind } from '../src/index.ts';
 import { FakeRuntime, fakeHttp, fakeSockets } from './fakes.ts';
 
 /** Shapes copied from a real GET /fapi/v1/exchangeInfo (2026-12-03), trimmed. */
@@ -35,6 +35,10 @@ const INFO = {
     sym('XAUUSDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'COMMODITY', underlyingSubType: ['TradFi'] }),
     sym('CLUSDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'COMMODITY' }),
     sym('AAPLUSDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'EQUITY' }),
+    sym('QQQUSDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'EQUITY' }),
+    sym('HK0700USDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'HK_EQUITY' }),
+    sym('OPENAIUSDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'PREMARKET', underlyingSubType: ['Pre-IPO', 'TradFi'] }),
+    sym('USDBRLUSDT', { contractType: 'TRADIFI_PERPETUAL', underlyingType: 'FX' }),
     sym('BTCUSDT_270326', { contractType: 'CURRENT_QUARTER' }),
     sym('OLDUSDT', { status: 'SETTLING' }),
     sym('NEWUSDT', { status: 'PENDING_TRADING' }),
@@ -45,9 +49,12 @@ const INFO = {
 };
 
 describe('parseSymbols', () => {
-  it('keeps trading crypto perps plus gold and silver, ranked by 24h quote volume', () => {
-    const list = parseSymbols(exchangeInfoSchema.parse(INFO), new Map([['ETHUSDT', 9e9], ['BTCUSDT', 5e10], ['XAUUSDT', 1e8]]));
-    expect(list.map((s) => s.symbol)).toEqual(['BTCUSDT', 'ETHUSDT', 'XAUUSDT', 'BTCDOMUSDT', 'BTCUSDC']);
+  it('keeps trading crypto perps and TradFi stocks, indices and commodities, ranked by 24h quote volume', () => {
+    const list = parseSymbols(exchangeInfoSchema.parse(INFO), new Map([['ETHUSDT', 9e9], ['BTCUSDT', 5e10], ['XAUUSDT', 1e8], ['QQQUSDT', 5e8]]));
+    expect(list.map((s) => s.symbol)).toEqual(['BTCUSDT', 'ETHUSDT', 'QQQUSDT', 'XAUUSDT', 'AAPLUSDT', 'BTCDOMUSDT', 'BTCUSDC', 'CLUSDT', 'HK0700USDT']);
+    const kind = (sym: string) => list.find((s) => s.symbol === sym)?.kind;
+    expect([kind('QQQUSDT'), kind('AAPLUSDT'), kind('HK0700USDT'), kind('CLUSDT')]).toEqual(['index', 'stock', 'stock', 'commodity']);
+    // pre-IPO and FX contracts stay out
     expect(list[0]).toEqual({
       symbol: 'BTCUSDT',
       base: 'BTC',
@@ -60,6 +67,10 @@ describe('parseSymbols', () => {
     });
     expect(list.find((s) => s.symbol === 'XAUUSDT')?.kind).toBe('commodity');
     expect(list.find((s) => s.symbol === 'ETHUSDT')?.priceDecimals).toBe(2);
+  });
+
+  it('guesses a kind from the ticker alone before the list loads', () => {
+    expect(['BTCUSDT', 'XAUUSDT', 'CLUSDT', 'QQQUSDT', 'SPYUSDT', 'AAPLUSDT'].map(symbolKind)).toEqual(['crypto', 'commodity', 'commodity', 'index', 'index', 'crypto']);
   });
 
   it('counts only significant decimals of a step', () => {
@@ -75,7 +86,7 @@ describe('BinanceFuturesAdapter.listSymbols', () => {
     });
     const adapter = new BinanceFuturesAdapter({ http, socket: fakeSockets().factory, runtime: new FakeRuntime() });
     const list = await adapter.listSymbols();
-    expect(list.map((s) => s.symbol)).toEqual(['BTCDOMUSDT', 'BTCUSDC', 'BTCUSDT', 'ETHUSDT', 'XAUUSDT']);
+    expect(list.map((s) => s.symbol)).toEqual(['AAPLUSDT', 'BTCDOMUSDT', 'BTCUSDC', 'BTCUSDT', 'CLUSDT', 'ETHUSDT', 'HK0700USDT', 'QQQUSDT', 'XAUUSDT']);
     expect(calls.map((c) => c.split('?')[0])).toEqual([
       'https://fapi.binance.com/fapi/v1/exchangeInfo',
       'https://fapi.binance.com/fapi/v1/ticker/24hr',

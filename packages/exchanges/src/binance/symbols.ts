@@ -4,14 +4,38 @@ import type { SymbolMeta } from '../adapter.ts';
 import type { ExchangeInfo } from './schemas.ts';
 
 /**
- * TradFi perpetuals we carry besides crypto (ARCHITECTURE.md: gold and silver). The other
- * TradFi contracts (equities, oil, FX…) are out of scope for now.
+ * ETFs that stand for an index, shown as indices: Binance lists no index itself, and
+ * these perps track one (QQQ the Nasdaq-100). Keyed by base asset.
  */
-const TRADFI = new Set(['XAUUSDT', 'XAGUSDT']);
+export const INDEX_ETFS: Readonly<Record<string, string>> = {
+  QQQ: 'Nasdaq 100',
+  SPY: 'S&P 500',
+  IWM: 'Russell 2000',
+};
 
-/** A ticker's asset class, known from the ticker alone (no symbol list needed). */
+/** Binance's TradFi commodity perps (metals, oil, gas), for the ticker-only guess below. */
+const COMMODITIES = new Set(['XAUUSDT', 'XAGUSDT', 'XPTUSDT', 'XPDUSDT', 'COPPERUSDT', 'CLUSDT', 'BZUSDT', 'NATGASUSDT']);
+
+/**
+ * A ticker's asset class from the ticker alone, before the symbol list has loaded: known
+ * commodities and index ETFs, else crypto. A stock reads as crypto until the list (which
+ * knows from `underlyingType`) is in.
+ */
 export function symbolKind(symbol: string): SymbolMeta['kind'] {
-  return TRADFI.has(symbol) ? 'commodity' : 'crypto';
+  if (COMMODITIES.has(symbol)) return 'commodity';
+  if (symbol.endsWith('USDT') && INDEX_ETFS[symbol.slice(0, -4)] !== undefined) return 'index';
+  return 'crypto';
+}
+
+/**
+ * The asset class of a TradFi perpetual from its `underlyingType`, or undefined for
+ * one out of scope: pre-IPO contracts (no listed share behind them) and FX (a single
+ * Brazilian real contract).
+ */
+function tradfiKind(underlyingType: string, base: string): SymbolMeta['kind'] | undefined {
+  if (underlyingType === 'COMMODITY') return 'commodity';
+  if (underlyingType === 'EQUITY' || underlyingType.endsWith('_EQUITY')) return INDEX_ETFS[base] !== undefined ? 'index' : 'stock';
+  return undefined;
 }
 
 /** Crypto underlyings: single coins and Binance's crypto index perps. */
@@ -32,17 +56,18 @@ export function significantDecimals(step: string): number {
 }
 
 /**
- * The symbols in scope, most traded first: trading crypto perpetuals plus the TradFi
- * contracts in {@link TRADFI}. Quarterly futures, settling or pre-launch contracts are
- * left out. `quoteVolume` ranks the list (missing ⇒ last).
+ * The symbols in scope, most traded first: trading crypto perpetuals plus Binance's
+ * TradFi perpetuals on stocks, index ETFs and commodities. Quarterly futures, settling
+ * or pre-launch contracts, pre-IPO and FX are left out. `quoteVolume` ranks the list
+ * (missing ⇒ last).
  */
 export function parseSymbols(info: ExchangeInfo, quoteVolume: ReadonlyMap<string, number> = new Map()): SymbolMeta[] {
   const out: SymbolMeta[] = [];
   for (const s of info.symbols) {
     if (s.status !== 'TRADING' || !PLAIN_TICKER.test(s.symbol)) continue;
     const crypto = s.contractType === 'PERPETUAL' && CRYPTO_UNDERLYING.has(s.underlyingType);
-    const tradfi = TRADFI.has(s.symbol);
-    if (!crypto && !tradfi) continue;
+    const kind = crypto ? 'crypto' : s.contractType === 'TRADIFI_PERPETUAL' ? tradfiKind(s.underlyingType, s.baseAsset) : undefined;
+    if (kind === undefined) continue;
     const tick = s.filters.find((f) => f.filterType === 'PRICE_FILTER')?.tickSize;
     const step = s.filters.find((f) => f.filterType === 'LOT_SIZE')?.stepSize;
     if (tick === undefined || step === undefined || Number(tick) <= 0 || Number(step) <= 0) continue;
@@ -50,7 +75,7 @@ export function parseSymbols(info: ExchangeInfo, quoteVolume: ReadonlyMap<string
       symbol: s.symbol,
       base: s.baseAsset,
       quote: s.quoteAsset,
-      kind: symbolKind(s.symbol),
+      kind,
       tickSize: Number(tick),
       stepSize: Number(step),
       priceDecimals: significantDecimals(tick),
