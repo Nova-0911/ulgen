@@ -6,6 +6,8 @@ FROM node:22-alpine AS build
 WORKDIR /repo
 RUN corepack enable 2>/dev/null || npm i -g pnpm@10
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+# The lockfile names patched dependencies: their patch files must be there for a frozen install.
+COPY patches ./patches
 COPY packages ./packages
 COPY apps/server ./apps/server
 RUN npx pnpm@10 install --frozen-lockfile --filter @ulgen/server... \
