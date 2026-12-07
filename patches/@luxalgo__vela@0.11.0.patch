@@ -1,0 +1,18 @@
+diff --git a/dist/chunk-TE7NAILP.js b/dist/chunk-TE7NAILP.js
+index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..b72ac75c8a5a3eff7e3bc67243785fbac1b87c85 100644
+--- a/dist/chunk-TE7NAILP.js
++++ b/dist/chunk-TE7NAILP.js
+@@ -19689,6 +19689,13 @@ var UserDrawingController = class {
+     this.render();
+   }
+   onResize() {
++    // Ulgen patch: a phone keyboard resizes the chart. Closing the settings popup here
++    // took away the field being typed in, so the keyboard fell straight back down.
++    const focused = typeof document !== "undefined" ? document.activeElement : null;
++    if (focused && (this.popup.panel?.contains(focused) || this.popup.el?.contains(focused))) {
++      this.render();
++      return;
++    }
+     this.finishTextEditor(true);
+     this.popup.close();
+     this.render();

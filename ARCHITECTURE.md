@@ -66,6 +66,8 @@ The value proposition, in priority order:
 
 | Shell | `VelaWorkspace` (decided in Phase 1). Vela draws the chart chrome: topbar, drawing toolbar, indicator picker, object tree, data window, bottom bar, keyboard, persistence, multi-chart. React draws only our side panels (`registerSidePanel`), the bottom Pine editor and our dialogs. Identity comes from our theme (`createTheme`), logo and icons (`registerIcon`); Vela's tool icons are replaced gradually by Phase 3. Vela's side-panel dock is exclusive (one panel at a time), so the DOM and the tape share one panel. |
 
+| Vela patch | `patches/@luxalgo__vela@0.11.0.patch` (pnpm `patchedDependencies`), ESM build only: the drawing settings popup stays open on a chart resize while one of its fields has focus (a phone keyboard resizes the chart, and closing it dropped the keyboard). Re-check it, or drop it, on every Vela update. |
+
 | Pine runtime | PineTS (`pinets`) via `@luxalgo/vela-pinets`, worker mode |
 
 | Backend (Phase 2) | Node.js LTS, Fastify, `ws`, PostgreSQL 16 + TimescaleDB, Docker Compose, Caddy |
