@@ -386,7 +386,6 @@ export const M = {
   menuNews: msg('ulgen.menu.news', 'News'),
   menuLearn: msg('ulgen.menu.learn', 'Learn'),
   paperTitle: msg('ulgen.paper.title', 'Paper trading'),
-  paperBanner: msg('ulgen.paper.banner', 'Practice with virtual money. No real orders are sent; fills follow live Binance trades while the app is open.'),
   paperBalance: msg('ulgen.paper.balance', 'Balance'),
   paperEquity: msg('ulgen.paper.equity', 'Equity'),
   paperUnrealized: msg('ulgen.paper.unrealized', 'Unrealized P&L'),

@@ -379,7 +379,6 @@ export const TR: Readonly<Record<string, string>> = {
   'ulgen.menu.news': 'Haberler',
   'ulgen.menu.learn': 'Eğitim',
   'ulgen.paper.title': 'Paper trading',
-  'ulgen.paper.banner': 'Sanal parayla alıştırma. Gerçek emir gönderilmez; emirler uygulama açıkken canlı Binance işlemlerine göre gerçekleşir.',
   'ulgen.paper.balance': 'Bakiye',
   'ulgen.paper.equity': 'Özsermaye',
   'ulgen.paper.unrealized': 'Gerçekleşmemiş K/Z',
