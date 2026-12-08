@@ -3,14 +3,10 @@
 import { OrderBook } from '@ulgen/core';
 import type { BookHandlers, HttpGet, LiveBook, Logger, Runtime, SocketFactory } from '@ulgen/exchanges';
 import type { AggregateBooks, BookVenue } from '@ulgen/exchanges/books';
+import { AGGREGATE_PREFIX } from '../feed/book-key.ts';
 import { type BookLease, BookHub } from './book-hub.ts';
 
-/** Books by key: `BTCUSDT` is Binance's, `ALL:BTCUSDT` the aggregated one (Binance + Bybit + OKX). */
-export const AGGREGATE_PREFIX = 'ALL:';
-
-export type BookSourceId = 'binance' | 'all';
-
-export const bookKey = (symbol: string, source: BookSourceId): string => (source === 'all' ? AGGREGATE_PREFIX : '') + symbol.toUpperCase();
+export { AGGREGATE_PREFIX, bookKey, type BookSourceId } from '../feed/book-key.ts';
 
 /** What a book reader holds: Binance's hub, or this router over both. */
 export interface BookSource {

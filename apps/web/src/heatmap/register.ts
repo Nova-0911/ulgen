@@ -4,6 +4,7 @@ import type { InputValue } from '@luxalgo/vela';
 import { type HeatmapPalette, type HeatmapView, defineHeatmap } from '@luxalgo/vela/plugin';
 import { chartSymbol } from '../derivs/model.ts';
 import { client } from '../feed/boot.ts';
+import { bookKey } from '../feed/book-key.ts';
 import type { HeatHistory, HeatMessage } from '../feed/worker-client.ts';
 import { M } from '../i18n/messages.ts';
 import { HEAT_INTERVAL_MS } from '../worker/heat.ts';
@@ -69,7 +70,7 @@ function want(symbol: string, delta: 1 | -1): void {
 
 /**
  * The order book heatmap: resting liquidity per price level behind the candles, from the
- * Binance book the Data Worker keeps (shared with the DOM). It fills from when the chart
+ * book the Data Worker keeps (shared with the DOM): Binance's, or Binance + Bybit + OKX. It fills from when the chart
  * shows it; the worker sends a column every 500 ms, straight into the grid (never
  * through React state).
  */
@@ -81,6 +82,14 @@ export function registerBookHeatmap(): void {
     pane: 'price',
     placement: 'behind',
     inputs: [
+      {
+        key: 'source',
+        title: 'Exchange',
+        type: 'string',
+        defval: 'binance',
+        options: ['binance', 'all'],
+        display: { title: M.bookSource, options: { binance: 'Binance', all: M.bookSourceAll } },
+      },
       {
         key: 'palette',
         title: 'Colors',
@@ -98,6 +107,10 @@ export function registerBookHeatmap(): void {
     source(ctx) {
       const symbol = chartSymbol(ctx.symbol);
       if (!symbol) return;
+      // The book key: Binance's, or the one summed over Binance, Bybit and OKX. Each has its
+      // own columns and stored history.
+      const keyOf = (): string => bookKey(symbol, ctx.inputs['source'] === 'all' ? 'all' : 'binance');
+      let key = keyOf();
       let step = Number.NaN;
       let off: (() => void) | undefined;
       let stopped = false;
@@ -107,7 +120,7 @@ export function registerBookHeatmap(): void {
         ctx.grid.setRows({ step }); // empties the grid: columns are bound to their rows
       };
       const onHeat = (m: HeatMessage): void => {
-        if (m.symbol !== symbol) return;
+        if (m.symbol !== key) return;
         setStep(m.step);
         ctx.grid.add({ time: m.time, prices: m.prices, sizes: m.sizes });
         ctx.setStatus('live');
@@ -115,29 +128,45 @@ export function registerBookHeatmap(): void {
       // What this browser saw of the symbol in the last two hours (also after a reload, and
       // the only thing a bar replay can show). Live columns may already be in: the grid
       // places each by time, so the order does not matter, only the step.
-      void client.heatHistory(symbol).then((h) => {
-        if (stopped || !(h.step > 0) || h.times.length === 0) return;
-        if (Number.isNaN(step)) setStep(h.step);
-        if (h.step !== step) return;
-        ctx.grid.add(historyColumns(h));
-        if (!ctx.live) ctx.setStatus('idle');
-      });
+      const history = (): void => {
+        const asked = key;
+        void client.heatHistory(asked).then((h) => {
+          if (stopped || asked !== key || !(h.step > 0) || h.times.length === 0) return;
+          if (Number.isNaN(step)) setStep(h.step);
+          if (h.step !== step) return;
+          ctx.grid.add(historyColumns(h));
+          if (!ctx.live) ctx.setStatus('idle');
+        });
+      };
+      history();
       const start = (): void => {
         // In a bar replay there is no live book to show.
         if (off || !ctx.live) return;
         off = client.on('heat', onHeat);
-        want(symbol, 1);
+        want(key, 1);
         ctx.setStatus('loading');
       };
       const pause = (): void => {
         if (!off) return;
         off();
         off = undefined;
-        want(symbol, -1);
+        want(key, -1);
       };
       start();
       if (!ctx.live) ctx.setStatus('idle');
       return {
+        onInputs: () => {
+          const next = keyOf();
+          if (next === key) return;
+          // Another book: its own columns from the start.
+          const live = off !== undefined;
+          pause();
+          key = next;
+          step = Number.NaN;
+          ctx.grid.clear();
+          history();
+          if (live) start();
+        },
         suspend: pause,
         resume: start,
         stop: () => {
