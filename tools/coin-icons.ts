@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 /**
@@ -50,6 +51,10 @@ export function coinIcons(from: string): CoinIconsPlugin {
       return Buffer.from(m ? m[1]!.replace(/\\n/g, '\n').replace(/\\'/g, "'") : '');
     });
   }
+  // Our own set last, so it wins: drawn commodity icons and the CoinGecko logos of new
+  // listings neither package has yet (tools/markets/coin-logos.mjs), both kept in the repo.
+  const ours = join(dirname(fileURLToPath(from)), '..', '..', 'tools', 'coin-logos');
+  for (const f of readdirSync(ours)) if (/^[a-z0-9-]+\.svg$/.test(f)) sources.set(f.slice(0, -4), () => readFileSync(join(ours, f)));
   const names = [...sources.keys()].sort();
   let base = '/';
   return {
