@@ -11,6 +11,7 @@ export const ROUTES = {
   learn: { tr: '/egitim/', en: '/en/learn/' },
   login: { tr: '/giris/', en: '/en/login/' },
   about: { tr: '/hakkimizda/', en: '/en/about/' },
+  features: { tr: '/ozellikler/', en: '/en/features/' },
   nova: { tr: '/nova/', en: '/en/nova/' },
   cryptowizard: { tr: '/cryptowizard/', en: '/en/cryptowizard/' },
 } as const;
