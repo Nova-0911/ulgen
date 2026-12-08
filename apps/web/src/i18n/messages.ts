@@ -146,6 +146,8 @@ export const M = {
   layoutSyncLimit: msg('ulgen.layout.sync.limit', 'Too many layouts to sync: delete some.'),
   layoutSyncConflict: msg('ulgen.layout.sync.conflict', '"{name}" was changed on another device too: your version is saved as "{copy}".'),
   layoutConflictCopy: msg('ulgen.layout.sync.conflictCopy', 'conflict copy'),
+  positionLong: msg('ulgen.position.long', 'Long Position'),
+  positionShort: msg('ulgen.position.short', 'Short Position'),
   magnet: msg('ulgen.magnet', 'Magnet'),
   magnetOff: msg('ulgen.magnet.off', 'Magnet off'),
   magnetWeak: msg('ulgen.magnet.weak', 'Weak magnet'),

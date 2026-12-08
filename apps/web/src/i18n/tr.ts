@@ -194,6 +194,8 @@ export const TR: Readonly<Record<string, string>> = {
   'ulgen.ind.cvdResetWeek': 'Her hafta',
   'ulgen.ind.color': 'Renk',
   'ulgen.ind.delta': 'Hacim Deltası',
+  'ulgen.position.long': 'Long pozisyon',
+  'ulgen.position.short': 'Short pozisyon',
   'ulgen.magnet': 'Mıknatıs',
   'ulgen.magnet.off': 'Mıknatıs kapalı',
   'ulgen.magnet.weak': 'Zayıf mıknatıs',
