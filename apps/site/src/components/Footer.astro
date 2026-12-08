@@ -9,6 +9,37 @@ interface Props {
 }
 const { lang } = Astro.props;
 const t = T[lang];
+const tr = lang === 'tr';
+const ext = { target: '_blank', rel: 'noopener' };
+const COLS: { h: string; links: { href: string; label: string; ext?: boolean }[] }[] = [
+  {
+    h: BRAND.name,
+    links: [
+      { href: chartLink(), label: t.navChart },
+      { href: ROUTES.markets[lang], label: t.navMarkets },
+      { href: ROUTES.news[lang], label: t.navNews },
+      { href: ROUTES.learn[lang], label: t.navLearn },
+    ],
+  },
+  {
+    h: tr ? 'Keşfet' : 'Explore',
+    links: [
+      { href: ROUTES.features[lang], label: tr ? 'Özellikler' : 'Features' },
+      { href: BRAND.repository, label: 'GitHub', ext: true },
+      { href: ROUTES.about[lang], label: tr ? 'Hakkımızda' : 'About us' },
+      { href: `${BRAND.repository}/issues`, label: tr ? 'Geri bildirim' : 'Feedback', ext: true },
+    ],
+  },
+  {
+    h: tr ? 'Yasal' : 'Legal',
+    links: [
+      { href: ROUTES.terms[lang], label: tr ? 'Kullanım koşulları' : 'Terms of use' },
+      { href: ROUTES.privacy[lang], label: tr ? 'Gizlilik' : 'Privacy' },
+      { href: ROUTES.cookies[lang], label: tr ? 'Çerezler' : 'Cookies' },
+      { href: ROUTES.risk[lang], label: tr ? 'Risk bildirimi' : 'Risk disclosure' },
+    ],
+  },
+];
 ---
 <footer class="foot">
   <div class="foot-in">
@@ -16,13 +47,14 @@ const t = T[lang];
       <a class="brand" href={ROUTES.home[lang]}><span class="brand-mark"><Logo /></span><span>{BRAND.name}</span></a>
       <p>{t.rights}</p>
     </div>
-    <nav class="foot-nav">
-      <a href={chartLink()}>{t.navChart}</a>
-      <a href={ROUTES.markets[lang]}>{t.navMarkets}</a>
-      <a href={ROUTES.news[lang]}>{t.navNews}</a>
-      <a href={ROUTES.learn[lang]}>{t.navLearn}</a>
-      <a href={ROUTES.about[lang]}>{lang === 'tr' ? 'Hakkımızda' : 'About us'}</a>
-    </nav>
+    <div class="foot-cols">
+      {COLS.map((c) => (
+        <nav class="foot-nav" aria-label={c.h}>
+          <h2>{c.h}</h2>
+          {c.links.map((l) => <a href={l.href} {...(l.ext ? ext : {})}>{l.label}</a>)}
+        </nav>
+      ))}
+    </div>
     <a class="foot-nova" href={NOVA_URL} target="_blank" rel="noopener">
       <small lang="en">Created by</small>
       <span class="nova-mark" role="img" aria-label="Nova"></span>

@@ -12,6 +12,10 @@ export const ROUTES = {
   login: { tr: '/giris/', en: '/en/login/' },
   about: { tr: '/hakkimizda/', en: '/en/about/' },
   features: { tr: '/ozellikler/', en: '/en/features/' },
+  terms: { tr: '/kullanim-kosullari/', en: '/en/terms/' },
+  privacy: { tr: '/gizlilik/', en: '/en/privacy/' },
+  cookies: { tr: '/cerezler/', en: '/en/cookies/' },
+  risk: { tr: '/risk-bildirimi/', en: '/en/risk/' },
   nova: { tr: '/nova/', en: '/en/nova/' },
   cryptowizard: { tr: '/cryptowizard/', en: '/en/cryptowizard/' },
 } as const;
@@ -177,8 +181,8 @@ export const T = {
       learnSub: 'Grafik okumayı adım adım öğren',
       byTeam: 'Ulgen ekibi',
       news: 'Piyasa haberleri',
-      endTitle: 'Grafiğin hazır',
-      endText: 'Kayıt yok, kurulum yok. Aç ve işlemine bak.',
+      endTitle: 'Piyasa seni bekliyor.',
+      endText: 'Takip ettiğin varlıklara, gelişmiş grafiklere ve analiz araçlarına tek noktadan eriş.',
     },
   },
   en: {
@@ -321,8 +325,8 @@ export const T = {
       learnSub: 'Learn to read charts, step by step',
       byTeam: 'by the Ulgen team',
       news: 'Market news',
-      endTitle: 'Your chart is ready',
-      endText: 'No sign-up, no install. Open it and trade your view.',
+      endTitle: 'The market is waiting.',
+      endText: 'The assets you follow, advanced charts and analysis tools, all in one place.',
     },
   },
 } as const;

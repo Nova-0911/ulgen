@@ -1,0 +1,28 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Lang } from '../lib/i18n.ts';
+import { LEGAL, LEGAL_UPDATED, type LegalId } from '../lib/legal.ts';
+
+interface Props {
+  lang: Lang;
+  doc: LegalId;
+}
+const { lang, doc } = Astro.props;
+const d = LEGAL[doc][lang];
+---
+<div class="wrap legal">
+  <header class="page-head">
+    <h1>{d.title}</h1>
+    <p>{d.lead}</p>
+    <small class="legal-date">{LEGAL_UPDATED[lang]}</small>
+  </header>
+  <div class="prose legal-body">
+    {d.sections.map((s, i) => (
+      <section>
+        <h2><span class="about-num">{String(i + 1).padStart(2, '0')}</span>{s.h}</h2>
+        {s.p?.map((p) => <p>{p}</p>)}
+        {s.list && <ul>{s.list.map((li) => <li>{li}</li>)}</ul>}
+      </section>
+    ))}
+  </div>
+</div>

@@ -701,7 +701,9 @@ html[data-theme='dark'] .lchart { --chart-bg: #000000; --chart-grid: #141416; }
 .foot-in { display: flex; flex-wrap: wrap; gap: 40px 96px; width: min(1600px, 100% - 64px); margin: 0 auto; padding: 56px 0 32px; }
 .foot .brand { color: var(--bright); }
 .foot-brand p { margin-top: 14px; color: var(--muted); }
-.foot-nav { display: flex; flex-direction: column; gap: 10px; }
+.foot-cols { display: flex; flex-wrap: wrap; gap: 32px 88px; }
+.foot-nav { display: flex; flex-direction: column; gap: 10px; min-width: 120px; }
+.foot-nav h2 { margin: 0 0 6px; color: var(--bright); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
 .foot-nav a { color: var(--muted); }
 .foot-nav a:hover { color: var(--bright); }
 /* The maker's mark, on the right: drawn in the text colour through a mask, so it suits the
@@ -711,6 +713,7 @@ html[data-theme='dark'] .lchart { --chart-bg: #000000; --chart-grid: #141416; }
 .nova-mark { display: block; width: 232px; aspect-ratio: 900 / 224; background: var(--bright); opacity: .9; -webkit-mask: url(/nova-mark.png) center / contain no-repeat; mask: url(/nova-mark.png) center / contain no-repeat; transition: opacity .2s; }
 .foot-nova:hover .nova-mark { opacity: 1; }
 @media (max-width: 700px) {
+  .foot-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 24px; width: 100%; }
   .foot-nova { margin-left: 0; align-items: flex-start; }
   .nova-mark { width: 180px; }
 }
@@ -868,3 +871,13 @@ html.find-open { overflow: hidden; }
 .toolbar .tabs button { flex: none; white-space: nowrap; }
 .about-hero--split .nova-plate { opacity: .4; object-position: 50% 45%; }
 .about-hero .about-candles { opacity: .45; object-position: 50% 50%; }
+
+/* ── legal pages ───────────────────────────────────── */
+.legal .page-head p { max-width: 760px; }
+.legal-date { display: block; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.legal-body { padding: 16px 0 96px; }
+.legal-body section { padding: 28px 0; border-top: 1px solid var(--border); }
+.legal-body h2 { display: flex; align-items: baseline; gap: 14px; margin: 0 0 12px; color: var(--bright); font-size: 21px; letter-spacing: -.015em; }
+.legal-body p, .legal-body li { font-size: 16px; line-height: 1.7; }
+.legal-body ul { margin: 0 0 12px; padding-left: 20px; }
+.legal-body li { margin: 4px 0; }
