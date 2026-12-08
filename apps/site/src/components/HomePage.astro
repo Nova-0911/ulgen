@@ -61,7 +61,7 @@ const row = (s: string, size = 40) => `
   <h2 class="show-title">{h.showTitle[0]}<br />{h.showTitle[1]}</h2>
   <div class="show-frame">
     <div class="show-screen">
-      <img src="/home/terminal.jpg" width="2400" height="1350" alt="" loading="lazy" decoding="async" />
+      <img src={lang === 'tr' ? '/home/terminal.jpg' : '/home/terminal-en.jpg'} width="2400" height="1350" alt="" loading="lazy" decoding="async" />
       <canvas data-terminal aria-hidden="true"></canvas>
       <svg class="demo-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 1.5v18.2l4.9-4.6 3.3 7.4 3.3-1.5-3.2-7.2h6.8z" fill="#fff" stroke="#0b0c0e" stroke-width="1.4" stroke-linejoin="round" /></svg>
     </div>
