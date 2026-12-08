@@ -168,6 +168,10 @@ In the app: four native indicators (`apps/web/src/derivs/`: open interest, its c
 
 
 
+Liquidation heatmap (`apps/web/src/derivs/liq-heatmap.ts`, model in `packages/core/src/liq-heat.ts`): an ESTIMATE, and the UI says so in its name and readout, since no one outside an exchange sees positions. Growing open interest (summed per venue, gaps skipped) opens positions at the bucket's typical price, half long and half short, over 10×/25×/50×/100× tiers (30/30/25/15 %); each tier's liquidation price (0.5 % maintenance margin) holds that notional until price reaches it; shrinking open interest closes levels in proportion. Window 12 h to 30 d at 1 m to 1 h, recomputed once a minute in the browser; no server change.
+
+
+
 \## Forex (free venues)
 
 
