@@ -7,6 +7,7 @@ describe('symbolFromQuery', () => {
     expect(symbolFromQuery('?symbol=ETHUSDT')).toBe('ETHUSDT');
     expect(symbolFromQuery('?lang=tr&symbol=solusdt')).toBe('SOLUSDT');
     expect(symbolFromQuery('?symbol=binance%3AXAUUSDT')).toBe('XAUUSDT');
+    expect(symbolFromQuery('?symbol=FX%3AEURUSD')).toBe('FX:EURUSD');
   });
   it('ignores missing or malformed values', () => {
     expect(symbolFromQuery('')).toBeNull();

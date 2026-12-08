@@ -25,6 +25,8 @@ const menus = navMenus(lang);
 const crypto = SITE_SYMBOLS.filter((s) => s.kind === 'crypto');
 const metals = SITE_SYMBOLS.filter((s) => s.kind === 'commodity');
 const stocks = SITE_SYMBOLS.filter((s) => s.kind === 'stock');
+const forex = SITE_SYMBOLS.filter((s) => s.kind === 'forex');
+const forexHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#doviz' : '#forex'}`;
 const cards = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSDT', 'XAGUSDT', 'BNBUSDT'];
 const nameOf = (symbol: string) => {
   const s = SITE_SYMBOLS.find((x) => x.symbol === symbol);
@@ -45,6 +47,7 @@ const navItems = (menu: NavMenu) => [...(menu.featured ? [menu.featured] : []), 
 const marketsItems: NavItem[] = [
   { icon: 'grid', title: n.marketsAll, href: ROUTES.markets[lang] },
   { icon: 'grid', title: n.heat, href: `${ROUTES.markets[lang]}#heat` },
+  { icon: 'globe', title: n.forex, href: forexHref },
   { icon: 'building', title: n.stocks, href: `${ROUTES.markets[lang]}${lang === 'tr' ? '#hisseler' : '#stocks'}` },
   { icon: 'news', title: n.marketsNews, href: ROUTES.news[lang] },
 ];
@@ -90,6 +93,7 @@ const keys = lang === 'tr' ? { move: 'gezin', open: 'aç', close: 'kapat', cance
             <p class="menu-label">{n.marketsAssets}</p>
             <a class="mi mega-tab" data-tab="crypto" href={ROUTES.markets[lang]}><span class="mi-ic" set:html={icon('coin', 22)} /><span class="mi-txt"><b>{n.crypto}</b></span><Fragment set:html={chevron} /></a>
             <a class="mi mega-tab" data-tab="metals" href={symbolHref(lang, 'XAUUSDT')}><span class="mi-ic" set:html={icon('gold', 22)} /><span class="mi-txt"><b>{n.metals}</b></span><Fragment set:html={chevron} /></a>
+            <a class="mi mega-tab" data-tab="forex" href={forexHref}><span class="mi-ic" set:html={icon('globe', 22)} /><span class="mi-txt"><b>{n.forex}</b></span><Fragment set:html={chevron} /></a>
             <a class="mi mega-tab" data-tab="stocks" href={`${ROUTES.markets[lang]}${lang === 'tr' ? '#hisseler' : '#stocks'}`}><span class="mi-ic" set:html={icon('building', 22)} /><span class="mi-txt"><b>{n.stocks}</b></span><Fragment set:html={chevron} /></a>
           </div>
           <div class="mega-panel">
@@ -114,6 +118,12 @@ const keys = lang === 'tr' ? { move: 'gezin', open: 'aç', close: 'kapat', cance
               <p class="menu-label">{n.metals}</p>
               <div class="mega-syms">
                 {metals.map((s) => <a class="mega-sym" href={symbolHref(lang, s.symbol)}><Fragment set:html={logoHtml(s.symbol, 22)} /><span>{displayName(s, lang)}</span></a>)}
+              </div>
+            </div>
+            <div data-panel="forex" hidden>
+              <p class="menu-label">{n.forex}</p>
+              <div class="mega-syms">
+                {forex.map((s) => <a class="mega-sym" href={symbolHref(lang, s.symbol)}><Fragment set:html={logoHtml(s.symbol, 22)} /><span>{`${s.symbol.slice(0, 3)}/${s.symbol.slice(3)}`}</span></a>)}
               </div>
             </div>
             <div data-panel="stocks" hidden>

@@ -859,3 +859,8 @@ html.find-open { overflow: hidden; }
   .feat-cmp { font-size: 14px; }
 }
 .about-hero .btn-primary { background: #fff; color: #000; }
+.fx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fx-grid .spark-head .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 1100px) { .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .fx-grid { grid-template-columns: 1fr; } }
+.feat-hero .about-plate { object-position: 50% 40%; opacity: .7; }

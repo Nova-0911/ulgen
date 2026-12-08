@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { FX_PAIRS } from '@ulgen/exchanges/fx/catalog';
 import { chartLink, type Lang, symbolPath } from './i18n.ts';
 
 /** Symbols with their own page (built statically): the most traded coins, the metals and big stocks. */
@@ -7,7 +8,9 @@ export interface SiteSymbol {
   readonly symbol: string;
   readonly base: string;
   readonly name: string;
-  readonly kind: 'crypto' | 'index' | 'commodity' | 'stock';
+  readonly kind: 'crypto' | 'index' | 'commodity' | 'stock' | 'forex';
+  /** The Turkish name, where it is not the English one or in NAME_TR. */
+  readonly nameTr?: string;
   readonly about: Readonly<Record<Lang, string>>;
 }
 
@@ -43,7 +46,7 @@ const index = (symbol: string, name: string, tr: string, en: string): SiteSymbol
   },
 });
 
-export const SITE_SYMBOLS: readonly SiteSymbol[] = [
+const MAIN: readonly SiteSymbol[] = [
   crypto('BTCUSDT', 'Bitcoin', 'Bitcoin, 2009’da ortaya çıkan ilk ve piyasa değeri en büyük kripto paradır. Arzı 21 milyon adetle sınırlıdır.', 'Bitcoin, launched in 2009, is the first and largest cryptocurrency by market value. Its supply is capped at 21 million coins.'),
   crypto('ETHUSDT', 'Ethereum', 'Ethereum, akıllı sözleşmeleri çalıştıran bir blokzincirdir; DeFi ve NFT uygulamalarının çoğu üzerinde çalışır.', 'Ethereum is a blockchain that runs smart contracts; most DeFi and NFT applications live on it.'),
   crypto('SOLUSDT', 'Solana', 'Solana, yüksek işlem hızı ve düşük ücretleriyle bilinen bir blokzincirdir.', 'Solana is a blockchain known for high throughput and low fees.'),
@@ -88,6 +91,52 @@ export const SITE_SYMBOLS: readonly SiteSymbol[] = [
   index('IWMUSDT', 'Russell 2000', 'IWM, ABD’nin 2000 küçük ölçekli şirketinden oluşan Russell 2000 endeksini izleyen borsa yatırım fonudur.', 'IWM is the exchange-traded fund tracking the Russell 2000 index of 2,000 small US companies.'),
 ];
 
+/** Currency names, for the forex pages. */
+export const CURRENCY: Readonly<Record<string, Readonly<Record<Lang, string>>>> = {
+  USD: { tr: 'ABD doları', en: 'US dollar' },
+  EUR: { tr: 'Euro', en: 'Euro' },
+  GBP: { tr: 'İngiliz sterlini', en: 'British pound' },
+  JPY: { tr: 'Japon yeni', en: 'Japanese yen' },
+  CHF: { tr: 'İsviçre frangı', en: 'Swiss franc' },
+  CAD: { tr: 'Kanada doları', en: 'Canadian dollar' },
+  AUD: { tr: 'Avustralya doları', en: 'Australian dollar' },
+  TRY: { tr: 'Türk lirası', en: 'Turkish lira' },
+  BRL: { tr: 'Brezilya reali', en: 'Brazilian real' },
+  MXN: { tr: 'Meksika pesosu', en: 'Mexican peso' },
+  ZAR: { tr: 'Güney Afrika randı', en: 'South African rand' },
+  ARS: { tr: 'Arjantin pesosu', en: 'Argentine peso' },
+  COP: { tr: 'Kolombiya pesosu', en: 'Colombian peso' },
+  IDR: { tr: 'Endonezya rupisi', en: 'Indonesian rupiah' },
+};
+const VENUE_NAME = { kraken: 'Kraken', hyperliquid: 'Hyperliquid', 'binance-spot': 'Binance' } as const;
+
+/** Forex pairs, USD/TRY first: the site is read in Türkiye. Same order as the chart's list otherwise. */
+export const FX_ORDER: readonly string[] = ['USDTRY', ...FX_PAIRS.map((p) => p.symbol).filter((s) => s !== 'USDTRY')];
+
+const FOREX: readonly SiteSymbol[] = FX_ORDER.map((symbol) => {
+  const p = FX_PAIRS.find((x) => x.symbol === symbol)!;
+  const [b, q] = [CURRENCY[p.base]!, CURRENCY[p.quote]!];
+  const venue = VENUE_NAME[p.venue];
+  return {
+    symbol,
+    base: p.base,
+    name: `${b.en} / ${q.en}`,
+    nameTr: `${b.tr} / ${q.tr}`,
+    kind: 'forex',
+    about: p.usdt
+      ? {
+          tr: `${p.base}/${p.quote}, bir ${b.tr} karşılığındaki ${q.tr} miktarını gösterir. Fiyat, Binance’teki USDT/${p.quote} paritesinden gelir; USDT, dolara bire bir bağlı bir stablecoin’dir. Veri tarayıcına doğrudan borsadan akar.`,
+          en: `${p.base}/${p.quote} is the price of one ${b.en} in ${q.en}. The price comes from Binance’s USDT/${p.quote} pair; USDT is a stablecoin pegged one to one to the dollar. Data flows to your browser straight from the exchange.`,
+        }
+      : {
+          tr: `${p.base}/${p.quote}, bir ${b.tr} karşılığındaki ${q.tr} miktarını gösterir. Fiyat ${venue} piyasasındaki işlemlerden gelir ve tarayıcına doğrudan akar.`,
+          en: `${p.base}/${p.quote} is the price of one ${b.en} in ${q.en}. The price comes from trades on ${venue} and flows straight to your browser.`,
+        },
+  };
+});
+
+export const SITE_SYMBOLS: readonly SiteSymbol[] = [...MAIN, ...FOREX];
+
 export const NAME_TR: Readonly<Record<string, string>> = { Gold: 'Altın', Silver: 'Gümüş' };
 
 /** Names for the commodity perps without a page of their own (Binance's ticker is terse). */
@@ -101,7 +150,7 @@ export const COMMODITY_NAMES: Readonly<Record<string, Readonly<Record<Lang, stri
   BZUSDT: { tr: 'Brent petrol', en: 'Brent crude oil' },
   NATGASUSDT: { tr: 'Doğal gaz', en: 'Natural gas' },
 };
-export const displayName = (s: SiteSymbol, lang: Lang): string => (lang === 'tr' ? (NAME_TR[s.name] ?? s.name) : s.name);
+export const displayName = (s: SiteSymbol, lang: Lang): string => (lang === 'tr' ? (s.nameTr ?? NAME_TR[s.name] ?? s.name) : s.name);
 
 /** A symbol's page when it has one, else the symbol in the chart. */
 export const symbolHref = (lang: Lang, symbol: string): string =>
