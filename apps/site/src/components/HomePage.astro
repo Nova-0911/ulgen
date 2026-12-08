@@ -3,7 +3,8 @@
 import { ARTICLES, learnPath } from '../lib/articles.ts';
 import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, ROUTES, T } from '../lib/i18n.ts';
-import { SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
+import { COMMODITY_NAMES, SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
+import { COMMODITIES, INDICES } from '../lib/tradfi.ts';
 import { icon } from '../lib/ui-icons.ts';
 
 interface Props {
@@ -14,10 +15,16 @@ const t = T[lang];
 const h = t.home;
 const site = (s: string) => SITE_SYMBOLS.find((x) => x.symbol === s)!;
 const OTHER_NAMES: Readonly<Record<string, string>> = { PAXGUSDT: 'PAX Gold' };
-const name = (s: string) => OTHER_NAMES[s] ?? displayName(site(s), lang);
+const name = (s: string) => OTHER_NAMES[s] ?? COMMODITY_NAMES[s]?.[lang] ?? displayName(site(s), lang);
 const more = icon('chevronRight', 18);
 const majors = ['ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'XAUUSDT', 'XAGUSDT'];
 const stocks = SITE_SYMBOLS.filter((x) => x.kind === 'stock').map((x) => x.symbol);
+const indices = ['QQQUSDT', 'SPYUSDT', 'IWMUSDT'].filter((s) => s in INDICES);
+// Commodities in the order people look for them: metals, then energy.
+const COMMODITY_ORDER = ['XAUUSDT', 'XAGUSDT', 'XPTUSDT', 'XPDUSDT', 'COPPERUSDT', 'CLUSDT', 'BZUSDT', 'NATGASUSDT'];
+const commodities = [...COMMODITY_ORDER.filter((s) => COMMODITIES.has(s)), ...[...COMMODITIES].filter((s) => !COMMODITY_ORDER.includes(s))];
+const indicesHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#endeksler' : '#indices'}`;
+const commoditiesHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#emtia' : '#commodities'}`;
 const stocksHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#hisseler' : '#stocks'}`;
 const cryptoHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#kripto' : '#crypto'}`;
 const funding = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT'];
@@ -136,6 +143,7 @@ const row = (s: string, size = 40) => `
   <nav class="segs" aria-label={t.navMarkets}>
     <a href="#overview">{h.tabOverview}</a>
     <a href="#crypto">{h.tabCrypto}</a>
+    <a href="#indices">{h.tabIndices}</a>
     <a href="#stocks">{h.tabStocks}</a>
     <a href="#learn">{h.tabLearn}</a>
     <a href="#news" data-news-tab hidden>{h.tabNews}</a>
@@ -177,6 +185,26 @@ const row = (s: string, size = 40) => `
         <a class="more" href={cryptoHref}>{h.seeMovers}<Fragment set:html={more} /></a>
       </div>
     </div>
+  </section>
+
+  <section class="wrap sec" id="indices">
+    <h2 class="h-xl"><a href={indicesHref}>{h.indices}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <p class="h-sub">{h.indicesSub}</p>
+    <h3 class="h-md">{h.usIndices}</h3>
+    <div class="idx-grid">
+      {indices.map((s) => (
+        <a class="tile spark-card idx-card" href={symbolHref(lang, s)} data-spark={s}>
+          <div class="spark-head"><Fragment set:html={logoHtml(s, 22)} /><b>{INDICES[s]}</b><span class="badge">{s}</span></div>
+          <div class="spark-price"><span class="num" data-f="last">–</span><small>USDT</small></div>
+          <span class="num" data-f="chg">–</span>
+          <canvas aria-hidden="true"></canvas>
+          <span class="spark-span">{h.month}</span>
+        </a>
+      ))}
+    </div>
+    <h3 class="h-lg"><a href={commoditiesHref}>{h.commodities}<Fragment set:html={more} /></a></h3>
+    <div class="grid2 idx-commodities"><Fragment set:html={commodities.map((s) => row(s)).join('')} /></div>
+    <a class="more" href={commoditiesHref}>{h.seeCommodities}<Fragment set:html={more} /></a>
   </section>
 
   <section class="wrap sec" id="stocks">

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { iconUrl, logoHtml } from '../lib/icons.ts';
-import { STOCK_LOGOS } from '../lib/stock-logos.ts';
 import { formatCompact, formatLast, formatPct, type Ticker } from '../lib/market.ts';
 import { esc } from './news.ts';
 
@@ -146,7 +145,7 @@ export function createHeatmap(root: HTMLElement, opts: { link: (symbol: string) 
       // As large as the tile allows, and never wider than it.
       const fs = Math.max(9, Math.min(34, m / 4.2, (b.w - 10) / (name.length * 0.68)));
       if (b.w >= 46 && b.h >= 30) {
-        const logo = b.w >= 120 && b.h >= 96 && (iconUrl(t.symbol) || STOCK_LOGOS.has(t.symbol)) ? `<span class="heat-logo">${logoHtml(t.symbol, Math.round(Math.min(40, m / 4)))}</span>` : '';
+        const logo = b.w >= 120 && b.h >= 96 && iconUrl(t.symbol) ? `<span class="heat-logo">${logoHtml(t.symbol, Math.round(Math.min(40, m / 4)))}</span>` : '';
         const price = b.h >= 110 && b.w >= 110 ? `<small data-f="last"></small>` : '';
         a.innerHTML = `${logo}<b style="font-size:${fs}px">${esc(name)}</b><span data-f="pct" style="font-size:${Math.max(10, Math.min(fs * 0.62, 20))}px"></span>${price}`;
       }
