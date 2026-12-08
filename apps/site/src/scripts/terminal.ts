@@ -48,7 +48,13 @@ const ROWS = [
 const ROW = { left: 1809, right: 2302, height: 56 };
 const NAMES: Readonly<Record<string, string>> = { BTCUSDT: 'Bitcoin', ETHUSDT: 'Ethereum', SOLUSDT: 'Solana' };
 const MENU = { x: 955, y: 74, w: 450, row: 58, head: 92 };
-const MENU_ITEMS = ['Üssel hareketli ortalama (EMA)', 'Basit hareketli ortalama (SMA)', 'Bollinger Bantları', 'RSI', 'MACD', 'VWAP'];
+/** The canvas's own words, in the page's language; the picture under it has a copy per language. */
+const TR = document.documentElement.lang === 'tr';
+const MENU_ITEMS = TR
+  ? ['Üssel hareketli ortalama (EMA)', 'Basit hareketli ortalama (SMA)', 'Bollinger Bantları', 'RSI', 'MACD', 'VWAP']
+  : ['Exponential moving average (EMA)', 'Simple moving average (SMA)', 'Bollinger Bands', 'RSI', 'MACD', 'VWAP'];
+const MENU_SEARCH = TR ? 'İndikatör ara' : 'Search indicators';
+const PERP = TR ? 'vadesiz' : 'perpetual';
 
 // The app's own colours (pure black ground, neutral greys, green and red for direction).
 const C = {
@@ -378,7 +384,7 @@ export function startTerminal(): void {
     icon(state.symbol, 1832, 567, 41);
     text(state.symbol, 1884, 588, C.text, 26, 700);
     patch(1828, 613, 400, 34);
-    text(`${NAMES[state.symbol] ?? state.symbol} / TetherUS vadesiz · Binance`, 1832, 630, C.sub, 20.6, 400);
+    text(`${NAMES[state.symbol] ?? state.symbol} / TetherUS ${PERP} · Binance`, 1832, 630, C.sub, 20.6, 400);
     const t = board.get(state.symbol);
     const d = dec(state.symbol);
     if (t) {
@@ -428,7 +434,7 @@ export function startTerminal(): void {
     g.restore();
     round(MENU.x, MENU.y, MENU.w, h, 8, C.menu, C.menuLine);
     round(MENU.x + 16, MENU.y + 16, MENU.w - 32, 54, 6, C.bg, C.menuLine);
-    text('İndikatör ara', MENU.x + 36, MENU.y + 43, C.label, 21);
+    text(MENU_SEARCH, MENU.x + 36, MENU.y + 43, C.label, 21);
     MENU_ITEMS.forEach((item, i) => {
       const iy = MENU.y + MENU.head + i * MENU.row;
       if (i === state.menuHover) round(MENU.x + 8, iy, MENU.w - 16, MENU.row - 4, 4, C.menuHover);
