@@ -24,7 +24,7 @@ export function iconUrl(symbol: string): string | undefined {
   const base = baseAsset(symbol);
   const own = OWN[base];
   if (own) return own;
-  if (isTradfi(symbol)) return undefined;
+  if (STOCKS.has(symbol) || symbol in INDICES) return undefined;
   const name = base.toLowerCase();
   return COIN_ICONS.has(name) ? `${COIN_ICON_BASE}${name}.svg` : undefined;
 }
