@@ -8,6 +8,8 @@ interface Props {
 const { lang } = Astro.props;
 const tr = lang === 'tr';
 
+const LITE_URL = 'https://t.me/NovaCont_Lite_bot';
+
 /** NovaCont is Nova's live escrow product at novacont.tech; this page says what it does. */
 const C = tr
   ? {
@@ -40,6 +42,7 @@ const C = tr
           h: 'NovaCont Lite',
           p: 'NovaCont’un Telegram içindeki uygulaması. TON ağında çalışır: anlaşmayı kurmak, parayı kilitlemek ve onay vermek Telegram’dan çıkmadan yapılır.',
           items: ['Telegram uygulaması', 'TON ağı', 'Yayında'],
+          link: 'Telegram’da aç',
         },
       ],
       feeH: 'Ücret',
@@ -79,6 +82,7 @@ const C = tr
           h: 'NovaCont Lite',
           p: 'NovaCont’s app inside Telegram. It runs on TON: set up the deal, lock the funds and approve without leaving Telegram.',
           items: ['Telegram app', 'TON network', 'Live'],
+          link: 'Open in Telegram',
         },
       ],
       feeH: 'Fee',
@@ -115,6 +119,7 @@ const C = tr
       <div class="about-text">
         <p>{s.p}</p>
         <ul class="about-tags">{s.items.map((it) => <li>{it}</li>)}</ul>
+        {'link' in s && <div class="about-cta"><a class="btn btn-line" href={LITE_URL} target="_blank" rel="noopener">{s.link} ↗</a></div>}
       </div>
     </section>
   ))}
