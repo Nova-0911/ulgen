@@ -18,6 +18,7 @@ export const ROUTES = {
   risk: { tr: '/risk-bildirimi/', en: '/en/risk/' },
   nova: { tr: '/nova/', en: '/en/nova/' },
   cryptowizard: { tr: '/cryptowizard/', en: '/en/cryptowizard/' },
+  novacont: { tr: '/novacont/', en: '/en/novacont/' },
 } as const;
 export type Route = keyof typeof ROUTES;
 

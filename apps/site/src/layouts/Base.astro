@@ -21,7 +21,7 @@ interface Props {
   og?: string;
 }
 const { lang, title, description, route, alternate, over = false } = Astro.props;
-const CARDS = new Set(['markets', 'news', 'learn', 'login', 'about', 'nova', 'cryptowizard']);
+const CARDS = new Set(['markets', 'news', 'learn', 'login', 'about', 'nova', 'cryptowizard', 'novacont']);
 const ogImage = new URL(Astro.props.og ?? `/og/${lang}/${route && CARDS.has(route) ? route : 'home'}.jpg`, Astro.site).href;
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 const full = title === BRAND.name ? title : `${title} · ${BRAND.name}`;

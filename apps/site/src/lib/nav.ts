@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { BRAND } from '@ulgen/core';
-import { chartLink, type Lang, NOVACONT_URL, ROUTES } from './i18n.ts';
+import { chartLink, type Lang, ROUTES } from './i18n.ts';
 import type { IconName } from './ui-icons.ts';
 
 /**
@@ -109,7 +109,7 @@ export function navMenus(lang: Lang): { products: NavMenu; community: NavMenu; m
           label: tr ? 'Ürün ailesi' : 'Product family',
           items: [
             { icon: 'wand', title: 'CryptoWizard', sub: tr ? 'Algoritmik işlem motoru' : 'Algorithmic trading engine', href: ROUTES.cryptowizard[lang] },
-            { icon: 'shield', title: 'NovaCont', sub: tr ? 'Base ve TON üzerinde emanet altyapısı' : 'Escrow rails on Base and TON', href: NOVACONT_URL, external: true },
+            { icon: 'shield', title: 'NovaCont', sub: tr ? 'Base ve TON üzerinde emanet altyapısı' : 'Escrow rails on Base and TON', href: ROUTES.novacont[lang] },
             { icon: 'spark', title: 'Kasım', sub: tr ? 'Yeni ürünümüz' : 'Our new product', soon: true },
           ],
         },
