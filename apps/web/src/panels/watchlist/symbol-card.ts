@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
+import { INDEX_ETFS, type MarkPrice, type OpenInterest, type SymbolMeta, type Ticker } from '@ulgen/exchanges';
 import type { TickerBoard } from '../../feed/tickers.ts';
 import type { WorkerClient } from '../../feed/worker-client.ts';
 import { assetName } from '../../provider/asset-names.ts';
@@ -18,7 +18,7 @@ export interface SymbolCardDeps {
   readonly symbols: () => Promise<ReadonlyMap<string, SymbolMeta>>;
 }
 
-type Field = 'high' | 'low' | 'volume' | 'mark' | 'index' | 'funding' | 'countdown' | 'oi' | 'oiValue';
+type Field = 'high' | 'low' | 'volume' | 'mark' | 'index' | 'indexGap' | 'funding' | 'countdown' | 'oi' | 'oiValue';
 
 /**
  * The details of the chart's symbol under the watchlist: last price and 24h move, the
@@ -41,6 +41,7 @@ export class SymbolCard {
   private metaMap: ReadonlyMap<string, SymbolMeta> = new Map();
   private lastPrice: number | undefined;
   private markPrice: number | undefined;
+  private indexPrice: number | undefined;
   private oi: number | undefined;
   private nextFunding: number | undefined;
   private release: (() => void) | undefined;
@@ -56,13 +57,14 @@ export class SymbolCard {
     this.el.innerHTML =
       '<div class="ulgen-card-head"><span class="ulgen-card-logo"></span><span class="ulgen-card-sym"></span><span class="ulgen-card-badge" data-t="cardPerp"></span></div>' +
       '<div class="ulgen-card-name"></div>' +
+      '<p class="ulgen-card-note" data-t="cardTradfiNote" hidden></p>' +
       '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span></div>' +
       '<dl class="ulgen-card-grid">' +
       row('cardHigh', 'high') +
       row('cardLow', 'low') +
       row('cardVolume', 'volume') +
       row('cardMark', 'mark') +
-      row('cardIndex', 'index') +
+      '<div><dt data-t="cardIndex"></dt><dd><span data-f="index">–</span> <span class="ulgen-card-gap" data-f="indexGap" data-t-title="cardIndexGap"></span></dd></div>' +
       '<div><dt data-t="cardFunding"></dt><dd><span data-f="funding">–</span> <span class="ulgen-card-muted" data-f="countdown"></span></dd></div>' +
       '<div class="ulgen-card-wide"><dt data-t="cardOi"></dt><dd><span data-f="oi">–</span> <span class="ulgen-card-muted" data-f="oiValue"></span></dd></div>' +
       '</dl>' +
@@ -109,8 +111,8 @@ export class SymbolCard {
   setSymbol(symbol: string): void {
     if (symbol === this.symbol) return;
     this.symbol = symbol;
-    this.lastPrice = this.markPrice = this.oi = this.nextFunding = undefined;
-    for (const c of this.cells.values()) c.textContent = c.dataset.f === 'countdown' || c.dataset.f === 'oiValue' ? '' : '–';
+    this.lastPrice = this.markPrice = this.indexPrice = this.oi = this.nextFunding = undefined;
+    for (const c of this.cells.values()) c.textContent = c.dataset.f === 'countdown' || c.dataset.f === 'oiValue' || c.dataset.f === 'indexGap' ? '' : '–';
     this.last.textContent = '–';
     this.chg.textContent = '–';
     delete this.last.dataset.dir;
@@ -171,6 +173,11 @@ export class SymbolCard {
     badge.textContent = t(pair ? M.sectionForex : M.cardPerp);
     if (pair) this.name.textContent = fxDescription(pair);
     else this.name.textContent = m ? t(M.cardName, { base: assetName(m.base), quote: assetName(m.quote) }) : t(M.cardNameUnknown);
+    // A TradFi perpetual is not the exchange's instrument: say so where its price is shown.
+    const index = m ? INDEX_ETFS[m.base] : undefined;
+    if (!pair && index !== undefined) this.name.textContent += ` · ${t(M.cardTracks, { index })}`;
+    const note = this.el.querySelector<HTMLElement>('.ulgen-card-note')!;
+    note.hidden = pair !== undefined || !m || m.kind === 'crypto';
   }
 
   /** The parts that exist only for a Binance perpetual. */
@@ -195,6 +202,26 @@ export class SymbolCard {
     this.set('high', formatPrice(t.high, this.decimals));
     this.set('low', formatPrice(t.low, this.decimals));
     this.set('volume', `${formatCompact(t.quoteVolume)} ${this.meta?.quote ?? ''}`.trim());
+    this.paintGap();
+  }
+
+  /**
+   * How far the last trade is from Binance's index price. On a TradFi perpetual outside the
+   * US session this is where the perp runs off on its own; past 0.5 % it is flagged.
+   */
+  private paintGap(): void {
+    const cell = this.cells.get('indexGap')!;
+    const last = this.lastPrice;
+    const index = this.indexPrice;
+    if (last === undefined || index === undefined || !(index > 0)) {
+      cell.textContent = '';
+      delete cell.dataset.warn;
+      return;
+    }
+    const pct = (last / index - 1) * 100;
+    cell.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+    if (Math.abs(pct) >= 0.5) cell.dataset.warn = '1';
+    else delete cell.dataset.warn;
   }
 
   private paintMark(m: MarkPrice): void {
@@ -202,6 +229,8 @@ export class SymbolCard {
     this.markPrice = m.mark;
     this.set('mark', formatPrice(m.mark, this.decimals));
     this.set('index', formatPrice(m.index, this.decimals));
+    this.indexPrice = m.index;
+    this.paintGap();
     const funding = this.cells.get('funding')!;
     funding.textContent = formatFunding(m.fundingRate);
     funding.dataset.dir = m.fundingRate > 0 ? 'up' : m.fundingRate < 0 ? 'down' : 'flat';

@@ -140,8 +140,10 @@ function velaType(kind: SymbolMeta['kind']): string {
 function describe(m: SymbolMeta): string {
   const pair = `${assetName(m.base)} / ${assetName(m.quote)} perpetual`;
   if (m.kind === 'crypto') return pair;
+  // A Binance TradFi perpetual trades around the clock, off the exchange's hours too: the
+  // name must not pass it off as the index or the listed share.
   const index = INDEX_ETFS[m.base];
-  return index !== undefined ? `${index} · ${pair} (TradFi)` : `${pair} (TradFi)`;
+  return index !== undefined ? `${m.base}, a fund tracking the ${index} · ${pair}, trades 24/7 (TradFi)` : `${pair}, trades 24/7 (TradFi)`;
 }
 
 function parseTf(timeframe: string): Timeframe {

@@ -258,7 +258,7 @@ Rate limits: 2400 request weight per minute per IP (`/aggTrades` costs 20). Afte
 
 
 
-Symbols in scope (forex aside, see "Forex"): crypto perps plus Binance's TradFi perpetuals (`contractType: TRADIFI_PERPETUAL`) on stocks (US, Hong Kong, Korea, Taiwan, China), index ETFs and commodities (metals, oil, gas); same streams, no extra work. Pre-IPO (`PREMARKET`) and FX contracts are left out. Binance lists no index itself, so the ETFs that track one (`QQQ` Nasdaq 100, `SPY` S&P 500, `IWM` Russell 2000, `INDEX_ETFS` in the adapter) are shown as indices and in the watchlist's Indices section. They trade around the clock.
+Symbols in scope (forex aside, see "Forex"): crypto perps plus Binance's TradFi perpetuals (`contractType: TRADIFI_PERPETUAL`) on stocks (US, Hong Kong, Korea, Taiwan, China), index ETFs and commodities (metals, oil, gas); same streams, no extra work. Pre-IPO (`PREMARKET`) and FX contracts are left out. Binance lists no index itself; the perpetuals on the ETFs that track one (`QQQ` Nasdaq 100, `SPY` S&P 500, `IWM` Russell 2000, `INDEX_ETFS` in the adapter) sit in the watchlist's "Index funds" section. Corrected 2026-12-08: they were shown as the indices themselves, and a user read a QQQUSDT high made on a Sunday as a Nasdaq high that TradingView did not have. Every TradFi perpetual trades 24/7, so outside the US session (nights, weekends) its price is Binance's alone and can make highs and lows the exchange never had (QQQUSDT: +2.5 % over Binance's index on 2026-11-29). The UI must say what it is: the name says "fund tracking the …, not the index", the symbol card warns that off-session prices are not exchange prices, and shows the last price's gap to Binance's index price (flagged past 0.5 %).
 
 
 

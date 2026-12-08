@@ -180,7 +180,7 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-card-head { display: flex; align-items: center; gap: 6px; }
 .ulgen-card-sym { font-size: 14px; font-weight: 700; color: var(--vela-fg-bright); }
 .ulgen-card-badge { padding: 0 5px; border: 1px solid var(--vela-border); border-radius: 3px; font-size: 10px; line-height: 16px; color: var(--vela-fg-muted); }
-.ulgen-card-name { margin-top: 2px; color: var(--vela-fg-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ulgen-card-name { margin-top: 2px; color: var(--vela-fg-muted); font-size: 11px; }
 .ulgen-card-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 10px; }
 .ulgen-card-last { font-size: 22px; font-weight: 600; color: var(--vela-fg-bright); }
 .ulgen-card-chg { font-size: 12px; }
@@ -191,6 +191,9 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-card-grid dd { margin: 1px 0 0; color: var(--vela-fg-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ulgen-card-wide { grid-column: 1 / -1; }
 .ulgen-card-muted { color: var(--vela-fg-muted); }
+.ulgen-card-note { margin: 6px 0 0; padding: 6px 8px; border-radius: 4px; font-size: 11px; line-height: 1.4; color: var(--vela-fg); background: color-mix(in srgb, #f59e0b 12%, transparent); border-left: 2px solid #f59e0b; }
+.ulgen-card-gap { color: var(--vela-fg-muted); }
+.ulgen-card-gap[data-warn] { color: #f59e0b; font-weight: 600; }
 .ulgen-card-h { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--vela-fg-bright); }
 /* Performance: one hairline grid, no fills; only the figure carries the direction. */
 .ulgen-card-perf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--vela-border); border-radius: 4px; background: var(--vela-border); }
