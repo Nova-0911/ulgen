@@ -21,15 +21,15 @@ const C = tr
   ? {
       eyebrow: 'Özellikler',
       title: 'Başka yerde ücretli olan, burada ücretsiz.',
-      lead: 'Saniye mumları, emir akışı, tarayıcı, kâğıt işlem ve sunucuda çalışan alarmlar. Hepsi aynı terminalde, kart bilgisi istemeden.',
+      lead: 'Saniye mumları, emir akışı, tarayıcı, Paper Trading ve sunucuda çalışan alarmlar. Hepsi aynı terminalde, kart bilgisi istemeden.',
       open: 'Grafiği aç',
       try: 'Terminalde aç',
       cmpH: 'Karşılaştırma',
-      cmpLead: 'Yaygın grafik platformlarında bu araçlar ya ücretli paketlerde ya da hiç yok.',
-      cmpCols: ['Özellik', 'Ulgen', 'Çoğu platformda'],
+      cmpLead: 'Rakip grafik platformlarında bu araçlar ya ücretli paketlerde ya da hiç yok.',
+      cmpCols: ['Özellik', 'Ulgen', 'Rakip platformlarda'],
       free: 'Ücretsiz',
       endH: 'Hesap açmadan dene',
-      end: 'Grafik, indikatörler, orderflow ve kâğıt işlem hesap olmadan çalışır. Hesap yalnızca Telegram alarmları için gerekir.',
+      end: 'Grafik, indikatörler, orderflow ve Paper Trading hesap olmadan çalışır. Hesap yalnızca Telegram alarmları için gerekir.',
     }
   : {
       eyebrow: 'Features',
@@ -38,8 +38,8 @@ const C = tr
       open: 'Open the chart',
       try: 'Open in the terminal',
       cmpH: 'Comparison',
-      cmpLead: 'On the common charting platforms these tools sit behind paid plans, or are missing.',
-      cmpCols: ['Feature', 'Ulgen', 'On most platforms'],
+      cmpLead: 'On rival charting platforms these tools sit behind paid plans, or are missing.',
+      cmpCols: ['Feature', 'Ulgen', 'On rival platforms'],
       free: 'Free',
       endH: 'Try it without an account',
       end: 'Charts, indicators, order flow and paper trading work without an account. You only need one for Telegram alerts.',
@@ -50,7 +50,7 @@ const F: Feature[] = tr
       { id: 'chart', img: 'chart', h: 'Saniye mumları', p: 'Grafik 1 saniyelik mumlardan başlar. Veri doğrudan borsadan gelir, grafik bir saniyeden kısa sürede açılır.', points: ['1 saniyeden 1 aya zaman dilimleri', 'Onlarca indikatör ve çizim aracı', 'Pine Script ile kendi indikatörünü yaz'], href: chartLink() },
       { id: 'orderflow', img: 'orderflow', h: 'Orderflow', p: 'Emir defteri ve gerçekleşen işlemler grafiğin yanında, canlı. Alıcı ile satıcı baskısı bir bakışta.', points: ['Derinlikli emir defteri', 'İşlem akışı (time & sales)', 'Alış ve satış baskısı'], href: chartLink(undefined, 'orderflow') },
       { id: 'screener', img: 'screener', h: 'Tarayıcı', p: 'Bütün vadeli piyasayı RSI, fonlama oranı, hacim ve teknik görünüme göre süz. Sonuçlar canlı güncellenir.', points: ['500’den fazla kontrat', 'RSI, fonlama, hacim, değişim', 'Bir tıkla grafiğe geç'], href: chartLink(undefined, 'screener') },
-      { id: 'paper', img: 'paper', h: 'Kâğıt işlem', p: 'Sanal bakiyeyle, gerçek fiyatlar üzerinde kaldıraçlı al-sat. Piyasa, limit ve stop emirleri; kâr al ve zarar durdur.', points: ['10.000 USDT sanal bakiye', 'Kaldıraç ve yalnızca azalt', 'Pozisyon, emir ve geçmiş'], href: chartLink(undefined, 'paper') },
+      { id: 'paper', img: 'paper', h: 'Paper Trading', p: 'Sanal bakiyeyle, gerçek fiyatlar üzerinde kaldıraçlı al-sat. Piyasa, limit ve stop emirleri; kâr al ve zarar durdur.', points: ['10.000 USDT sanal bakiye', 'Kaldıraç ve yalnızca azalt', 'Pozisyon, emir ve geçmiş'], href: chartLink(undefined, 'paper') },
       { id: 'alerts', img: 'telegram', h: 'Telegram alarmları', p: 'Alarmlar sunucuda çalışır: tarayıcı kapalıyken de tetiklenir ve Telegram’a bir kartla gelir.', points: ['Fiyat alarmları', 'Tarayıcı kapalıyken de çalışır', 'Telegram ile giriş, şifre yok'], href: chartLink(undefined, 'alerts') },
     ]
   : [
@@ -68,7 +68,7 @@ const CMP: [string, string][] = tr
       ['Tüm piyasayı tarayan tarayıcı', 'Sınırlı'],
       ['Grafikte indikatör sayısı', 'Ücretsizde 2–3'],
       ['Sunucuda çalışan alarm', 'Ücretsizde birkaç tane'],
-      ['Kâğıt işlem', 'Var'],
+      ['Paper Trading', 'Var'],
       ['Reklam', 'Var'],
       ['Açık kaynak kod', 'Yok'],
     ]
@@ -86,7 +86,6 @@ const ours = tr ? ['Ücretsiz', 'Ücretsiz', 'Ücretsiz', 'Sınırsız', 'Ücret
 ---
 <div class="about feat">
   <section class="about-hero">
-    <img class="about-plate" src="/home/hero-plate-1600.webp" srcset="/home/hero-plate-1600.webp 1600w, /home/hero-plate.webp 2752w" sizes="100vw" alt="" decoding="async" />
     <div class="wrap about-hero-in">
       <p class="about-eyebrow">{C.eyebrow}</p>
       <h1>{C.title}</h1>
