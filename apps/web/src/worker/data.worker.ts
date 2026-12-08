@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference lib="webworker" />
 
-import { isTimeframe } from '@ulgen/core';
+import { type Bar, type Market, isTimeframe, sessionBars } from '@ulgen/core';
 import { BinanceFuturesAdapter, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@ulgen/exchanges';
-import type { MainToWorker, WorkerToMain } from '../protocol.ts';
+import { type MainToWorker, type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
 import { AlertEngine } from './alerts.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
@@ -210,12 +210,29 @@ const OVERVIEW_DAYS = 400;
 const OVERVIEW_TTL_MS = 10 * 60_000;
 const overviews = new Map<string, { at: number; value: ReturnType<typeof overview> }>();
 
+/** Session days over OVERVIEW_DAYS from 30 m candles: 13 pages of 1500 (weight 10 each), cached ten minutes. */
+async function sessionDays(symbol: string, market: Market): Promise<Bar[]> {
+  const PAGE = 1500;
+  const pageMs = PAGE * 1_800_000;
+  const pages = Math.ceil((OVERVIEW_DAYS * 86_400_000) / pageMs);
+  const now = Date.now();
+  const parts = await Promise.all(
+    Array.from({ length: pages }, (_, i) => adapter.rest.klines(symbol, '30m', { limit: PAGE, ...(i === 0 ? {} : { endTime: now - i * pageMs }) })),
+  );
+  const byTime = new Map<number, Bar>();
+  for (const part of parts) for (const b of part) byTime.set(b.time, b);
+  return sessionBars(market, [...byTime.values()].sort((a, b) => a.time - b.time), 86_400_000);
+}
+
 /** One klines request per symbol per ten minutes (weight 2 at this size). */
 async function sendOverview(symbol: string): Promise<void> {
   let hit = overviews.get(symbol);
   if (!hit || Date.now() - hit.at > OVERVIEW_TTL_MS) {
     try {
-      const bars = await adapter.rest.klines(symbol, '1d', { limit: OVERVIEW_DAYS });
+      const market = (await symbols.list().catch(() => [])).find((x) => x.symbol === symbol)?.market;
+      // A stock or index fund: the exchange's session days (the perp's nights and weekends
+      // are Binance's alone), built from 30 m candles; else Binance's daily candles.
+      const bars = market ? await sessionDays(symbol, market) : await adapter.rest.klines(symbol, '1d', { limit: OVERVIEW_DAYS });
       hit = { at: Date.now(), value: overview(bars) };
       overviews.set(symbol, hit);
     } catch (err) {
@@ -380,6 +397,17 @@ scope.addEventListener('message', (e) => {
       if (FxDesk.owns(m.symbol)) fx.load(m.symbol, m.reqId, m.tf);
       else void session(m.symbol).load(m.reqId, m.tf, m.immediate);
       break;
+    case 'klines30m': {
+      const { reqId } = m;
+      adapter.rest.klines(m.symbol, '30m', { limit: Math.min(1500, Math.max(1, m.limit)) }).then(
+        (bars) => {
+          const cols = toColumns(bars);
+          post({ type: 'loaded', reqId, bars: cols }, columnBuffers(cols));
+        },
+        (err: unknown) => post({ type: 'failed', reqId, message: String(err) }),
+      );
+      break;
+    }
     case 'loadRange':
       if (FxDesk.owns(m.symbol)) fx.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit);
       else void session(m.symbol).loadRange(m.reqId, m.tf, m.to, m.limit);

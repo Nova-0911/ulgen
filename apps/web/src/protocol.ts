@@ -44,6 +44,8 @@ export type MainToWorker =
   | { readonly type: 'persist' }
   /** The symbol list (answered with `symbolList`). */
   | { readonly type: 'symbols'; readonly reqId: number }
+  /** Binance 30 m klines, the newest `limit` (answered with `loaded`): a stock's session figures. */
+  | { readonly type: 'klines30m'; readonly reqId: number; readonly symbol: string; readonly limit: number }
   /** Stream 24h tickers for exactly these symbols (replaces the set; empty = none). */
   | { readonly type: 'watchTickers'; readonly symbols: readonly string[] }
   /** The user's price alerts (replaces the list); the worker evaluates the active ones. */

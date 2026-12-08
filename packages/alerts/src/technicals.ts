@@ -27,8 +27,12 @@ export interface Technicals {
   readonly oscillators: Votes & { readonly rating: Rating };
 }
 
-/** Bars the slow averages need before a summary means anything. */
-export const TECHNICALS_MIN_BARS = 200;
+/**
+ * Bars a summary needs: the fast averages and the oscillators. Averages longer than the
+ * history are left out of the vote (a young listing, or a stock's session days), as the
+ * site's summary does.
+ */
+export const TECHNICALS_MIN_BARS = 60;
 
 export function rate(score: number): Rating {
   if (score >= 0.5) return 'strong-buy';
@@ -58,6 +62,7 @@ export function technicals(bars: readonly Ohlc[]): Technicals | undefined {
   if (bars.length < TECHNICALS_MIN_BARS) return undefined;
   const ma: number[] = [];
   for (const length of [10, 20, 50, 100, 200]) {
+    if (bars.length < length) continue;
     for (const kind of ['sma', 'ema'] as const) {
       const r = lastReading({ type: 'price-ma', ma: { ma: kind, length }, condition: 'crosses' }, bars);
       ma.push(Number.isFinite(r.diff) ? Math.sign(r.diff) : 0);

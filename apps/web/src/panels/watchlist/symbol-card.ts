@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { INDEX_ETFS, type MarkPrice, type OpenInterest, type SymbolMeta, type Ticker } from '@ulgen/exchanges';
+import type { SessionQuotes } from '../../feed/session-quotes.ts';
 import type { TickerBoard } from '../../feed/tickers.ts';
 import type { WorkerClient } from '../../feed/worker-client.ts';
 import { assetName } from '../../provider/asset-names.ts';
 import { bindText, type MessageKey } from '../../i18n/dom.ts';
 import { M } from '../../i18n/messages.ts';
 import { onLangChange, t } from '../../i18n/t.ts';
+
+const tr = t;
 import { PERFORMANCE_PERIODS, type Overview, type PerformancePeriod, type Rating, type Votes } from '../../worker/overview.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { fxDescription, fxPair } from '@ulgen/exchanges/fx/catalog';
@@ -15,6 +18,8 @@ import { displayTicker, formatChange, formatCompact, formatCountdown, formatFund
 export interface SymbolCardDeps {
   readonly client: WorkerClient;
   readonly tickers: TickerBoard;
+  /** Stocks and index funds as their exchange's session shows them. */
+  readonly quotes: SessionQuotes;
   readonly symbols: () => Promise<ReadonlyMap<string, SymbolMeta>>;
 }
 
@@ -40,6 +45,7 @@ export class SymbolCard {
   private meta: SymbolMeta | undefined;
   private metaMap: ReadonlyMap<string, SymbolMeta> = new Map();
   private lastPrice: number | undefined;
+  private perpLast: number | undefined;
   private markPrice: number | undefined;
   private indexPrice: number | undefined;
   private oi: number | undefined;
@@ -57,8 +63,7 @@ export class SymbolCard {
     this.el.innerHTML =
       '<div class="ulgen-card-head"><span class="ulgen-card-logo"></span><span class="ulgen-card-sym"></span><span class="ulgen-card-badge" data-t="cardPerp"></span></div>' +
       '<div class="ulgen-card-name"></div>' +
-      '<p class="ulgen-card-note" data-t="cardTradfiNote" hidden></p>' +
-      '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span></div>' +
+      '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span><span class="ulgen-card-state"></span></div>' +
       '<dl class="ulgen-card-grid">' +
       row('cardHigh', 'high') +
       row('cardLow', 'low') +
@@ -97,6 +102,10 @@ export class SymbolCard {
       deps.tickers.onUpdate((rows) => {
         for (const t of rows) if (t.symbol === this.symbol) this.paintTicker(t);
       }),
+      deps.quotes.onChange((s) => {
+        const t = s === this.symbol ? this.deps.tickers.get(s) : undefined;
+        if (t) this.paintTicker(t);
+      }),
       deps.client.on('mark', (m) => this.paintMark(m)),
       deps.client.on('openInterest', (oi) => this.paintOpenInterest(oi)),
       deps.client.on('overview', (m) => {
@@ -111,7 +120,7 @@ export class SymbolCard {
   setSymbol(symbol: string): void {
     if (symbol === this.symbol) return;
     this.symbol = symbol;
-    this.lastPrice = this.markPrice = this.indexPrice = this.oi = this.nextFunding = undefined;
+    this.lastPrice = this.perpLast = this.markPrice = this.indexPrice = this.oi = this.nextFunding = undefined;
     for (const c of this.cells.values()) c.textContent = c.dataset.f === 'countdown' || c.dataset.f === 'oiValue' || c.dataset.f === 'indexGap' ? '' : '–';
     this.last.textContent = '–';
     this.chg.textContent = '–';
@@ -176,8 +185,20 @@ export class SymbolCard {
     // A TradFi perpetual is not the exchange's instrument: say so where its price is shown.
     const index = m ? INDEX_ETFS[m.base] : undefined;
     if (!pair && index !== undefined) this.name.textContent += ` · ${t(M.cardTracks, { index })}`;
-    const note = this.el.querySelector<HTMLElement>('.ulgen-card-note')!;
-    note.hidden = pair !== undefined || !m || m.kind === 'crypto';
+    // A stock or index fund shows its exchange's session: the labels say so.
+    const session = m?.market !== undefined;
+    const labels: ReadonlyArray<readonly [Field, MessageKey, MessageKey]> = [
+      ['high', 'cardSessionHigh', 'cardHigh'],
+      ['low', 'cardSessionLow', 'cardLow'],
+      ['volume', 'cardSessionVolume', 'cardVolume'],
+    ];
+    for (const [field, sKey, key] of labels) {
+      const dt = this.cells.get(field)?.previousElementSibling as HTMLElement | null;
+      if (!dt) continue;
+      dt.dataset.t = session ? sKey : key;
+      dt.textContent = t(M[session ? sKey : key]);
+    }
+    this.chg.title = session ? t(M.quoteSessionHint) : '';
   }
 
   /** The parts that exist only for a Binance perpetual. */
@@ -191,7 +212,17 @@ export class SymbolCard {
     return this.meta?.priceDecimals;
   }
 
-  private paintTicker(t: Ticker): void {
+  private paintTicker(raw: Ticker): void {
+    // The gap to the index is the perpetual's own price; the rest is what the exchange shows.
+    this.perpLast = raw.last;
+    const q = this.deps.quotes.view(raw);
+    const state = this.el.querySelector<HTMLElement>('.ulgen-card-state')!;
+    state.textContent = q?.closed ? tr(M.quoteAtClose) : '';
+    if (!q) {
+      this.paintGap();
+      return;
+    }
+    const t = q.ticker;
     const prev = this.lastPrice;
     this.lastPrice = t.last;
     this.last.textContent = formatPrice(t.last, this.decimals);
@@ -211,7 +242,7 @@ export class SymbolCard {
    */
   private paintGap(): void {
     const cell = this.cells.get('indexGap')!;
-    const last = this.lastPrice;
+    const last = this.perpLast;
     const index = this.indexPrice;
     if (last === undefined || index === undefined || !(index > 0)) {
       cell.textContent = '';

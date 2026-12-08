@@ -32,7 +32,8 @@ export function overview(bars: readonly Ohlc[], now: number = Date.now()): Overv
   const price = lastBar.close;
   const performance: Partial<Record<PerformancePeriod, number>> = {};
   for (const [period, days] of Object.entries(DAYS) as Array<[Exclude<PerformancePeriod, 'YTD'>, number]>) {
-    const base = bars.at(-1 - days);
+    // By calendar date, not bar count: a stock's session days skip weekends and holidays.
+    const base = bars.filter((b) => b.time <= lastBar.time - days * 86_400_000).at(-1);
     if (base) performance[period] = pct(base.close, price);
   }
   const year = new Date(now).getUTCFullYear();

@@ -5,6 +5,7 @@ import { FrameBatcher } from './frame-batcher.ts';
 import { WorkerClient } from './worker-client.ts';
 import { WorkerProvider } from '../provider/worker-provider.ts';
 import { FxProvider } from '../provider/fx-provider.ts';
+import { SessionQuotes } from './session-quotes.ts';
 import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
@@ -57,6 +58,11 @@ export const provider = new WorkerProvider(client, batcher);
 /** Forex pairs (`fx:EURUSD`), on the same worker path. */
 export const fxProvider = new FxProvider(provider);
 export const tickers = new TickerBoard(client);
+/** Stocks and index funds as their exchange's session shows them (watchlist, symbol card). */
+export const sessionQuotes = new SessionQuotes({
+  symbols: () => provider.symbolMap(),
+  klines30m: (symbol, limit) => client.request((reqId) => ({ type: 'klines30m', reqId, symbol, limit })).done,
+});
 export const latency = new LatencyMeter(client, batcher);
 
 // Console helpers: ulgen.latency() everywhere; ulgen.dropSocket() in dev builds only.

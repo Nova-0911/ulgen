@@ -2,12 +2,15 @@
 
 import type { SymbolMeta, Ticker } from '@ulgen/exchanges';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import type { SessionQuotes } from '../../feed/session-quotes.ts';
 import type { TickerBoard } from '../../feed/tickers.ts';
 import { displayTicker, formatChange, formatPrice, groupSections, matchSymbols } from './format.ts';
 import { useWatchlist } from './store.ts';
 import { M } from '../../i18n/messages.ts';
 import { useLang } from '../../i18n/react.ts';
 import { t } from '../../i18n/t.ts';
+
+const tr = t;
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { keyKind } from './forex.ts';
 
@@ -28,6 +31,8 @@ interface Cells {
 
 export interface WatchlistProps {
   readonly tickers: TickerBoard;
+  /** Stocks and index funds as their exchange's session shows them. */
+  readonly quotes: SessionQuotes;
   readonly symbols: () => Promise<ReadonlyMap<string, SymbolMeta>>;
   /** The symbol the active chart shows (bare ticker). */
   readonly active: string;
@@ -39,7 +44,7 @@ export interface WatchlistProps {
  * from the ticker board into the row cells through refs, so a tick never re-renders
  * React (ARCHITECTURE.md: market data never enters React state).
  */
-export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) {
+export function Watchlist({ tickers, quotes, symbols, active, onPick }: WatchlistProps) {
   useLang(); // re-render in a new language
   const list = useWatchlist((s) => s.symbols);
   const add = useWatchlist((s) => s.add);
@@ -70,9 +75,20 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   }, [symbols]);
 
   // Writes one row's cells from the board; colours the last price by its move.
-  const paint = (symbol: string, t: Ticker | undefined = tickers.get(symbol)): void => {
+  const paint = (symbol: string, raw: Ticker | undefined = tickers.get(symbol)): void => {
     const c = cells.current.get(symbol);
-    if (!c || !t) return;
+    if (!c || !raw) return;
+    // A stock or index fund: its exchange's session (no 24/7 figure while it loads).
+    const q = quotes.view(raw);
+    if (!q) return;
+    const t = q.ticker;
+    if (q.closed) {
+      c.chg.dataset.closed = '';
+      c.chg.title = `${tr(M.quoteAtClose)} · ${tr(M.quoteSessionHint)}`;
+    } else if (quotes.market(symbol)) {
+      delete c.chg.dataset.closed;
+      c.chg.title = tr(M.quoteSessionHint);
+    }
     const prev = lastPrice.current.get(symbol);
     lastPrice.current.set(symbol, t.last);
     c.last.textContent = formatPrice(t.last, meta.current.get(symbol)?.priceDecimals);
@@ -83,6 +99,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   };
 
   useEffect(() => tickers.want(list), [tickers, list]);
+  useEffect(() => quotes.onChange((s) => paint(s)), [quotes]);
   useEffect(
     () =>
       tickers.onUpdate((rows) => {

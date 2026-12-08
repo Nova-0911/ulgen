@@ -3,7 +3,7 @@
 import { M } from '../../i18n/messages.ts';
 import { registerIcon, registerSidePanel } from '@luxalgo/vela/plugin';
 import type { Root } from 'react-dom/client';
-import { client, provider, tickers } from '../../feed/boot.ts';
+import { client, provider, sessionQuotes, tickers } from '../../feed/boot.ts';
 import { bareTicker, chartSymbol } from './format.ts';
 import { withForex } from './forex.ts';
 import type { SymbolCard } from './symbol-card.ts';
@@ -65,13 +65,13 @@ export function registerWatchlist(): void {
         body.classList.add('ulgen-wl-body');
         const listEl = document.createElement('div');
         listEl.className = 'ulgen-wl-list';
-        card = new SymbolCard({ client, tickers, symbols });
+        card = new SymbolCard({ client, tickers, quotes: sessionQuotes, symbols });
         card.setSymbol(active);
         body.append(listEl, card.el);
         syncActive();
         const r = createRoot(listEl);
         root = r;
-        render = () => r.render(createElement(Watchlist, { tickers, symbols, active, onPick: pick }));
+        render = () => r.render(createElement(Watchlist, { tickers, quotes: sessionQuotes, symbols, active, onPick: pick }));
         render();
       };
 
