@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Market, type Timeframe, isSecondTimeframe, mergeBar, sessionAt, sessionBars, sessionBucket, sessionWindows, tfToMs } from '@ulgen/core';
+import { type Market, type Timeframe, isSecondTimeframe, mergeBar, sessionAt, sessionBars, sessionBucket, sessionWindows, tfToMs, tradingDays } from '@ulgen/core';
 import type { OHLCV } from '@luxalgo/vela';
 
 /**
@@ -119,8 +119,11 @@ export function sessionStream(src: SessionSource, market: Market, ticker: string
   };
 }
 
-/** The open windows of [from, to) for Vela's market status: the regular sessions, or the whole tape. */
+/**
+ * The open windows of [from, to) for Vela's market status: the regular sessions, or for
+ * extended the trading days whole (so nights read pre or post, weekends closed).
+ */
 export function sessionCalendar(market: Market, range: { from: number; to: number; session?: string }): Array<readonly [number, number]> {
-  if (range.session === 'extended') return [[range.from, range.to]];
+  if (range.session === 'extended') return tradingDays(market, range.from, range.to);
   return sessionWindows(market, range.from, range.to).map((w) => [w.open, w.close] as const);
 }

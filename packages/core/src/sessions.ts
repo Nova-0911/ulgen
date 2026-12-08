@@ -128,6 +128,31 @@ export function sessionWindows(market: Market, from: number, to: number): Sessio
   return out;
 }
 
+/** Epoch ms of local midnight on `day` (a local date at UTC midnight) in `tz`. */
+function localMidnight(tz: string, day: number): number {
+  let t = day - (wall(tz, day + 12 * 60 * MIN) - (day + 12 * 60 * MIN));
+  // Re-read the offset at the guess itself (a DST change between midnight and noon).
+  t = day - (wall(tz, t) - t);
+  return t;
+}
+
+/**
+ * The whole local days the exchange trades, [from, to): the "extended" tape of a trading
+ * day around its session (pre-market from midnight, post-market to the next). Weekends
+ * and holidays have none: the exchange is shut then, though the perpetual trades.
+ */
+export function tradingDays(market: Market, from: number, to: number): Array<readonly [number, number]> {
+  const tz = MARKETS[market].timezone;
+  const out: Array<readonly [number, number]> = [];
+  for (let day = Math.floor(from / DAY) * DAY - DAY; day <= to + DAY; day += DAY) {
+    if (!windowOf(market, day)) continue;
+    const start = localMidnight(tz, day);
+    const end = localMidnight(tz, day + DAY);
+    if (end > from && start < to) out.push([start, end]);
+  }
+  return out;
+}
+
 /** The session holding `time`, if the exchange is open then. */
 export function sessionAt(market: Market, time: number): SessionWindow | undefined {
   return sessionWindows(market, time, time + 1).find((w) => time >= w.open && time < w.close);

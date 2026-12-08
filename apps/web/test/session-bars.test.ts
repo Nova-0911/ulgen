@@ -81,9 +81,13 @@ describe('sessionStream', () => {
 });
 
 describe('sessionCalendar', () => {
-  it('gives the regular windows, or the whole tape when extended', () => {
+  it('gives the regular windows, or the trading days whole when extended', () => {
     const r = { from: utc('2026-11-26T00:00'), to: utc('2026-11-28T00:00') };
     expect(sessionCalendar('US', r).map(([a, b]) => `${iso(a)}–${iso(b).slice(11)}`)).toEqual(['2026-11-27T14:30–18:00']);
-    expect(sessionCalendar('US', { ...r, session: 'extended' })).toEqual([[r.from, r.to]]);
+    // extended: the trading day whole, in New York time (05:00 UTC in winter)
+    expect(sessionCalendar('US', { ...r, session: 'extended' }).map(([a, b]) => `${iso(a)}–${iso(b)}`)).toEqual(['2026-11-25T05:00–2026-11-26T05:00', '2026-11-27T05:00–2026-11-28T05:00']); // not Thanksgiving
+    // the Monday after the change to summer time: from 04:00 UTC
+    const dst = sessionCalendar('US', { from: utc('2026-03-09T00:00'), to: utc('2026-03-09T12:00'), session: 'extended' });
+    expect(dst.map(([a, b]) => [iso(a), (b - a) / 3_600_000])).toEqual([['2026-03-09T04:00', 24]]);
   });
 });
