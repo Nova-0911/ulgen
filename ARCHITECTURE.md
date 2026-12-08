@@ -196,6 +196,34 @@ The catalog is `packages/exchanges/src/fx/catalog.ts` (a pair whose venues all t
 
 
 
+\## Aggregated order book
+
+
+
+Decided 2026-12-08: the DOM and the book heatmap can show one book summed over Binance, Bybit and OKX ("Combined", `Birleşik`), next to Binance's own (the default). It stays browser-direct: the Data Worker opens each venue's public socket itself, no key and no server.
+
+
+
+| Venue | Channel | Size unit |
+
+|---|---|---|
+
+| Binance | `<sym>@depth@100ms` on `/public` plus the REST snapshot (as before) | base coin |
+
+| Bybit | `wss://stream.bybit.com/v5/public/linear`, `orderbook.1000.SYMBOL` (snapshot then deltas, "0" deletes; depth 500 does not exist) | the symbol's base (`1000PEPE`) |
+
+| OKX | `wss://ws.okx.com:443/ws/v5/public` (8443 is retiring), `books` (400 levels; a `prevSeqId` gap resubscribes) | contracts × `ctVal` |
+
+
+
+Every level is converted to the Binance symbol's units through `derivs/symbols.ts` (`1000PEPEUSDT` ↔ OKX `PEPE-USDT-SWAP`: price × 1000, size × `ctVal` ÷ 1000), from each venue's instrument list (CORS checked). A venue that does not list the symbol (TradFi, forex) is left out, so Combined equals Binance there. A venue that is resyncing or down drops out of the sum until its next snapshot; the sum is synced while Binance is. Prices differ a little between venues, so the sum is cut at Binance's touch (no bid above its best ask, no ask below its best bid); a combined touch can still cross, and the DOM then shows no spread. Event times stay on Binance's clock.
+
+
+
+Code: `packages/exchanges/src/books/` (`@ulgen/exchanges/books`, a ~6 kB chunk the worker imports on the first combined book), keyed `ALL:BTCUSDT` in the worker (`apps/web/src/worker/book-router.ts`): the combined books live in a second `BookHub` and share Binance's stream with the plain ones. The heatmap stores each source's columns apart. A rebuild of the summed book costs ~0.5 ms (4800 levels), only when read after a change. Hyperliquid (20 levels) is too shallow to add, and Bitget is left for later.
+
+
+
 \## Binance USDⓈ-M Futures specifics
 
 
