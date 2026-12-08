@@ -13,6 +13,7 @@ import { fromVelaTimeframe } from '../timeframes.ts';
 import { registerAlertLines, setAlertLineDecimals, trackChart } from './chart-layer.ts';
 import { onScriptAlert, startAlerts } from './runtime.ts';
 import { useAlerts } from './store.ts';
+import { forEachChart } from '../shell/charts.ts';
 
 export const ALERTS_PANEL = 'ulgen.alerts';
 export const CREATE_ALERT_ACTION = 'ulgen.alert.create';
@@ -160,7 +161,8 @@ export function registerAlerts(): void {
         else setTimeout(go, 200);
       });
       offs.push(offLoad);
-      offs.push(ctx.chart.on('alert', (a) => onScriptAlert(bareTicker(ctx.symbol), a)));
+      // A Pine alert fires from any cell of the grid, not only the active one.
+      offs.push(forEachChart((chart) => chart.on('alert', (a) => onScriptAlert(bareTicker(chart.market.symbol ?? ''), a))));
       const syncBadge = (): void => {
         const { unseen, markSeen } = useAlerts.getState();
         if (ctx.panels.openId() === ALERTS_PANEL) {

@@ -5,6 +5,7 @@ import { getDrawingType, onDrawingTypesChange, registerWidgetAttachment } from '
 import { M } from '../i18n/messages.ts';
 import { currentTranslator, onLangChange, t } from '../i18n/t.ts';
 import { DEFAULT_PLACE, fromPixels, parsePlace, toPixels, type BarPlace } from './favorites-place.ts';
+import { followActiveChart } from '../shell/charts.ts';
 import './favorites-bar.css';
 
 /**
@@ -129,12 +130,22 @@ function mount(ctx: WidgetContext): () => void {
   resize.observe(bar);
 
   const offs = [
-    ctx.chart.on('drawing:favorites', render),
-    ctx.chart.on('drawing:tool', ({ type }) => markActive(type)),
+    // The bar acts on the active cell of a multi-chart grid.
+    followActiveChart(
+      () => ctx.chart,
+      (chart) => {
+        const offFav = chart.on('drawing:favorites', render);
+        const offTool = chart.on('drawing:tool', ({ type }) => markActive(type));
+        render();
+        return () => {
+          offFav();
+          offTool();
+        };
+      },
+    ),
     onDrawingTypesChange(render),
     onLangChange(render),
   ];
-  render();
 
   return () => {
     for (const off of offs) off();

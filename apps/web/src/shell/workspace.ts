@@ -42,6 +42,7 @@ import { registerPinePersistence } from '../layouts/pine-persistence.ts';
 import { LAYOUT_ACTION, bindLayouts, registerLayoutMenu } from '../layouts/menu.ts';
 import { ACCOUNT_ACTION, bindAccount, registerAccount } from '../account/register.ts';
 import { INSTALL_ACTION, bindInstall, registerInstall } from '../pwa/register.ts';
+import { followActiveChart, forEachChart, setWorkspace } from './charts.ts';
 
 let registered = false;
 
@@ -233,6 +234,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   });
 
   (globalThis as { ulgen?: Record<string, unknown> }).ulgen!.workspace = ws; // console/perf access
+  setWorkspace(ws);
   const offAppMenu = bindAppMenu(ws);
   const offAlertKey = bindAlerts(ws, alertsContext);
   const offLayouts = bindLayouts(ws);
@@ -252,15 +254,25 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     performance.mark('ulgen:chart-ready');
     console.info(`[ulgen] chart ready ${Math.round(performance.now())} ms after navigation (Vela init ${Math.round(performance.now() - t)} ms)`);
   });
-  const offFraming = frameAfterHistory(ws.active.chart);
+  const offFraming = forEachChart(frameAfterHistory);
   openLinkedSymbol(ws.active.chart);
   // The next visit's boot script starts on the market the user left (symbol and timeframe).
-  const offRemember = ws.active.chart.on('market:changed', ({ symbol, timeframe }) => {
-    const tf = fromVelaTimeframe(timeframe);
+  // In a grid: the market of the cell the user works on.
+  const remember = (symbol: string | undefined, timeframe: string | undefined): void => {
+    const tf = timeframe ? fromVelaTimeframe(timeframe) : undefined;
     if (tf) saveTimeframe(tf);
-    saveSymbol(bareTicker(symbol));
+    if (symbol) saveSymbol(bareTicker(symbol));
+  };
+  const offRemember = followActiveChart(
+    () => ws.active.chart,
+    (chart) => {
+      remember(chart.market.symbol, chart.market.timeframe);
+      return chart.on('market:changed', ({ symbol, timeframe }) => remember(symbol, timeframe));
+    },
+  );
+  const offReload = client.on('reload', () => {
+    for (const cell of ws.cells()) void cell.chart.setMarket({ force: true });
   });
-  const offReload = client.on('reload', () => void ws.active.chart.setMarket({ force: true }));
   // Vela's bar-close countdown and bottom-bar clock read one page clock: feed it our Binance offset.
   const offClock = client.on('clock', (offsetMs, rttMs) => {
     clockCorrection.observeServerTime(Date.now() + offsetMs, rttMs);
@@ -277,6 +289,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     offInstall();
     offScreenshot();
     offAppMenu();
+    setWorkspace(undefined);
     destroy();
   };
   return ws;

@@ -83,7 +83,7 @@ async function switchTo(layout: Layout): Promise<void> {
   if (!ws) return;
   await saveNow();
   // Scripts belong to their layout; Vela's own indicators converge to the new document.
-  for (const h of ws.active.chart.indicators()) if (h.nativeType === undefined && h.language === 'pine') h.remove();
+  for (const cell of ws.cells()) for (const h of cell.chart.indicators()) if (h.nativeType === undefined && h.language === 'pine') h.remove();
   layouts.open(layout);
   ws.applyState(layouts.document(layout) as unknown as ApplyState);
   const market = firstChart(layout.state);
@@ -98,7 +98,7 @@ async function switchTo(layout: Layout): Promise<void> {
 function replaceOpen(layout: Layout): void {
   const ws = workspace;
   if (!ws) return;
-  for (const h of ws.active.chart.indicators()) if (h.nativeType === undefined && h.language === 'pine') h.remove();
+  for (const cell of ws.cells()) for (const h of cell.chart.indicators()) if (h.nativeType === undefined && h.language === 'pine') h.remove();
   layouts.open(layout);
   ws.applyState(layouts.document(layout) as unknown as ApplyState);
   const market = firstChart(layout.state);
