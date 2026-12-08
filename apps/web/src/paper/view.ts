@@ -88,9 +88,6 @@ export class PaperView {
   constructor(deps: PaperViewDeps) {
     this.d = deps;
     this.el = el('div', 'ulgen-pp');
-    const banner = el('p', 'ulgen-pp-banner');
-    banner.dataset.t = 'paperBanner';
-    this.el.append(banner);
 
     // Account summary.
     const sum = el('div', 'ulgen-pp-sum');
