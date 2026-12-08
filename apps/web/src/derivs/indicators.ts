@@ -5,6 +5,7 @@ import { tfToMs } from '@ulgen/core';
 import { M } from '../i18n/messages.ts';
 import { fromVelaTimeframe } from '../timeframes.ts';
 import { type DerivsClient, type SeriesKind, derivsClient } from './client.ts';
+import { registerLiqHeatmap } from './liq-heatmap.ts';
 import {
   LIQ_VENUES,
   type ServerTf,
@@ -299,6 +300,7 @@ const unitInput = {
 };
 
 export function registerDerivsIndicators(): void {
+  registerLiqHeatmap();
   registerNativeIndicator({
     type: OI_TYPE,
     title: M.indOi,
