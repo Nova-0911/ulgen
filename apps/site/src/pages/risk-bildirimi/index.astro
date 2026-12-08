@@ -1,0 +1,9 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/LegalPage.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES } from '../../lib/i18n.ts';
+import { LEGAL } from '../../lib/legal.ts';
+const d = LEGAL.risk.tr;
+---
+<Base lang="tr" route="risk" title={d.title} description={d.lead} alternate={ROUTES.risk.en}><Page lang="tr" doc="risk" /></Base>
