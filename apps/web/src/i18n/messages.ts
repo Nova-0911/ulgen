@@ -171,6 +171,7 @@ export const M = {
   watchlistChg: msg('ulgen.watchlist.chg', 'Chg%'),
   watchlistRemove: msg('ulgen.watchlist.remove', 'Remove {symbol}'),
   sectionCrypto: msg('ulgen.watchlist.section.crypto', 'Crypto'),
+  sectionForex: msg('ulgen.watchlist.section.forex', 'Forex'),
   sectionIndices: msg('ulgen.watchlist.section.indices', 'Indices'),
   sectionStocks: msg('ulgen.watchlist.section.stocks', 'Stocks'),
   sectionCommodities: msg('ulgen.watchlist.section.commodities', 'Commodities'),

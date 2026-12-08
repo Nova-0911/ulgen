@@ -11,9 +11,10 @@ import { t } from '../../i18n/t.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 
 type Kind = SymbolMeta['kind'];
-const SECTION_ORDER: readonly Kind[] = ['crypto', 'index', 'stock', 'commodity'];
+const SECTION_ORDER: readonly Kind[] = ['crypto', 'forex', 'index', 'stock', 'commodity'];
 const SECTION_LABEL = {
   crypto: M.sectionCrypto,
+  forex: M.sectionForex,
   index: M.sectionIndices,
   stock: M.sectionStocks,
   commodity: M.sectionCommodities,

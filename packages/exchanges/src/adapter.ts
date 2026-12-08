@@ -58,7 +58,7 @@ export interface SymbolMeta {
   readonly base: string;
   readonly quote: string;
   /** Asset class: Binance's TradFi perps add stocks, index ETFs and commodities to crypto. */
-  readonly kind: 'crypto' | 'index' | 'stock' | 'commodity';
+  readonly kind: 'crypto' | 'index' | 'stock' | 'commodity' | 'forex';
   /** Smallest price step. */
   readonly tickSize: number;
   /** Smallest quantity step. */

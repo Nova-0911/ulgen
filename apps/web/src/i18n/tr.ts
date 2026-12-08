@@ -158,6 +158,7 @@ export const TR: Readonly<Record<string, string>> = {
   'ulgen.watchlist.chg': 'Değ%',
   'ulgen.watchlist.remove': '{symbol} çıkar',
   'ulgen.watchlist.section.crypto': 'Kripto',
+  'ulgen.watchlist.section.forex': 'Döviz',
   'ulgen.watchlist.section.indices': 'Endeksler',
   'ulgen.watchlist.section.stocks': 'Hisseler',
   'ulgen.watchlist.section.commodities': 'Emtialar',
