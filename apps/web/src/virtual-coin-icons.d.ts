@@ -5,3 +5,9 @@ declare module 'virtual:coin-icons' {
   /** Lower-case asset names that have a logo. */
   export const COIN_ICONS: ReadonlySet<string>;
 }
+declare module 'virtual:stock-icons' {
+  /** Where the stock and index logos are served: `<base>stocks/`. */
+  export const STOCK_ICON_BASE: string;
+  /** Binance symbol (`AAPLUSDT`) → logo file. */
+  export const STOCK_ICONS: ReadonlyMap<string, string>;
+}
