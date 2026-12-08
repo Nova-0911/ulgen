@@ -1,0 +1,127 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { type Lang, NOVACONT_URL, ROUTES } from '../lib/i18n.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = lang === 'tr';
+
+/** NovaCont is Nova's live escrow product at novacont.tech; this page says what it does. */
+const C = tr
+  ? {
+      eyebrow: 'Bir Nova ürünü',
+      lead: 'Dijital anlaşmalarda aracıyı kaldıran emanet (escrow) altyapısı. Para akıllı kontratta, zincir üstünde kilitli durur ve yalnızca iki taraf onay verdiğinde serbest kalır.',
+      stepsH: 'Nasıl çalışır',
+      steps: [
+        ['Kontratı oluştur', 'Anlaşmayı tanımla: başlık, kapsam, tutar, teslim tarihi ve hizmet verenin cüzdan adresi.'],
+        ['Parayı kilitle', 'Müşteri tutarı akıllı kontrata yatırır. 200 doların altındaki tutarlarda %25 ek teminat tutulur.'],
+        ['Teslim ve inceleme', 'Hizmet veren işi teslim eder ve 7 günlük inceleme süresi başlar. Müşteri onaylar ya da itiraz eder.'],
+        ['Otomatik ödeme', 'Tutarın %97’si hizmet verene geçer, %3 platform ücretidir. Müşterinin teminatı geri döner.'],
+      ],
+      sections: [
+        {
+          h: 'Emanet sende, kodda',
+          p: 'NovaCont fonlara dokunmaz. Para kontratta kilitlidir; hiçbir aracı onu çekemez ya da donduramaz. Tek otorite kontratın kodudur.',
+          items: ['Gözetimsiz (non-custodial)', 'Çift depozitolu emanet', 'Tek işlemde ödeme'],
+        },
+        {
+          h: 'Süre ve itiraz',
+          p: 'Müşterinin teslimi incelemek için 7 günü vardır. Yanıt gelmezse hizmet veren parasını alabilir. Anlaşmazlıkta iki taraf da itiraz bayrağı kaldırıp işi elle incelemeye taşıyabilir.',
+          items: ['7 günlük inceleme', 'Zaman aşımında ödeme', 'Denetlenebilir itiraz süreci'],
+        },
+        {
+          h: 'EVM uyumlu',
+          p: 'Kontrat Ethereum, BNB Chain, Polygon, Arbitrum ve diğer EVM uyumlu ağlarda çalışır. Başlamak için cüzdanını bağlaman yeterli.',
+          items: ['Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
+        },
+      ],
+      feeH: 'Ücret',
+      fee: 'Tamamlanan her anlaşmadan %3 platform ücreti alınır. Başka ücret yoktur.',
+      endH: 'Anlaşmanı kilitle',
+      end: 'Cüzdanını bağla, şartlarını belirle ve anlaşmanı zincire yaz.',
+      open: 'NovaCont’u aç',
+      about: 'Nova nedir',
+    }
+  : {
+      eyebrow: 'A Nova product',
+      lead: 'Escrow rails that take the middleman out of digital agreements. Funds sit locked on-chain in a smart contract and are released only when both sides approve.',
+      stepsH: 'How it works',
+      steps: [
+        ['Create the contract', 'Define the deal: title, scope, amount, deadline and the provider’s wallet address.'],
+        ['Lock the funds', 'The client deposits into the smart contract. Under $200, a 25% extra deposit is held as security.'],
+        ['Delivery and review', 'The provider delivers, starting a 7-day review. The client approves or disputes.'],
+        ['Automatic release', '97% goes to the provider, 3% is the platform fee, and the client’s deposit comes back.'],
+      ],
+      sections: [
+        {
+          h: 'Held by code, not by us',
+          p: 'NovaCont never touches the funds. They are locked in the contract, and no intermediary can withdraw or freeze them. The contract code is the only authority.',
+          items: ['Non-custodial', 'Double-deposit escrow', 'Settles in one transaction'],
+        },
+        {
+          h: 'Deadlines and disputes',
+          p: 'The client has 7 days to review a delivery. If there is no answer, the provider can claim the funds. In a disagreement either side can raise a dispute flag for manual review.',
+          items: ['7-day review', 'Release on timeout', 'Auditable dispute process'],
+        },
+        {
+          h: 'EVM compatible',
+          p: 'The contract runs on Ethereum, BNB Chain, Polygon, Arbitrum and other EVM networks. Connect your wallet to start.',
+          items: ['Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
+        },
+      ],
+      feeH: 'Fee',
+      fee: 'A 3% platform fee on every completed agreement. Nothing else.',
+      endH: 'Lock the deal',
+      end: 'Connect your wallet, set your terms and write your agreement on-chain.',
+      open: 'Open NovaCont',
+      about: 'What is Nova',
+    };
+---
+<div class="about">
+  <section class="about-hero">
+    <img class="about-plate" src="/home/fall-1600.webp" srcset="/home/fall-1600.webp 1600w, /home/fall-2752.webp 2752w" sizes="100vw" alt="" decoding="async" />
+    <div class="wrap about-hero-in">
+      <p class="about-eyebrow">{C.eyebrow}</p>
+      <h1>NovaCont</h1>
+      <p class="about-lead">{C.lead}</p>
+      <div class="about-cta"><a class="btn btn-primary btn-lg" href={NOVACONT_URL} target="_blank" rel="noopener">{C.open} ↗</a></div>
+    </div>
+  </section>
+
+  <section class="wrap about-row">
+    <h2>{C.stepsH}</h2>
+    <ol class="nc-steps">
+      {C.steps.map(([h, p], i) => (
+        <li><span class="about-num">{String(i + 1).padStart(2, '0')}</span><b>{h}</b><p>{p}</p></li>
+      ))}
+    </ol>
+  </section>
+
+  {C.sections.map((s, i) => (
+    <section class="wrap about-row">
+      <h2><span class="about-num">{String(i + 1).padStart(2, '0')}</span> {s.h}</h2>
+      <div class="about-text">
+        <p>{s.p}</p>
+        <ul class="about-tags">{s.items.map((it) => <li>{it}</li>)}</ul>
+      </div>
+    </section>
+  ))}
+
+  <section class="wrap about-row">
+    <h2>{C.feeH}</h2>
+    <div class="about-text"><p>{C.fee}</p></div>
+  </section>
+
+  <section class="wrap about-row about-made">
+    <h2>{C.endH}</h2>
+    <div class="about-text">
+      <p>{C.end}</p>
+      <div class="about-cta">
+        <a class="btn btn-primary btn-lg" href={NOVACONT_URL} target="_blank" rel="noopener">{C.open} ↗</a>
+        <a class="btn btn-line btn-lg" href={ROUTES.nova[lang]}>{C.about}</a>
+      </div>
+    </div>
+  </section>
+</div>

@@ -881,3 +881,10 @@ html.find-open { overflow: hidden; }
 .legal-body p, .legal-body li { font-size: 16px; line-height: 1.7; }
 .legal-body ul { margin: 0 0 12px; padding-left: 20px; }
 .legal-body li { margin: 4px 0; }
+
+/* ── NovaCont steps ────────────────────────────────── */
+.nc-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin: 0; padding: 0; list-style: none; }
+.nc-steps b { display: block; margin: 10px 0 8px; color: var(--bright); font-size: 18px; }
+.nc-steps p { margin: 0; color: var(--muted); line-height: 1.6; }
+@media (max-width: 1100px) { .nc-steps { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .nc-steps { grid-template-columns: 1fr; } }
