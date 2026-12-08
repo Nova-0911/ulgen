@@ -201,7 +201,9 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   registerContributions();
   const t = performance.now();
   const ws = new VelaWorkspace(container, {
-    layout: false,
+    // Multi-chart: one chart for a first visit; the picker offers 2 to 8, and a saved
+    // layout brings back its own grid.
+    layout: '1',
     // Prefixed, so the first load resolves at once instead of waiting for the symbol index.
     symbol: chartSymbol(START_SYMBOL),
     timeframe: toVelaTimeframe(savedTimeframe()),
@@ -225,7 +227,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
       left: [APP_MENU_ACTION, 'symbol', 'compare', 'timeframes', 'style', 'indicators', PINE_EDITOR_ACTION, CREATE_ALERT_ACTION, 'undo-redo', 'actions'],
       // 'panels' is listed for the phone's menu rows only: ulgen.mobile-panels hides the
       // toggles on the desktop, where they live on the right rail (sidebar).
-      right: [LAYOUT_ACTION, 'actions', 'panels', 'screenshot', SETTINGS_ACTION, 'fullscreen', INSTALL_ACTION, ACCOUNT_ACTION],
+      right: ['layout', LAYOUT_ACTION, 'actions', 'panels', 'screenshot', SETTINGS_ACTION, 'fullscreen', INSTALL_ACTION, ACCOUNT_ACTION],
     },
     // The open layout (charts, drawings, indicators, settings) and the preferences all
     // layouts share. Synchronous, so it is restored before the first paint.

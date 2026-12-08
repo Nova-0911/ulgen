@@ -46,5 +46,9 @@ describe('saved symbol', () => {
     expect(savedSymbol('BTCUSDT', s)).toBe('ETHUSDT');
     saveSymbol('bad symbol!', s);
     expect(savedSymbol('BTCUSDT', s)).toBe('ETHUSDT');
+    saveSymbol('FX:EURUSD', s);
+    expect(savedSymbol('BTCUSDT', s)).toBe('FX:EURUSD');
+    saveSymbol('XX:EURUSD', s);
+    expect(savedSymbol('BTCUSDT', s)).toBe('FX:EURUSD');
   });
 });

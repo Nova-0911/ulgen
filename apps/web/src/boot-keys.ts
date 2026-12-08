@@ -13,7 +13,7 @@ export const TIMEFRAME_KEY = 'ulgen:timeframe';
 export const SYMBOL_KEY = 'ulgen:symbol';
 
 /** What a saved symbol must look like (the boot script checks it before using it). */
-export const SYMBOL_PATTERN = /^[A-Z0-9]{2,32}$/;
+export const SYMBOL_PATTERN = /^(FX:)?[A-Z0-9]{2,32}$/;
 
 /**
  * The symbol a link asked for (`?symbol=ETHUSDT`, the site's "Open chart" links), or
