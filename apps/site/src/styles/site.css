@@ -728,6 +728,7 @@ html[data-theme='dark'] .lchart { --chart-bg: #000000; --chart-grid: #141416; }
 .about-eyebrow { margin: 0 0 18px; color: rgb(255 255 255 / .6); font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
 .about-hero h1 { max-width: 900px; color: #fff; font: 800 clamp(42px, 5.6vw, 84px)/1.06 var(--font-display); letter-spacing: -.03em; text-wrap: balance; }
 .about-lead { max-width: 640px; margin: 26px 0 0; color: rgb(255 255 255 / .76); font-size: clamp(16px, 1.3vw, 19px); line-height: 1.55; }
+.about-lead + .about-lead { margin-top: 14px; }
 .about-row { display: grid; grid-template-columns: minmax(200px, 1fr) 2.2fr; gap: 24px 64px; padding: 72px 0; border-bottom: 1px solid var(--border); }
 .about-row:last-child { border-bottom: 0; padding-bottom: 104px; }
 .about-row h2 { color: var(--bright); font: 700 13px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; }
@@ -762,9 +763,6 @@ html[data-theme='dark'] .lchart { --chart-bg: #000000; --chart-grid: #141416; }
   .about-hero-art small { display: none; }
 }
 .about-row h2 .about-num { margin-right: 6px; }
-.about-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
-.about-tags li { padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--fg); font-size: 13px; }
-.about-stack { margin: 0; max-width: 720px; }
 .about-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; max-width: 860px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
 .about-card { display: flex; flex-direction: column; gap: 10px; min-height: 180px; padding: 24px; background: var(--bg); transition: background .15s; }
 .about-card:hover { background: var(--surface-2); }
@@ -871,6 +869,8 @@ html.find-open { overflow: hidden; }
 .toolbar .tabs button { flex: none; white-space: nowrap; }
 .about-hero--split .nova-plate { opacity: .4; object-position: 50% 45%; }
 .about-hero .about-candles { opacity: .45; object-position: 50% 50%; }
+.about-hero .cw-plate { opacity: .45; object-position: 50% 50%; }
+.about-hero .nc-plate { opacity: .45; object-position: 50% 50%; }
 
 /* ── legal pages ───────────────────────────────────── */
 .legal .page-head p { max-width: 760px; }

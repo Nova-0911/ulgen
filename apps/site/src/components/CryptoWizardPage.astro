@@ -12,26 +12,22 @@ const tr = lang === 'tr';
 const C = tr
   ? {
       eyebrow: 'Bir Nova ürünü · Yakında',
-      lead: 'Duygudan arınmış, tamamen veriye dayalı bir algoritmik işlem motoru. Stratejiyi kurar, geçmiş veride sınar ve merkezi ya da merkeziyetsiz borsalarda kendiliğinden işletir.',
+      lead: 'Veriye dayalı strateji geliştirme ve otomatik işlem için tasarlanmış algoritmik bir işlem motoru.',
+      lead2: 'Stratejilerini oluştur, geçmiş piyasa verileri üzerinde test et ve merkezi veya merkeziyetsiz borsalarda otomatik olarak yürüt.',
       sections: [
         {
           h: 'Sistematik strateji',
           p: 'İnsan trader yorulur, gecikir, korkar ve açgözlü olur. CryptoWizard tahmin yerine istatistikle çalışır: binlerce piyasa değişkenini saniyeler içinde sınayıp elle işlem yapanın kaçırdığı yapısal avantajı arar.',
-          items: ['Çok hızlı emir iletimi', 'Piyasa yapıcı algoritmalar', '18’den fazla borsa arasında karşılaştırma', 'Duruma göre pozisyon ağırlığı'],
         },
         {
           h: 'Kurumsal düzeyde geriye dönük test',
           p: 'Her strateji, gerçek para girmeden önce yıllara yayılan tick verisinde boğa, ayı ve yatay piyasalarda ayrı ayrı sınanır. Sonuçların istatistiksel olarak anlamlı olup olmadığına ve riske göre getiriye bakılır.',
-          items: ['Yıllara yayılan tick verisi', 'Monte Carlo stres testleri', 'İleriye kayan optimizasyon', 'Piyasa rejimine göre puanlama'],
         },
         {
           h: 'Canlı otomatik işlem',
           p: 'Doğrulanan strateji canlıya alınır ve sürekli izlenir. Zarar durdurma, pozisyon büyüklüğü ve risk sınırları kodla uygulanır; elle müdahale gerekmez, her karar kayda geçer.',
-          items: ['Dinamik pozisyon büyüklüğü', 'Anlık risk sınırları', 'Borsalar arası emir yönlendirme', 'Her kararın denetim kaydı'],
         },
       ],
-      stackH: 'Altyapı',
-      stack: ['Python', 'Pandas / NumPy', 'CCXT', 'Backtrader', 'PostgreSQL', 'WebSocket'],
       endH: 'Haberdar ol',
       end: 'CryptoWizard henüz yayında değil. Açıldığında stratejini buradan kurup sınayabilecek ve canlıya alabileceksin.',
       nova: 'Nova’da incele',
@@ -39,26 +35,22 @@ const C = tr
     }
   : {
       eyebrow: 'A Nova product · Coming soon',
-      lead: 'A fully data-driven algorithmic trading engine with the emotion taken out. It builds a strategy, tests it on historical data and runs it on its own across centralised and decentralised exchanges.',
+      lead: 'An algorithmic trading engine built for data-driven strategy development and automated trading.',
+      lead2: 'Build your strategies, test them on historical market data and run them automatically on centralised or decentralised exchanges.',
       sections: [
         {
           h: 'Systematic strategy',
           p: 'Human traders tire, lag, fear and get greedy. CryptoWizard works on statistics instead of hunches: it tests thousands of market variables in seconds to find the structural edge discretionary traders miss.',
-          items: ['Very fast order routing', 'Market-making algorithms', 'Comparison across 18+ exchanges', 'Adaptive position weighting'],
         },
         {
           h: 'Institutional-grade backtesting',
           p: 'Before any real money goes in, every strategy is tested on years of tick data across bull, bear and sideways markets, checking statistical significance and risk-adjusted return.',
-          items: ['Years of tick data', 'Monte Carlo stress tests', 'Walk-forward optimisation', 'Scoring by market regime'],
         },
         {
           h: 'Live automated execution',
           p: 'A validated strategy goes live and is watched continuously. Stop-losses, position size and risk limits are enforced in code, with no manual step, and every decision is logged.',
-          items: ['Dynamic position sizing', 'Real-time risk limits', 'Routing across exchanges', 'An audit log of every decision'],
         },
       ],
-      stackH: 'Stack',
-      stack: ['Python', 'Pandas / NumPy', 'CCXT', 'Backtrader', 'PostgreSQL', 'WebSocket'],
       endH: 'Stay posted',
       end: 'CryptoWizard is not live yet. Once it is, you will set up, test and deploy your strategy here.',
       nova: 'View on Nova',
@@ -67,11 +59,12 @@ const C = tr
 ---
 <div class="about">
   <section class="about-hero">
-    <img class="about-plate" src="/home/hero-plate-1600.webp" srcset="/home/hero-plate-1600.webp 1600w, /home/hero-plate.webp 2752w" sizes="100vw" alt="" decoding="async" />
+    <img class="about-plate cw-plate" src="/cryptowizard/nyse-1600.webp" srcset="/cryptowizard/nyse-1600.webp 1600w, /cryptowizard/nyse-2800.webp 2800w" sizes="100vw" alt="" decoding="async" />
     <div class="wrap about-hero-in">
       <p class="about-eyebrow">{C.eyebrow}</p>
       <h1>CryptoWizard</h1>
       <p class="about-lead">{C.lead}</p>
+      <p class="about-lead">{C.lead2}</p>
     </div>
   </section>
 
@@ -80,15 +73,9 @@ const C = tr
       <h2><span class="about-num">{String(i + 1).padStart(2, '0')}</span> {s.h}</h2>
       <div class="about-text">
         <p>{s.p}</p>
-        <ul class="about-tags">{s.items.map((it) => <li>{it}</li>)}</ul>
       </div>
     </section>
   ))}
-
-  <section class="wrap about-row">
-    <h2>{C.stackH}</h2>
-    <ul class="about-tags about-stack">{C.stack.map((it) => <li>{it}</li>)}</ul>
-  </section>
 
   <section class="wrap about-row about-made">
     <h2>{C.endH}</h2>

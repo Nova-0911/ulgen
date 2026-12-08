@@ -26,22 +26,18 @@ const C = tr
         {
           h: 'Emanet sende, kodda',
           p: 'NovaCont fonlara dokunmaz. Para kontratta kilitlidir; hiçbir aracı onu çekemez ya da donduramaz. Tek otorite kontratın kodudur.',
-          items: ['Gözetimsiz (non-custodial)', 'Çift depozitolu emanet', 'Tek işlemde ödeme'],
         },
         {
           h: 'Süre ve itiraz',
           p: 'Müşterinin teslimi incelemek için 7 günü vardır. Yanıt gelmezse hizmet veren parasını alabilir. Anlaşmazlıkta iki taraf da itiraz bayrağı kaldırıp işi elle incelemeye taşıyabilir.',
-          items: ['7 günlük inceleme', 'Zaman aşımında ödeme', 'Denetlenebilir itiraz süreci'],
         },
         {
           h: 'Base ve EVM ağları',
           p: 'Web uygulamasındaki kontrat Base, Ethereum, BNB Chain, Polygon, Arbitrum ve diğer EVM uyumlu ağlarda çalışır. Başlamak için cüzdanını bağlaman yeterli.',
-          items: ['Base', 'Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
         },
         {
           h: 'NovaCont Lite',
           p: 'NovaCont’un Telegram içindeki uygulaması. TON ağında çalışır: anlaşmayı kurmak, parayı kilitlemek ve onay vermek Telegram’dan çıkmadan yapılır.',
-          items: ['Telegram uygulaması', 'TON ağı', 'Yayında'],
           link: 'Telegram’da aç',
         },
       ],
@@ -66,22 +62,18 @@ const C = tr
         {
           h: 'Held by code, not by us',
           p: 'NovaCont never touches the funds. They are locked in the contract, and no intermediary can withdraw or freeze them. The contract code is the only authority.',
-          items: ['Non-custodial', 'Double-deposit escrow', 'Settles in one transaction'],
         },
         {
           h: 'Deadlines and disputes',
           p: 'The client has 7 days to review a delivery. If there is no answer, the provider can claim the funds. In a disagreement either side can raise a dispute flag for manual review.',
-          items: ['7-day review', 'Release on timeout', 'Auditable dispute process'],
         },
         {
           h: 'Base and EVM networks',
           p: 'The web app’s contract runs on Base, Ethereum, BNB Chain, Polygon, Arbitrum and other EVM networks. Connect your wallet to start.',
-          items: ['Base', 'Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
         },
         {
           h: 'NovaCont Lite',
           p: 'NovaCont’s app inside Telegram. It runs on TON: set up the deal, lock the funds and approve without leaving Telegram.',
-          items: ['Telegram app', 'TON network', 'Live'],
           link: 'Open in Telegram',
         },
       ],
@@ -95,7 +87,7 @@ const C = tr
 ---
 <div class="about">
   <section class="about-hero">
-    <img class="about-plate" src="/home/fall-1600.webp" srcset="/home/fall-1600.webp 1600w, /home/fall-2752.webp 2752w" sizes="100vw" alt="" decoding="async" />
+    <img class="about-plate nc-plate" src="/novacont/handshake-1600.webp" srcset="/novacont/handshake-1600.webp 1600w, /novacont/handshake-2800.webp 2800w" sizes="100vw" alt="" decoding="async" />
     <div class="wrap about-hero-in">
       <p class="about-eyebrow">{C.eyebrow}</p>
       <h1>NovaCont</h1>
@@ -118,7 +110,6 @@ const C = tr
       <h2><span class="about-num">{String(i + 1).padStart(2, '0')}</span> {s.h}</h2>
       <div class="about-text">
         <p>{s.p}</p>
-        <ul class="about-tags">{s.items.map((it) => <li>{it}</li>)}</ul>
         {'link' in s && <div class="about-cta"><a class="btn btn-line" href={LITE_URL} target="_blank" rel="noopener">{s.link} ↗</a></div>}
       </div>
     </section>
