@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar } from './bar.ts';
-
 /**
  * Exchange trading sessions for Binance's TradFi perpetuals. The perpetuals trade 24/7,
  * but the stock or fund behind each one trades only in its exchange's session: outside
@@ -149,31 +147,51 @@ export function sessionBucket(w: SessionWindow, time: number, tfMs: number): num
   return w.open + Math.floor((time - w.open) / tfMs) * tfMs;
 }
 
+/** A bar as `sessionBars` reads it: ours, or a chart library's OHLCV (the flow fields optional). */
+export interface SessionBarInput {
+  readonly time: number;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  readonly volume?: number;
+  readonly buyVolume?: number;
+  readonly sellVolume?: number;
+  readonly trades?: number;
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** Adds `b` into `into` (the later bar): high, low, close, and every volume it carries. */
+export function mergeBar<B extends SessionBarInput>(into: Mutable<B>, b: B): void {
+  if (b.high > into.high) into.high = b.high;
+  if (b.low < into.low) into.low = b.low;
+  into.close = b.close;
+  if (into.volume !== undefined && b.volume !== undefined) into.volume += b.volume;
+  if (into.buyVolume !== undefined && b.buyVolume !== undefined) into.buyVolume += b.buyVolume;
+  if (into.sellVolume !== undefined && b.sellVolume !== undefined) into.sellVolume += b.sellVolume;
+  if (into.trades !== undefined && b.trades !== undefined) into.trades += b.trades;
+}
+
 /**
  * Regular-session bars of `tfMs` from finer bars (ascending, each inside one source
  * interval that divides the session: 30 m bars for 30 m and up, the timeframe's own
  * bars below). Bars outside every session are dropped. Deterministic: the same input
  * gives the same bars in the browser and on a server.
  */
-export function sessionBars(market: Market, bars: readonly Bar[], tfMs: number): Bar[] {
+export function sessionBars<B extends SessionBarInput>(market: Market, bars: readonly B[], tfMs: number): B[] {
   if (bars.length === 0) return [];
   const windows = sessionWindows(market, bars[0]!.time, bars[bars.length - 1]!.time + 1);
-  const out: Bar[] = [];
+  const out: B[] = [];
   let wi = 0;
-  let cur: { -readonly [K in keyof Bar]: Bar[K] } | undefined;
+  let cur: Mutable<B> | undefined;
   for (const b of bars) {
     while (wi < windows.length && windows[wi]!.close <= b.time) wi++;
     const w = windows[wi];
     if (!w || b.time < w.open) continue;
     const t = sessionBucket(w, b.time, tfMs);
     if (cur && cur.time === t) {
-      if (b.high > cur.high) cur.high = b.high;
-      if (b.low < cur.low) cur.low = b.low;
-      cur.close = b.close;
-      cur.volume += b.volume;
-      cur.buyVolume += b.buyVolume;
-      cur.sellVolume += b.sellVolume;
-      cur.trades += b.trades;
+      mergeBar(cur, b);
       continue;
     }
     cur = { ...b, time: t };

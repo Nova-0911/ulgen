@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, Timeframe } from '@ulgen/core';
+import { type Bar, MARKETS, type Timeframe } from '@ulgen/core';
 import { INDEX_ETFS, type SymbolMeta } from '@ulgen/exchanges';
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import type { FrameBatcher } from '../feed/frame-batcher.ts';
@@ -11,6 +11,7 @@ import { assetName } from './asset-names.ts';
 import { coinIcon } from './coin-icons.ts';
 import { flowStore } from '../flow/store.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
+import { type SessionSource, sessionCalendar, sessionHistory, sessionStream } from './session-bars.ts';
 
 /**
  * Vela DataProvider backed by the Data Worker. The workspace's registry and
@@ -21,6 +22,13 @@ export class WorkerProvider implements DataProvider {
   private readonly client: WorkerClient;
   private readonly batcher: FrameBatcher;
   private list: Promise<ReadonlyMap<string, SymbolMeta>> | undefined;
+  /** The symbol list once loaded (Vela asks symbol info before it subscribes). */
+  private metas: ReadonlyMap<string, SymbolMeta> | undefined;
+  /** Raw 24/7 bars, for the regular-session views of stocks and index funds. */
+  private readonly raw: SessionSource = {
+    bars: (ticker, tf, range) => this.rawBars(ticker, tf, range),
+    subscribe: (ticker, tf, onBar) => this.rawSubscribe(ticker, tf, onBar),
+  };
 
   constructor(client: WorkerClient, batcher: FrameBatcher) {
     this.client = client;
@@ -31,7 +39,7 @@ export class WorkerProvider implements DataProvider {
   /** Symbol metadata by ticker. Retried on the next call after a failure. */
   symbolMap(): Promise<ReadonlyMap<string, SymbolMeta>> {
     this.list ??= this.client.symbols().then(
-      (l) => new Map(l.map((m) => [m.symbol, m])),
+      (l) => (this.metas = new Map(l.map((m) => [m.symbol, m]))),
       (err: unknown) => {
         this.list = undefined;
         throw err;
@@ -72,15 +80,35 @@ export class WorkerProvider implements DataProvider {
       ticker,
       description: meta ? describe(meta) : `${ticker} perpetual`,
       type: velaType(meta?.kind ?? 'crypto'),
-      timezone: 'Etc/UTC',
-      session: '24x7',
+      // A stock or index fund has its exchange's session (Vela then offers regular and
+      // extended, and shades the off-session time); every other market runs 24/7.
+      ...(meta?.market ? { timezone: MARKETS[meta.market].timezone, session: MARKETS[meta.market].spec } : { timezone: 'Etc/UTC', session: '24x7' }),
       timeframes: { finest: '1S', default: toVelaTimeframe(savedTimeframe()) },
       ...(meta ? { mintick: meta.tickSize } : {}),
     };
   }
 
+  /** The exchange whose regular session this request shows, if it does. */
+  private regular(ticker: string, session: string | undefined) {
+    const market = this.metas?.get(ticker.toUpperCase())?.market;
+    return market !== undefined && session !== 'extended' ? market : undefined;
+  }
+
   async getBars(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
     const tf = parseTf(timeframe);
+    const market = this.regular(ticker, range.session);
+    if (market) {
+      const r: { to?: number; limit?: number } = {};
+      if (range.to !== undefined) r.to = range.to;
+      if (range.limit !== undefined) r.limit = range.limit;
+      return inRange(await sessionHistory(this.raw, market, ticker, tf, r), range);
+    }
+    return this.rawBars(ticker, tf, range);
+  }
+
+  /** The 24/7 bars the worker holds. */
+  private async rawBars(ticker: string, tf: Timeframe, range: { to?: number; limit?: number; from?: number }): Promise<OHLCV[]> {
+    const timeframe = toVelaTimeframe(tf);
     // An older window (scrolling back) or a bounded tail refresh from the cache.
     if (range.to !== undefined) {
       const { done } = this.client.request((reqId) => {
@@ -109,7 +137,7 @@ export class WorkerProvider implements DataProvider {
    */
 
   async getBarsProgressive(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
-    if (range.to !== undefined) return this.getBars(ticker, timeframe, range);
+    if (range.to !== undefined || this.regular(ticker, range.session)) return this.getBars(ticker, timeframe, range);
     const tf = parseTf(timeframe);
     const { done } = this.client.request((reqId) => ({ type: 'load', reqId, symbol: ticker, tf, immediate: true }));
     const bars = fromColumns(await done, ticker, timeframe);
@@ -117,8 +145,21 @@ export class WorkerProvider implements DataProvider {
     return bars;
   }
 
-  subscribe(ticker: string, timeframe: string, onBar: (bar: OHLCV) => void): () => void {
+  subscribe(ticker: string, timeframe: string, onBar: (bar: OHLCV) => void, opts?: { session?: string }): () => void {
     const tf = parseTf(timeframe);
+    const market = this.regular(ticker, opts?.session);
+    if (market) return sessionStream(this.raw, market, ticker, tf, onBar);
+    return this.rawSubscribe(ticker, tf, onBar);
+  }
+
+  /** Market windows for Vela's market status (stocks and index funds only). */
+  async getCalendar(ticker: string, range: { from: number; to: number; session?: string }): Promise<ReadonlyArray<readonly [number, number]>> {
+    const market = (await this.symbolMap()).get(ticker.toUpperCase())?.market;
+    return market ? sessionCalendar(market, range) : [[range.from, range.to]];
+  }
+
+  private rawSubscribe(ticker: string, tf: Timeframe, onBar: (bar: OHLCV) => void): () => void {
+    const timeframe = toVelaTimeframe(tf);
     const subId = this.client.newId();
     this.batcher.setSink(subId, (b) => {
       flowStore.put(ticker, timeframe, b.time, b.buyVolume, b.sellVolume);
