@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.ulgen-favbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--vela-border);
+  border-radius: 6px;
+  background: var(--vela-surface, var(--vela-bg));
+  box-shadow: var(--vela-shadow, 0 2px 8px rgb(0 0 0 / 0.35));
+  color: var(--vela-fg);
+  user-select: none;
+}
+.ulgen-favbar[hidden] {
+  display: none;
+}
+.ulgen-favbar-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  align-self: stretch;
+  color: var(--vela-fg-muted);
+  cursor: grab;
+  touch-action: none;
+}
+.ulgen-favbar[data-dragging] .ulgen-favbar-grip {
+  cursor: grabbing;
+}
+.ulgen-favbar-tools {
+  display: flex;
+  gap: 2px;
+}
+.ulgen-favbar-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.ulgen-favbar-tool:hover {
+  background: var(--vela-hover);
+}
+.ulgen-favbar-tool[data-active] {
+  background: var(--vela-selected-bg, var(--vela-hover));
+  color: var(--vela-accent);
+}
+.ulgen-favbar-tool svg {
+  width: 1em;
+  height: 1em;
+}
+/* Fingers: bigger targets. */
+@media (pointer: coarse) {
+  .ulgen-favbar-tool {
+    width: 38px;
+    height: 38px;
+  }
+  .ulgen-favbar-grip {
+    width: 22px;
+  }
+}

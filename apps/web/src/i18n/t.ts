@@ -21,6 +21,9 @@ export function t(message: MessageLike, values?: MessageArgs): string {
   return translator.t(message, values);
 }
 
+/** The translator for the current language (for Vela read APIs that take one). */
+export const currentTranslator = (): ReturnType<typeof createTranslator> => translator;
+
 /** Called after the language changed (packs registered, translator ready). */
 export function onLangChange(fn: (lang: Lang) => void): () => void {
   listeners.add(fn);

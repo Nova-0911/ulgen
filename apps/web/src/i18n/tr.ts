@@ -198,6 +198,8 @@ export const TR: Readonly<Record<string, string>> = {
   'ulgen.position.long': 'Long pozisyon',
   'ulgen.position.short': 'Short pozisyon',
   'ulgen.magnet': 'Mıknatıs',
+  'ulgen.favoritesBar': 'Favori araçlar',
+  'ulgen.favoritesBar.move': 'Taşımak için sürükle',
   'ulgen.magnet.off': 'Mıknatıs kapalı',
   'ulgen.magnet.weak': 'Zayıf mıknatıs',
   'ulgen.magnet.strong': 'Güçlü mıknatıs',

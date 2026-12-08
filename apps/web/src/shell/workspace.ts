@@ -17,6 +17,7 @@ import { registerDerivsIndicators } from '../derivs/indicators.ts';
 import { registerBookHeatmap } from '../heatmap/register.ts';
 import { registerMagnet } from '../drawings/magnet.ts';
 import { registerPositionTools } from '../drawings/position-tools.ts';
+import { registerFavoritesBar } from '../drawings/favorites-bar.ts';
 import { registerDerivsPanel } from '../panels/derivs/register.ts';
 import { registerFlowIndicators } from '../flow/indicators.ts';
 import { registerFootprint } from '../footprint/register.ts';
@@ -72,6 +73,7 @@ function registerContributions(): void {
   registerBookHeatmap();
   registerMagnet();
   registerPositionTools();
+  registerFavoritesBar();
   registerFootprint();
   registerAppMenu('ulgen-logo');
   registerLayoutMenu();

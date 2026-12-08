@@ -149,6 +149,8 @@ export const M = {
   positionLong: msg('ulgen.position.long', 'Long Position'),
   positionShort: msg('ulgen.position.short', 'Short Position'),
   magnet: msg('ulgen.magnet', 'Magnet'),
+  favoritesBar: msg('ulgen.favoritesBar', 'Favorite tools'),
+  favoritesBarMove: msg('ulgen.favoritesBar.move', 'Drag to move'),
   magnetOff: msg('ulgen.magnet.off', 'Magnet off'),
   magnetWeak: msg('ulgen.magnet.weak', 'Weak magnet'),
   magnetStrong: msg('ulgen.magnet.strong', 'Strong magnet'),
