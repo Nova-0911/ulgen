@@ -160,10 +160,8 @@ export function navMenus(lang: Lang): { products: NavMenu; community: NavMenu; m
           label: 'Ulgen',
           items: [
             { title: tr ? 'Hakkımızda' : 'About us', href: ROUTES.about[lang] },
-            { title: tr ? 'Nova nedir?' : 'What is Nova?', href: ROUTES.nova[lang] },
+            { title: tr ? 'Nova nedir' : 'What is Nova', href: ROUTES.nova[lang] },
             { title: tr ? 'Açık kaynak' : 'Open source', href: BRAND.repository, external: true },
-            { title: tr ? 'Yasal uyarı' : 'Legal notice', soon: true },
-            { title: tr ? 'İletişim' : 'Contact', soon: true },
           ],
         },
       ],

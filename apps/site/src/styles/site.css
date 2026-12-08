@@ -769,12 +769,6 @@ html[data-theme='dark'] .lchart { --chart-bg: #000000; --chart-grid: #141416; }
 .about-card h3 { color: var(--bright); font: 700 20px/1.2 var(--font-display); letter-spacing: -.015em; }
 .about-card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
 .about-card-go { margin-top: auto; color: var(--bright); font-size: 14px; font-weight: 600; }
-.about-contact { display: grid; gap: 10px; margin: 6px 0 0; }
-.about-contact div { display: flex; gap: 16px; align-items: baseline; }
-.about-contact dt { width: 80px; color: var(--muted); font-size: 13px; }
-.about-contact dd { margin: 0; font-size: 16px; }
-.about-contact a { color: var(--bright); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; }
-.about-contact a:hover { text-decoration-color: currentColor; }
 a.foot-nova { color: inherit; }
 @media (max-width: 860px) { .about-cards { grid-template-columns: 1fr; } }
 

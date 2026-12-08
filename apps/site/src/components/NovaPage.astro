@@ -11,7 +11,7 @@ const tr = lang === 'tr';
 /** What Nova does and makes, in our words; Nova's own site has the full story. */
 const C = tr
   ? {
-      eyebrow: 'Nova nedir?',
+      eyebrow: 'Nova nedir',
       title: "Ulgen'in arkasındaki ekip.",
       lead: 'Nova Technology; güvenli web altyapısı, siber güvenlik ve iş otomasyonu üzerine çalışan bir teknoloji şirketi. Uzun süre ayakta kalacak, ölçeklenebilir sistemler kurar. Ulgen de bu sistemlerden biri.',
       doH: 'Ne yapar',
@@ -30,11 +30,11 @@ const C = tr
         { name: 'NovaCTI', text: 'Açık kaynak istihbaratı ve altyapı sinyallerini birleştiren siber tehdit istihbaratı platformu.', href: `${NOVA_URL}platforms/novacti`, external: true, soon: false },
       ],
       contactH: 'İletişim',
-      contact: 'Bir proje, iş birliği ya da sorunuz varsa Nova’ya doğrudan yazabilirsiniz.',
+      contact: 'Bir proje, iş birliği ya da sorunuz varsa Nova’ya sitesinden ulaşabilirsiniz.',
       site: 'novatechnology.app',
     }
   : {
-      eyebrow: 'What is Nova?',
+      eyebrow: 'What is Nova',
       title: 'The team behind Ulgen.',
       lead: 'Nova Technology is a technology company working on secure web infrastructure, cybersecurity and business automation. It builds scalable systems meant to last. Ulgen is one of them.',
       doH: 'What it does',
@@ -53,7 +53,7 @@ const C = tr
         { name: 'NovaCTI', text: 'A cyber threat intelligence platform that joins open source intelligence and infrastructure signals.', href: `${NOVA_URL}platforms/novacti`, external: true, soon: false },
       ],
       contactH: 'Contact',
-      contact: 'For a project, a partnership or a question, write to Nova directly.',
+      contact: 'For a project, a partnership or a question, reach Nova through its website.',
       site: 'novatechnology.app',
     };
 ---
@@ -106,10 +106,6 @@ const C = tr
     <h2>{C.contactH}</h2>
     <div class="about-text">
       <p>{C.contact}</p>
-      <dl class="about-contact">
-        <div><dt>{tr ? 'E-posta' : 'Email'}</dt><dd><a href="mailto:support@novatechnology.app">support@novatechnology.app</a></dd></div>
-        <div><dt>Telegram</dt><dd><a href="https://t.me/NovaContLiteSupport" target="_blank" rel="noopener">@NovaContLiteSupport</a></dd></div>
-      </dl>
       <div class="about-cta">
         <a class="btn btn-primary btn-lg" href={NOVA_URL} target="_blank" rel="noopener">{C.site} ↗</a>
       </div>
