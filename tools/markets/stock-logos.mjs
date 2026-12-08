@@ -8,7 +8,8 @@
  *   3. simple-icons' one-colour mark (CC0, from node_modules).
  *
  * The site sets every logo on the same dark disc, so light logos read in both themes.
- * Leveraged single-stock ETFs take their underlying's logo, index ETFs their issuer's.
+ * Leveraged single-stock ETFs take their underlying's logo; index ETFs show the US flag
+ * (us.svg, drawn by hand and written here), as indices are shown by their country.
  * Writes apps/site/src/lib/stock-logos.ts. Rerun after tradfi.mjs:
  *
  *   node tools/markets/stock-logos.mjs
@@ -22,13 +23,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tradfi = readFileSync(join(root, 'apps/site/src/lib/tradfi.ts'), 'utf8');
 const stocks = /STOCKS[^"]*"([^"]*)"/.exec(tradfi)[1].split(' ');
 const indices = Object.keys(JSON.parse(/INDICES[^=]*= (\{[^}]*\})/.exec(tradfi)[1]));
-const tickers = [...indices, ...stocks].map((s) => s.replace(/USDT$/, ''));
+const tickers = stocks.map((s) => s.replace(/USDT$/, ''));
 
 /** Whose logo a ticker shows when it has none of its own. */
 const ALIAS = {
   NVDL: 'NVDA', TSLL: 'TSLA', MSTU: 'MSTR', MUU: 'MU', AMDL: 'AMD',
   HK0700: 'TCEHY', TENCENT: 'TCEHY', PAYP: 'PYPL', BRKB: 'BRK.B',
-  QQQ: 'IVZ', SPY: 'STT', IWM: 'BLK',
 };
 
 /** simple-icons slugs, the last resort (one colour, painted white on the disc). */
@@ -75,6 +75,14 @@ async function png(t) {
 }
 
 const files = {};
+const US = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><clipPath id="c"><circle cx="16" cy="16" r="16"/></clipPath></defs><g clip-path="url(#c)"><rect width="32" height="32" fill="#fff"/><g fill="#b22234">' +
+  [0, 4.92, 9.85, 14.77, 19.69, 24.62, 29.54].map((y) => `<rect y="${y}" width="32" height="2.46"/>`).join('') +
+  '</g><rect width="15" height="17.23" fill="#3c3b6e"/><g fill="#fff">' +
+  [[3, 3], [7.5, 3], [12, 3], [5.25, 6.3], [9.75, 6.3], [3, 9.6], [7.5, 9.6], [12, 9.6], [5.25, 12.9], [9.75, 12.9]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9"/>`).join('') +
+  '</g></g></svg>
+';
+writeFileSync(join(out, 'us.svg'), US);
+for (const s of indices) files[s] = 'us.svg';
 const tally = { vector: 0, png: 0, mark: 0, none: 0 };
 let next = 0;
 await Promise.all(
