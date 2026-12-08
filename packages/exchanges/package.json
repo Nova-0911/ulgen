@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./fx": "./src/fx/index.ts",
-    "./fx/catalog": "./src/fx/catalog.ts"
+    "./fx/catalog": "./src/fx/catalog.ts",
+    "./books": "./src/books/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
