@@ -8,6 +8,17 @@ import type { MessageKey } from '../i18n/dom.ts';
 import { currentLang, t } from '../i18n/t.ts';
 import { DEFAULT_SPEED_MS, REPLAY_SPEEDS_MS, formatCursor, fromLocalInput, speedLabel, tickTimeframe, toLocalInput, validTimeZone } from './model.ts';
 
+/** Lucide-style glyphs (24 grid) for the strip's icon buttons. */
+const ICON = {
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+  pause: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>',
+  step: '<path d="M5 5v14l10-7z" fill="currentColor" stroke="none"/><path d="M19 5v14"/>',
+  tick: '<path d="M6 7l5 5-5 5M13 7l5 5-5 5"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+} as const;
+const svg = (name: keyof typeof ICON): string =>
+  `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+
 let replaying = false;
 /** Whether a bar replay is running: paper orders stay off meanwhile (they fill at live prices). */
 export const replayActive = (): boolean => replaying;
@@ -62,9 +73,10 @@ export class ReplayStrip {
       const from = fromLocalInput(this.date.value, this.timeZone());
       if (from !== undefined) void this.startAt(from);
     });
-    this.playBtn = this.button('replayPlay', 'replayPlayHint', () => this.togglePlay());
-    this.stepBtn = this.button('replayStep', 'replayStepHint', () => this.replay.step());
-    this.tickBtn = this.button('replayStepTick', 'replayStepTickHint', () => this.replay.stepUpdate());
+    this.playBtn = this.iconButton('play', 'replayPlay', 'replayPlayHint', () => this.togglePlay());
+    this.playBtn.classList.add('ulgen-rp-play');
+    this.stepBtn = this.iconButton('step', 'replayStep', 'replayStepHint', () => this.replay.step());
+    this.tickBtn = this.iconButton('tick', 'replayStepTick', 'replayStepTickHint', () => this.replay.stepUpdate());
     for (const ms of REPLAY_SPEEDS_MS) this.speedSel.append(new Option(speedLabel(ms), String(ms), false, ms === this.speed));
     this.speedSel.title = t(M.replaySpeed);
     this.speedSel.addEventListener('change', () => {
@@ -83,9 +95,8 @@ export class ReplayStrip {
     ticksLabel.append(this.ticksBox, document.createTextNode(t(M.replayTicks)));
     this.time.className = 'ulgen-rp-time';
     this.status.className = 'ulgen-rp-status';
-    const exit = this.button(undefined, 'replayExit', () => this.onClose());
-    exit.className = 'ulgen-rp-exit';
-    exit.textContent = '×';
+    const exit = this.iconButton('close', 'replayExit', 'replayExit', () => this.onClose());
+    exit.classList.add('ulgen-rp-exit');
 
     const sep = () => Object.assign(document.createElement('span'), { className: 'ulgen-rp-sep' });
     this.el.append(title, this.pickBtn, this.date, sep(), this.playBtn, this.stepBtn, this.tickBtn, this.speedSel, ticksLabel, sep(), this.time, this.status, exit);
@@ -198,7 +209,8 @@ export class ReplayStrip {
     const s = this.replay.state;
     replaying = s.active;
     this.el.classList.toggle('is-active', s.active);
-    this.playBtn.textContent = t(s.playing ? M.replayPause : M.replayPlay);
+    this.playBtn.innerHTML = svg(s.playing ? 'pause' : 'play');
+    this.playBtn.setAttribute('aria-label', t(s.playing ? M.replayPause : M.replayPlay));
     this.playBtn.setAttribute('aria-pressed', String(s.playing));
     for (const b of [this.playBtn, this.stepBtn, this.tickBtn]) b.disabled = !s.active;
     const tz = this.timeZone();
@@ -212,6 +224,15 @@ export class ReplayStrip {
   private timeZone(): string | undefined {
     const config = this.ctx.chart.renderer.getConfig() as { timeScale?: { timezone?: unknown } } | null;
     return validTimeZone(config?.timeScale?.timezone);
+  }
+
+  /** A square button with a glyph; its name is read out and shown on hover. */
+  private iconButton(icon: keyof typeof ICON, label: MessageKey, title: MessageKey, run: () => void): HTMLButtonElement {
+    const b = this.button(undefined, title, run);
+    b.className = 'ulgen-rp-icon';
+    b.innerHTML = svg(icon);
+    b.setAttribute('aria-label', t(M[label]));
+    return b;
   }
 
   private button(label: MessageKey | undefined, title: MessageKey, run: () => void): HTMLButtonElement {

@@ -1,21 +1,35 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Bar replay strip, docked under the charts. Colours come from Vela's theme variables. */
+/* Bar replay strip, docked under the charts. Colours come from Vela's theme variables;
+   black and white only: the one filled control is Play. */
 .ulgen-rp {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 10px; min-height: 36px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px; min-height: 40px; box-sizing: border-box;
   border-top: 1px solid var(--vela-border); background: var(--vela-bg); color: var(--vela-fg); font-size: 12px;
 }
-.ulgen-rp-title { color: var(--vela-fg-bright); margin-right: 4px; }
+.ulgen-rp-title { color: var(--vela-fg-bright); font-weight: 600; margin-right: 6px; }
 .ulgen-rp button, .ulgen-rp select, .ulgen-rp-date {
-  height: 26px; padding: 0 9px; border: 1px solid var(--vela-border); border-radius: 6px; background: transparent;
+  height: 28px; padding: 0 10px; border: 1px solid var(--vela-border); border-radius: 6px; background: transparent;
   color: var(--vela-fg); font: inherit; cursor: pointer; box-sizing: border-box;
 }
-.ulgen-rp button:hover:not(:disabled), .ulgen-rp select:hover { border-color: var(--vela-fg-muted); color: var(--vela-fg-bright); }
-.ulgen-rp button:disabled { opacity: .45; cursor: default; }
-.ulgen-rp button[aria-pressed='true'] { border-color: var(--vela-accent); color: var(--vela-fg-bright); }
-.ulgen-rp-date { padding: 0 6px; color-scheme: light dark; }
-.ulgen-rp.is-picking button:first-of-type { border-color: var(--vela-accent); color: var(--vela-fg-bright); }
-.ulgen-rp-ticks { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--vela-fg-muted); }
-.ulgen-rp-sep { width: 1px; height: 18px; background: var(--vela-border); margin: 0 2px; }
-.ulgen-rp-time { color: var(--vela-fg-bright); font-variant-numeric: tabular-nums; }
+.ulgen-rp button:hover:not(:disabled), .ulgen-rp select:hover, .ulgen-rp-date:hover { border-color: var(--vela-fg-muted); color: var(--vela-fg-bright); }
+.ulgen-rp button:focus-visible, .ulgen-rp select:focus-visible, .ulgen-rp-date:focus-visible { outline: 1px solid var(--vela-fg-bright); outline-offset: 1px; }
+.ulgen-rp button:disabled { opacity: .35; cursor: default; }
+/* Picking a bar: the pick button reads as on. */
+.ulgen-rp.is-picking button:first-of-type { background: var(--vela-fg-bright); border-color: var(--vela-fg-bright); color: var(--vela-bg); }
+/* Icon buttons: square, the glyph centred. */
+.ulgen-rp .ulgen-rp-icon { display: inline-grid; place-items: center; width: 28px; padding: 0; }
+.ulgen-rp .ulgen-rp-play:not(:disabled) { background: var(--vela-fg-bright); border-color: var(--vela-fg-bright); color: var(--vela-bg); }
+.ulgen-rp .ulgen-rp-play:hover:not(:disabled) { color: var(--vela-bg); opacity: .88; }
+.ulgen-rp-date { padding: 0 8px; font-variant-numeric: tabular-nums; color-scheme: dark; }
+html[data-theme='light'] .ulgen-rp-date { color-scheme: light; }
+.ulgen-rp-date::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+.ulgen-rp select {
+  appearance: none; padding: 0 26px 0 10px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center;
+}
+.ulgen-rp select option { background: var(--vela-bg); color: var(--vela-fg); }
+.ulgen-rp-ticks { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px; cursor: pointer; color: var(--vela-fg); }
+.ulgen-rp-ticks input { width: 14px; height: 14px; margin: 0; accent-color: var(--vela-fg-bright); cursor: pointer; }
+.ulgen-rp-sep { width: 1px; height: 18px; background: var(--vela-border); margin: 0 4px; }
+.ulgen-rp-time { color: var(--vela-fg-bright); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ulgen-rp-status { color: var(--vela-fg-muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ulgen-rp .ulgen-rp-exit { width: 26px; padding: 0; font-size: 16px; line-height: 1; }
+.ulgen-rp .ulgen-rp-exit { border-color: transparent; }
