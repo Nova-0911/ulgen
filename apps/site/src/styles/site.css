@@ -763,9 +763,6 @@ html[data-theme='dark'] .lchart { --chart-bg: #000000; --chart-grid: #141416; }
   .about-hero-art small { display: none; }
 }
 .about-row h2 .about-num { margin-right: 6px; }
-.about-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
-.about-tags li { padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--fg); font-size: 13px; }
-.about-stack { margin: 0; max-width: 720px; }
 .about-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; max-width: 860px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
 .about-card { display: flex; flex-direction: column; gap: 10px; min-height: 180px; padding: 24px; background: var(--bg); transition: background .15s; }
 .about-card:hover { background: var(--surface-2); }
