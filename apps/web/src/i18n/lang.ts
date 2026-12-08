@@ -53,5 +53,5 @@ export async function loadLangPacks(lang: Lang): Promise<void> {
   if (loaded.has(lang)) return;
   loaded.add(lang);
   registerLocale(vela.default);
-  registerLocale({ locale: 'tr', messages: ours.TR });
+  registerLocale({ locale: 'tr', messages: { ...ours.VELA_TR, ...ours.TR } });
 }

@@ -1,0 +1,135 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { chartLink, type Lang } from '../lib/i18n.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = lang === 'tr';
+
+interface Feature {
+  id: string;
+  img: string;
+  h: string;
+  p: string;
+  points: string[];
+  href: string;
+}
+
+const C = tr
+  ? {
+      eyebrow: 'Özellikler',
+      title: 'Başka yerde ücretli olan, burada ücretsiz.',
+      lead: 'Saniye mumları, emir akışı, tarayıcı, kâğıt işlem ve sunucuda çalışan alarmlar. Hepsi aynı terminalde, kart bilgisi istemeden.',
+      open: 'Grafiği aç',
+      try: 'Terminalde aç',
+      cmpH: 'Karşılaştırma',
+      cmpLead: 'Yaygın grafik platformlarında bu araçlar ya ücretli paketlerde ya da hiç yok.',
+      cmpCols: ['Özellik', 'Ulgen', 'Çoğu platformda'],
+      free: 'Ücretsiz',
+      endH: 'Hesap açmadan dene',
+      end: 'Grafik, indikatörler, orderflow ve kâğıt işlem hesap olmadan çalışır. Hesap yalnızca Telegram alarmları için gerekir.',
+    }
+  : {
+      eyebrow: 'Features',
+      title: 'What costs money elsewhere is free here.',
+      lead: 'Second candles, order flow, a screener, paper trading and alerts that run on the server. All in one terminal, no card required.',
+      open: 'Open the chart',
+      try: 'Open in the terminal',
+      cmpH: 'Comparison',
+      cmpLead: 'On the common charting platforms these tools sit behind paid plans, or are missing.',
+      cmpCols: ['Feature', 'Ulgen', 'On most platforms'],
+      free: 'Free',
+      endH: 'Try it without an account',
+      end: 'Charts, indicators, order flow and paper trading work without an account. You only need one for Telegram alerts.',
+    };
+
+const F: Feature[] = tr
+  ? [
+      { id: 'chart', img: 'chart', h: 'Saniye mumları', p: 'Grafik 1 saniyelik mumlardan başlar. Veri doğrudan borsadan gelir, grafik bir saniyeden kısa sürede açılır.', points: ['1 saniyeden 1 aya zaman dilimleri', 'Onlarca indikatör ve çizim aracı', 'Pine Script ile kendi indikatörünü yaz'], href: chartLink() },
+      { id: 'orderflow', img: 'orderflow', h: 'Orderflow', p: 'Emir defteri ve gerçekleşen işlemler grafiğin yanında, canlı. Alıcı ile satıcı baskısı bir bakışta.', points: ['Derinlikli emir defteri', 'İşlem akışı (time & sales)', 'Alış ve satış baskısı'], href: chartLink(undefined, 'orderflow') },
+      { id: 'screener', img: 'screener', h: 'Tarayıcı', p: 'Bütün vadeli piyasayı RSI, fonlama oranı, hacim ve teknik görünüme göre süz. Sonuçlar canlı güncellenir.', points: ['500’den fazla kontrat', 'RSI, fonlama, hacim, değişim', 'Bir tıkla grafiğe geç'], href: chartLink(undefined, 'screener') },
+      { id: 'paper', img: 'paper', h: 'Kâğıt işlem', p: 'Sanal bakiyeyle, gerçek fiyatlar üzerinde kaldıraçlı al-sat. Piyasa, limit ve stop emirleri; kâr al ve zarar durdur.', points: ['10.000 USDT sanal bakiye', 'Kaldıraç ve yalnızca azalt', 'Pozisyon, emir ve geçmiş'], href: chartLink(undefined, 'paper') },
+      { id: 'alerts', img: 'telegram', h: 'Telegram alarmları', p: 'Alarmlar sunucuda çalışır: tarayıcı kapalıyken de tetiklenir ve Telegram’a bir kartla gelir.', points: ['Fiyat alarmları', 'Tarayıcı kapalıyken de çalışır', 'Telegram ile giriş, şifre yok'], href: chartLink(undefined, 'alerts') },
+    ]
+  : [
+      { id: 'chart', img: 'chart', h: 'Second candles', p: 'The chart starts at 1 second candles. Data comes straight from the exchange and the chart opens in under a second.', points: ['Timeframes from 1 second to 1 month', 'Dozens of indicators and drawing tools', 'Write your own indicators in Pine Script'], href: chartLink() },
+      { id: 'orderflow', img: 'orderflow', h: 'Order flow', p: 'The order book and executed trades sit live beside the chart. Buyer and seller pressure at a glance.', points: ['Order book with depth', 'Time & sales', 'Buy and sell pressure'], href: chartLink(undefined, 'orderflow') },
+      { id: 'screener', img: 'screener', h: 'Screener', p: 'Filter the whole futures market by RSI, funding rate, volume and technicals. Results update live.', points: ['Over 500 contracts', 'RSI, funding, volume, change', 'One click to the chart'], href: chartLink(undefined, 'screener') },
+      { id: 'paper', img: 'paper', h: 'Paper trading', p: 'Trade with leverage on real prices using a virtual balance. Market, limit and stop orders, take profit and stop loss.', points: ['10,000 USDT virtual balance', 'Leverage and reduce only', 'Positions, orders and history'], href: chartLink(undefined, 'paper') },
+      { id: 'alerts', img: 'telegram', h: 'Telegram alerts', p: 'Alerts run on the server: they fire with the browser closed and reach Telegram as a card.', points: ['Price alerts', 'Work with the browser closed', 'Sign in with Telegram, no password'], href: chartLink(undefined, 'alerts') },
+    ];
+
+const CMP: [string, string][] = tr
+  ? [
+      ['Saniye mumları', 'Üst paket'],
+      ['Emir defteri ve işlem akışı', 'Ücretli ya da yok'],
+      ['Tüm piyasayı tarayan tarayıcı', 'Sınırlı'],
+      ['Grafikte indikatör sayısı', 'Ücretsizde 2–3'],
+      ['Sunucuda çalışan alarm', 'Ücretsizde birkaç tane'],
+      ['Kâğıt işlem', 'Var'],
+      ['Reklam', 'Var'],
+      ['Açık kaynak kod', 'Yok'],
+    ]
+  : [
+      ['Second candles', 'Top plan'],
+      ['Order book and time & sales', 'Paid or missing'],
+      ['Screener over the whole market', 'Limited'],
+      ['Indicators per chart', '2–3 on free'],
+      ['Server-side alerts', 'A few on free'],
+      ['Paper trading', 'Yes'],
+      ['Ads', 'Yes'],
+      ['Open source code', 'No'],
+    ];
+const ours = tr ? ['Ücretsiz', 'Ücretsiz', 'Ücretsiz', 'Sınırsız', 'Ücretsiz', 'Ücretsiz', 'Yok', 'AGPL-3.0'] : ['Free', 'Free', 'Free', 'Unlimited', 'Free', 'Free', 'None', 'AGPL-3.0'];
+---
+<div class="about feat">
+  <section class="about-hero">
+    <img class="about-plate" src="/home/hero-plate-1600.webp" srcset="/home/hero-plate-1600.webp 1600w, /home/hero-plate.webp 2752w" sizes="100vw" alt="" decoding="async" />
+    <div class="wrap about-hero-in">
+      <p class="about-eyebrow">{C.eyebrow}</p>
+      <h1>{C.title}</h1>
+      <p class="about-lead">{C.lead}</p>
+      <div class="about-cta"><a class="btn btn-primary btn-lg" href={chartLink()}>{C.open}</a></div>
+    </div>
+  </section>
+
+  {F.map((f, i) => (
+    <section class:list={['wrap feat-row', { 'feat-flip': i % 2 === 1 }]} id={f.id}>
+      <figure class="feat-shot">
+        <img src={`/features/${f.img}.webp`} alt={f.h} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+      </figure>
+      <div class="feat-text">
+        <span class="about-num">{String(i + 1).padStart(2, '0')}</span>
+        <h2>{f.h}</h2>
+        <p>{f.p}</p>
+        <ul>{f.points.map((p) => <li>{p}</li>)}</ul>
+        <a class="btn btn-line" href={f.href}>{C.try}</a>
+      </div>
+    </section>
+  ))}
+
+  <section class="wrap about-row">
+    <h2>{C.cmpH}</h2>
+    <div class="about-text">
+      <p>{C.cmpLead}</p>
+      <table class="feat-cmp">
+        <thead><tr>{C.cmpCols.map((c) => <th scope="col">{c}</th>)}</tr></thead>
+        <tbody>
+          {CMP.map(([name, other], i) => (
+            <tr><th scope="row">{name}</th><td class="feat-ours">{ours[i]}</td><td>{other}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap about-row about-made">
+    <h2>{C.endH}</h2>
+    <div class="about-text">
+      <p>{C.end}</p>
+      <div class="about-cta"><a class="btn btn-primary btn-lg" href={chartLink()}>{C.open}</a></div>
+    </div>
+  </section>
+</div>
