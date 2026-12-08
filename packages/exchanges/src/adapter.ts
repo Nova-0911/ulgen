@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Bar, OrderBook, Timeframe, Trade } from '@ulgen/core';
+import type { Bar, Market, OrderBook, Timeframe, Trade } from '@ulgen/core';
 
 /** Venue-neutral surface the Data Worker (and later the server collector) talks to. */
 export interface ClockSample {
@@ -59,6 +59,8 @@ export interface SymbolMeta {
   readonly quote: string;
   /** Asset class: Binance's TradFi perps add stocks, index ETFs and commodities to crypto. */
   readonly kind: 'crypto' | 'index' | 'stock' | 'commodity' | 'forex';
+  /** The exchange a stock or index fund trades on (its session); absent for 24/7 markets. */
+  readonly market?: Market;
   /** Smallest price step. */
   readonly tickSize: number;
   /** Smallest quantity step. */

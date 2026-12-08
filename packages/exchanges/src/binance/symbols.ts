@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { type Market, marketOf } from '@ulgen/core';
 import type { SymbolMeta } from '../adapter.ts';
 import type { ExchangeInfo } from './schemas.ts';
 
@@ -36,6 +37,12 @@ function tradfiKind(underlyingType: string, base: string): SymbolMeta['kind'] | 
   if (underlyingType === 'COMMODITY') return 'commodity';
   if (underlyingType === 'EQUITY' || underlyingType.endsWith('_EQUITY')) return INDEX_ETFS[base] !== undefined ? 'index' : 'stock';
   return undefined;
+}
+
+/** The exchange behind a stock or index fund, whose session its chart can show. */
+function marketField(underlyingType: string): { market?: Market } {
+  const market = marketOf(underlyingType);
+  return market ? { market } : {};
 }
 
 /** Crypto underlyings: single coins and Binance's crypto index perps. */
@@ -76,6 +83,7 @@ export function parseSymbols(info: ExchangeInfo, quoteVolume: ReadonlyMap<string
       base: s.baseAsset,
       quote: s.quoteAsset,
       kind,
+      ...(kind === 'stock' || kind === 'index' ? marketField(s.underlyingType) : {}),
       tickSize: Number(tick),
       stepSize: Number(step),
       priceDecimals: significantDecimals(tick),

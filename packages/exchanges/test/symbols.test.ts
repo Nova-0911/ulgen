@@ -54,6 +54,9 @@ describe('parseSymbols', () => {
     expect(list.map((s) => s.symbol)).toEqual(['BTCUSDT', 'ETHUSDT', 'QQQUSDT', 'XAUUSDT', 'AAPLUSDT', 'BTCDOMUSDT', 'BTCUSDC', 'CLUSDT', 'HK0700USDT']);
     const kind = (sym: string) => list.find((s) => s.symbol === sym)?.kind;
     expect([kind('QQQUSDT'), kind('AAPLUSDT'), kind('HK0700USDT'), kind('CLUSDT')]).toEqual(['index', 'stock', 'stock', 'commodity']);
+    // the exchange whose session a stock or fund chart can show; 24/7 markets have none
+    const market = (sym: string) => list.find((s) => s.symbol === sym)?.market;
+    expect([market('QQQUSDT'), market('AAPLUSDT'), market('HK0700USDT'), market('CLUSDT'), market('BTCUSDT')]).toEqual(['US', 'US', 'HK', undefined, undefined]);
     // pre-IPO and FX contracts stay out
     expect(list[0]).toEqual({
       symbol: 'BTCUSDT',

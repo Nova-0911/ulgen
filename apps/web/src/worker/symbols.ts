@@ -18,7 +18,8 @@ interface Cached {
   readonly list: SymbolMeta[];
 }
 
-const CACHE_KEY = 'symbols:v1';
+// v2: symbols carry their exchange (`market`) for trading sessions.
+const CACHE_KEY = 'symbols:v2';
 /** A cached list older than this is refreshed in the background (listings change rarely). */
 export const SYMBOLS_MAX_AGE_MS = 6 * 3_600_000;
 

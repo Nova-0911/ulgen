@@ -50,12 +50,12 @@ describe('SymbolDirectory', () => {
     openGate();
     expect((await p).map((m) => m.symbol)).toEqual(['BTCUSDT', 'ETHUSDT']);
     expect(dir.get('ethusdt')?.symbol).toBe('ETHUSDT');
-    expect(cache.data.get('symbols:v1')).toMatchObject({ at: 1_000_000 });
+    expect(cache.data.get('symbols:v2')).toMatchObject({ at: 1_000_000 });
   });
 
   it('answers from a fresh cache at once, without downloading', async () => {
     const { dir, cache, fetches, openGate } = setup([[meta('XRPUSDT')]]);
-    await cache.set('symbols:v1', { at: 1_000_000 - 1_000, list: [meta('BTCUSDT')] });
+    await cache.set('symbols:v2', { at: 1_000_000 - 1_000, list: [meta('BTCUSDT')] });
     expect((await dir.list()).map((m) => m.symbol)).toEqual(['BTCUSDT']);
     openGate();
     await flush();
@@ -64,7 +64,7 @@ describe('SymbolDirectory', () => {
 
   it('answers from a stale cache at once and refreshes after the gate', async () => {
     const { dir, cache, fetches, openGate } = setup([[meta('XRPUSDT')]]);
-    await cache.set('symbols:v1', { at: 1_000_000 - SYMBOLS_MAX_AGE_MS - 1, list: [meta('BTCUSDT')] });
+    await cache.set('symbols:v2', { at: 1_000_000 - SYMBOLS_MAX_AGE_MS - 1, list: [meta('BTCUSDT')] });
     expect((await dir.list()).map((m) => m.symbol)).toEqual(['BTCUSDT']);
     expect(fetches()).toBe(0);
     openGate();
