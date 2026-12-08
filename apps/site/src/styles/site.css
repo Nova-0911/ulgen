@@ -866,3 +866,4 @@ html.find-open { overflow: hidden; }
 .toolbar .tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .toolbar .tabs::-webkit-scrollbar { display: none; }
 .toolbar .tabs button { flex: none; white-space: nowrap; }
+.about-hero--split .nova-plate { opacity: .4; object-position: 50% 45%; }
