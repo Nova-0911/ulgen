@@ -70,7 +70,7 @@ The value proposition, in priority order:
 
 | Pine runtime | PineTS (`pinets`) via `@luxalgo/vela-pinets`, worker mode |
 
-| Backend (Phase 2) | Node.js LTS, Fastify, `ws`, PostgreSQL 16 + TimescaleDB, Docker Compose, Caddy |
+| Backend (Phase 2) | Node.js LTS, Fastify, `ws`, PostgreSQL 16 + TimescaleDB, Docker Compose; nginx and Cloudflare Tunnel in front (see "Deployment") |
 
 | Tests | Vitest |
 
@@ -297,6 +297,24 @@ Show `now + clockOffset − event.E` in ms in the UI corner, as a rolling median
 \- Chart visible after reload: \*\*< 1 s\*\* (IndexedDB bar cache, Phase 1)
 
 \- Measure, don't guess: `npx pnpm@10 --filter @ulgen/web build && npx pnpm@10 perf` reports first paint (split into network and our own cost), app latency and frame times through the installed Edge/Chrome. Report the numbers before and after every step that touches the data path or startup.
+
+
+
+\## Deployment
+
+
+
+Decided 2026-12-08, replacing Caddy (the shared host's nginx already owns ports 80 and 443): nginx serves the static build and proxies `/api/` to the server, and Cloudflare Tunnel (`cloudflared`) carries the public traffic to it, so no port is opened for Ulgen.
+
+
+
+\- `deploy/build.sh` builds the site at the root and the app under `/chart/` into `deploy/out`; nothing in it may point at localhost.
+
+\- `docker compose -p ulgen` runs the database and the server, bound to 127.0.0.1 only, with CPU and memory limits.
+
+\- nginx (`deploy/nginx/ulgen.conf`) listens on a local port only; `cloudflared` is its sole client.
+
+\- Until there is a domain, the tunnel is a quick tunnel whose `*.trycloudflare.com` name changes when it restarts (and `PUBLIC_ORIGIN` must follow). With a domain it becomes a named tunnel; Telegram login waits for that, since it needs a fixed origin.
 
 
 
