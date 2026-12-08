@@ -12,7 +12,8 @@ const tr = lang === 'tr';
 const C = tr
   ? {
       eyebrow: 'Bir Nova ürünü · Yakında',
-      lead: 'Duygudan arınmış, tamamen veriye dayalı bir algoritmik işlem motoru. Stratejiyi kurar, geçmiş veride sınar ve merkezi ya da merkeziyetsiz borsalarda kendiliğinden işletir.',
+      lead: 'Veriye dayalı strateji geliştirme ve otomatik işlem için tasarlanmış algoritmik bir işlem motoru.',
+      lead2: 'Stratejilerini oluştur, geçmiş piyasa verileri üzerinde test et ve merkezi veya merkeziyetsiz borsalarda otomatik olarak yürüt.',
       sections: [
         {
           h: 'Sistematik strateji',
@@ -39,7 +40,8 @@ const C = tr
     }
   : {
       eyebrow: 'A Nova product · Coming soon',
-      lead: 'A fully data-driven algorithmic trading engine with the emotion taken out. It builds a strategy, tests it on historical data and runs it on its own across centralised and decentralised exchanges.',
+      lead: 'An algorithmic trading engine built for data-driven strategy development and automated trading.',
+      lead2: 'Build your strategies, test them on historical market data and run them automatically on centralised or decentralised exchanges.',
       sections: [
         {
           h: 'Systematic strategy',
@@ -72,6 +74,7 @@ const C = tr
       <p class="about-eyebrow">{C.eyebrow}</p>
       <h1>CryptoWizard</h1>
       <p class="about-lead">{C.lead}</p>
+      <p class="about-lead">{C.lead2}</p>
     </div>
   </section>
 
