@@ -6,9 +6,8 @@ import type { Lang } from '../lib/i18n.ts';
 import { fetchFunding, fetchKlines, formatCompact, formatLast, formatPct, type Funding, type Ticker } from '../lib/market.ts';
 import { SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
 import { assetClass } from '../lib/tradfi.ts';
-import { inSession, sessionAt } from '@ulgen/core';
-import { sessionCandles, sessionSource } from '../lib/session-klines.ts';
-import { onBoard } from './live.ts';
+import { type SessionTicker, sessionCandles, sessionSource } from '../lib/session-klines.ts';
+import { onBoard, wantSessions } from './live.ts';
 import { esc, fetchNews, when } from './news.ts';
 
 const base = (s: string) => s.replace(/USDT$/, '');
@@ -19,52 +18,20 @@ function paintChange(el: Element | null, pct: number, chip = false): void {
   el.className = `num ${chip ? 'chip ' : ''}${pct >= 0 ? 'up' : 'down'}`;
 }
 
-/**
- * A US index fund card's regular-session figures, as TradingView shows the fund: in the
- * session, the live price against the previous session's close; outside it, the last
- * session's close and its change ("At close"). The perpetual's night and weekend prices
- * are Binance's alone, so they never stand in for the exchange's.
- */
-interface SessionCard {
-  /** Session days (time = the local date at UTC midnight), oldest first. */
-  readonly days: Array<{ readonly time: number; readonly close: number }>;
-  /** The newest price seen in a session, to close the day the page watched. */
-  seen?: { day: number; price: number };
-}
-const sessionCards = new Map<string, SessionCard>();
-
-function paintSession(el: HTMLElement, card: SessionCard, t: Ticker | undefined): void {
-  const now = Date.now();
-  const w = sessionAt('US', now);
-  let last: number | undefined;
-  let prev: number | undefined;
-  if (w && t) {
-    card.seen = { day: w.day, price: t.last };
-    last = t.last;
-    prev = card.days.filter((d) => d.time < w.day).at(-1)?.close;
-  } else if (!inSession('US', now)) {
-    const day = card.days.at(-1);
-    // A session this page watched to its end closes at the last price it saw.
-    last = card.seen && (!day || card.seen.day >= day.time) ? card.seen.price : day?.close;
-    const before = card.seen && (!day || card.seen.day > day.time) ? day : card.days.at(-2);
-    prev = before?.close;
-  }
-  const state = el.querySelector<HTMLElement>('[data-f="state"]');
-  if (state) state.textContent = w ? '' : (state.dataset.text ?? '');
-  if (last === undefined) return;
-  const lastEl = el.querySelector('[data-f="last"]');
-  if (lastEl) lastEl.textContent = formatLast(last);
-  if (prev !== undefined) paintChange(el.querySelector('[data-f="chg"]'), ((last - prev) / prev) * 100);
-}
-
 /** Price and change into every `[data-row]` / `[data-spark]` / `[data-big]` under root. */
 function paintRows(root: ParentNode, board: ReadonlyMap<string, Ticker>): void {
   for (const el of root.querySelectorAll<HTMLElement>('[data-row], [data-spark], [data-big], [data-tcard]')) {
     const s = el.dataset.row ?? el.dataset.spark ?? el.dataset.big ?? el.dataset.tcard!;
     const t = board.get(s);
     if (el.dataset.session === 'US') {
-      const card = sessionCards.get(s);
-      if (card) paintSession(el, card, t);
+      // The board serves stocks and funds in their session (live.ts).
+      const q = t as (Ticker & Partial<Pick<SessionTicker, 'closed'>>) | undefined;
+      if (!q) continue;
+      const last = el.querySelector('[data-f="last"]');
+      if (last) last.textContent = formatLast(q.last);
+      paintChange(el.querySelector('[data-f="chg"]'), q.changePct);
+      const state = el.querySelector<HTMLElement>('[data-f="state"]');
+      if (state) state.textContent = q.closed ? (state.dataset.text ?? '') : '';
       continue;
     }
     if (!t) continue;
@@ -98,23 +65,11 @@ export function startHome(): void {
     charts.set(el.dataset.spark!, c);
     const sym = el.dataset.spark!;
     if (el.dataset.session === 'US') {
-      // A month of session hours (from 30 m candles), and the session days for the change.
-      sessionSource(sym, '1h', 31).then(
-        (raw) => {
-          c.set(sessionCandles('US', raw, '1h'));
-          sessionCards.set(sym, { days: sessionCandles('US', raw, '1d') });
-        },
-        () => {},
-      );
+      // A month of session hours (from 30 m candles); price and change come from SessionTickers.
+      sessionSource(sym, '1h', 31).then((raw) => c.set(sessionCandles('US', raw, '1h')), () => {});
       continue;
     }
     fetchKlines(sym, '4h', 180).then((k) => c.set(k), () => {});
-  }
-
-  // US stock cards: the session days for their close and change (one 30 m page each).
-  for (const el of body.querySelectorAll<HTMLElement>('[data-tcard][data-session="US"]')) {
-    const sym = el.dataset.tcard!;
-    sessionSource(sym, '1d', 10).then((raw) => sessionCards.set(sym, { days: sessionCandles('US', raw, '1d') }), () => {});
   }
 
   // Forex: its own venues (lib/fx.ts), loaded once the page is up; monthly sparks from 4h candles.
@@ -169,6 +124,9 @@ export function startHome(): void {
       <span class="num" data-f="chg"></span>
     </a>`;
 
+  // Stocks and funds in their session: the cards, and the most traded for the movers lists.
+  wantSessions([...body.querySelectorAll<HTMLElement>('[data-session="US"]')].map((e) => e.dataset.spark ?? e.dataset.tcard!));
+  wantSessions({ top: 30 });
   const track = body.querySelector<HTMLElement>('[data-trending]');
   onBoard((board) => {
     // The crypto lists hold coins only; stocks get their own section.

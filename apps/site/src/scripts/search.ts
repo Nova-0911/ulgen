@@ -3,7 +3,8 @@
 import { logoHtml } from '../lib/icons.ts';
 import { formatLast, formatPct, type Ticker } from '../lib/market.ts';
 import { baseAsset } from '../lib/base-asset.ts';
-import { onBoard } from './live.ts';
+import { stockMarket } from '../lib/tradfi.ts';
+import { onBoard, wantSessions } from './live.ts';
 
 /** What the header hands the search (Header.astro, `data-find`). */
 export interface FindData {
@@ -56,6 +57,8 @@ export function startFind(): void {
   let boardOn = false;
 
   const quote = (symbol: string): string => {
+    // A stock or fund comes in its session once asked for (live.ts); empty until then.
+    if (stockMarket(symbol)) wantSessions([symbol]);
     const t = board.get(symbol);
     if (!t) return '<span class="find-q"></span>';
     const dir = t.changePct > 0 ? 'up' : t.changePct < 0 ? 'down' : '';

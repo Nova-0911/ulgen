@@ -16,10 +16,14 @@ const CLASS = { EQUITY: 'stock', KR_EQUITY: 'stock', HK_EQUITY: 'stock', CN_EQUI
 /** Index ETFs: funds that track an index, shown as such (Binance lists no index itself). */
 const INDEX = { QQQ: 'Nasdaq 100', SPY: 'S&P 500', IWM: 'Russell 2000' };
 const sets = { index: [], stock: [], commodity: [], other: [] };
+/** The exchange of each stock outside the US (its session); every other stock is US. */
+const EXCHANGE = { HK_EQUITY: 'HK', KR_EQUITY: 'KR', TW_EQUITY: 'TW', CN_EQUITY: 'CN' };
+const nonUs = {};
 for (const s of info.symbols) {
   if (s.status !== 'TRADING' || !/PERPETUAL$/.test(s.contractType) || s.quoteAsset !== 'USDT' || !/^[A-Z0-9]+$/.test(s.symbol)) continue;
   if (s.underlyingType === 'COIN' || s.underlyingType === 'INDEX') continue;
   const cls = CLASS[s.underlyingType] ?? 'other';
+  if (EXCHANGE[s.underlyingType]) nonUs[s.symbol] = EXCHANGE[s.underlyingType];
   sets[cls === 'stock' && INDEX[s.baseAsset] ? 'index' : cls].push(s.symbol);
 }
 for (const v of Object.values(sets)) v.sort();
@@ -35,6 +39,12 @@ export const STOCKS: ReadonlySet<string> = new Set(${list(sets.stock)}.split(' '
 export const COMMODITIES: ReadonlySet<string> = new Set(${list(sets.commodity)}.split(' '));
 /** Other TradFi contracts: currencies, pre-IPO and pre-market. */
 export const OTHER_TRADFI: ReadonlySet<string> = new Set(${list(sets.other)}.split(' '));
+
+/** Stocks listed outside the US, by exchange (the rest are US). */
+const NON_US: Readonly<Record<string, 'HK' | 'KR' | 'TW' | 'CN'>> = ${JSON.stringify(Object.fromEntries(Object.entries(nonUs).sort()))};
+/** The exchange whose session a stock or index fund follows; undefined for 24/7 markets. */
+export const stockMarket = (symbol: string): 'US' | 'HK' | 'KR' | 'TW' | 'CN' | undefined =>
+  symbol in INDICES ? 'US' : STOCKS.has(symbol) ? (NON_US[symbol] ?? 'US') : undefined;
 
 export type AssetClass = 'crypto' | 'index' | 'stock' | 'commodity' | 'other';
 /** A contract's asset class; anything not listed is crypto. */

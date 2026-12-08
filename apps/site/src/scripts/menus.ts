@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { formatLast, formatPct } from '../lib/market.ts';
-import { onBoard } from './live.ts';
+import { onBoard, wantSessions } from './live.ts';
 import { esc, fetchNews, when } from './news.ts';
 
 /**
@@ -108,6 +108,7 @@ export function startMenus(): void {
   const fillMarkets = (menu: HTMLElement) => {
     if (marketsLive) return;
     marketsLive = true;
+    wantSessions([...menu.querySelectorAll<HTMLElement>('[data-card]')].map((c) => c.dataset.card!));
     onBoard((board) => {
       for (const card of menu.querySelectorAll<HTMLElement>('[data-card]')) {
         const t = board.get(card.dataset.card!);

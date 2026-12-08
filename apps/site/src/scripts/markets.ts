@@ -5,9 +5,9 @@ import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, symbolPath } from '../lib/i18n.ts';
 import { formatCompact, formatLast, formatPct, type Ticker } from '../lib/market.ts';
 import { SITE_SYMBOLS } from '../lib/symbols.ts';
-import { type AssetClass, assetClass } from '../lib/tradfi.ts';
+import { type AssetClass, INDICES, STOCKS, assetClass } from '../lib/tradfi.ts';
 import { createHeatmap } from './heatmap.ts';
-import { onBoard } from './live.ts';
+import { onBoard, wantSessions } from './live.ts';
 
 type SortKey = 'symbol' | 'last' | 'changePct' | 'high' | 'low' | 'quoteVolume';
 
@@ -47,6 +47,9 @@ export function startMarkets(): void {
   const prev = new Map<string, number>();
 
   const render = () => {
+    // The class shown loads its session candles first (the rest follow).
+    if (only === 'index') wantSessions(Object.keys(INDICES));
+    else if (only === 'stock') wantSessions(STOCKS);
     const q = filter.value.trim().toUpperCase();
     const rows = [...latest.values(), ...fx.values()].filter((t) => inClass(t) && (!q || t.symbol.includes(q)));
     rows.sort((a, b) => {
@@ -67,6 +70,8 @@ export function startMarkets(): void {
     for (const t of rows) prev.set(t.symbol, t.last);
   };
 
+  // Every stock and index fund in its session (live.ts loads their candles, six at a time).
+  wantSessions('all');
   onBoard((b) => {
     latest = b;
     render();

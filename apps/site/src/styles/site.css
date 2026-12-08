@@ -583,6 +583,8 @@ table.market { width: 100%; border-collapse: collapse; }
 .sym-ranges button[aria-pressed='true'] { background: var(--inv-bg); color: var(--inv-fg); }
 .sym-full { color: var(--muted); font-size: 13px; font-weight: 600; }
 .sym-full:hover { color: var(--bright); }
+.market-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.sym-state { color: var(--muted); font-size: 13px; }
 .sym-session { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .sym .sym-canvas { display: block; width: 100%; height: clamp(360px, 36vw, 520px); border: 1px solid var(--border); border-radius: 12px; }
 .sym-side { display: grid; gap: 30px; align-content: start; }

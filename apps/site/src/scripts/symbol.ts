@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { drawLearnChart, type LearnChartSpec } from '../lib/learnchart.ts';
-import { type Candle, fetchKlines, fetchOpenInterest, fetchPremium, formatCompact, formatLast, formatPct, liveKline } from '../lib/market.ts';
-import { mergeLive, sessionCandles, sessionSource, sourceInterval } from '../lib/session-klines.ts';
+import { type Candle, type Ticker, fetchKlines, fetchOpenInterest, fetchPremium, formatCompact, formatLast, formatPct, liveKline } from '../lib/market.ts';
+import { type SessionTicker, mergeLive, sessionCandles, sessionSource, sourceInterval } from '../lib/session-klines.ts';
 import { technicals, type Rating } from '../lib/technicals.ts';
-import { onBoard } from './live.ts';
+import { onBoard, wantSessions } from './live.ts';
 import { loadNews } from './news.ts';
 
 /** Days back for each performance cell; -1 is the start of the year. */
@@ -142,8 +142,13 @@ export function startSymbol(): void {
     set('[data-f="countdown"]', `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`);
   }, 1000);
 
-  onBoard((board) => {
-    const t = board.get(symbol);
+  // Stocks and index funds (this one and the related list): the exchange's session.
+  // The board serves them in their session (live.ts) once asked for.
+  wantSessions([symbol, ...[...root.querySelectorAll<HTMLElement>('[data-other][data-session]')].map((a) => a.dataset.other!)]);
+  const paintBoard = (board: ReadonlyMap<string, Ticker>): void => {
+    const t: (Ticker & Partial<Pick<SessionTicker, 'closed'>>) | undefined = board.get(symbol);
+    const state = $('[data-f="state"]');
+    if (state) state.textContent = t?.closed ? (state.dataset.text ?? '') : '';
     if (t) {
       const abs = t.last - t.open;
       // The change in the price's own decimals, not the float's.
@@ -166,6 +171,7 @@ export function startSymbol(): void {
       c.textContent = formatPct(o.changePct);
       c.dataset.dir = sign(o.changePct);
     }
-  });
+  };
+  onBoard(paintBoard);
   void loadNews();
 }
