@@ -1,8 +1,54 @@
 diff --git a/dist/chunk-TE7NAILP.js b/dist/chunk-TE7NAILP.js
-index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..b72ac75c8a5a3eff7e3bc67243785fbac1b87c85 100644
+index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..ad5569a37117abcd540741f767b52c6a5ab0cf4d 100644
 --- a/dist/chunk-TE7NAILP.js
 +++ b/dist/chunk-TE7NAILP.js
-@@ -19689,6 +19689,13 @@ var UserDrawingController = class {
+@@ -7385,7 +7385,10 @@ var InputController = class {
+       this.startY = y;
+       this.prevPressDrawing = this.lastPressDrawing;
+       this.lastPressDrawing = false;
+-      if (e.button === 0 && this.drawings && this.deps.drawingsClaim?.(x, y)) {
++      // Ulgen patch: a drawing whose body reaches under the price or time scale (a long/short
++      // box often does) took presses meant for the scale. On a scale strip only an armed tool
++      // or a placement in flight claims the press; an existing drawing does not.
++      if (e.button === 0 && this.drawings && this.deps.drawingsClaim?.(x, y, this.regionAt(x, y) !== "data")) {
+         this.region = "drawing";
+         this.lastPressDrawing = true;
+         this.deps.drawingsPointerDown?.(x, y, this.snapMode(e), e.shiftKey, e.ctrlKey || e.metaKey);
+@@ -7481,8 +7484,8 @@ var InputController = class {
+           }
+         }
+       } else if (this.el) {
+-        const drawCursor = this.deps.drawingsCursor?.(x, y);
+         const r = this.regionAt(x, y);
++        const drawCursor = r === "data" ? this.deps.drawingsCursor?.(x, y) : null;
+         this.el.style.cursor = drawCursor ?? (r === "price" ? "ns-resize" : r === "time" ? "ew-resize" : r === "separator" ? "row-resize" : "");
+         if (this.drawings) this.deps.drawingsPointerMove?.(x, y, this.snapMode(e), e.shiftKey, e.ctrlKey || e.metaKey);
+       }
+@@ -15455,8 +15458,9 @@ var DrawingInteraction = class {
+     return draft.anchors[draft.anchors.length - 1] ?? null;
+   }
+   /** Should the drawing layer win this press (vs pan)? Armed/placing/pressed, or over a drawing/handle. */
+-  claim(x, y) {
++  claim(x, y, onScale = false) {
+     if (this.deps.activeTool() != null || this.state.kind !== "idle") return true;
++    if (onScale) return false;
+     return this.hitAt(x, y) != null;
+   }
+   /** A cursor hint for hovering (pointer over a drawing/handle), or null off any drawing. */
+@@ -19208,10 +19212,10 @@ var UserDrawingController = class {
+   }
+   // ── pointer/keyboard entry points (driven by InputController/KeyboardController) ──
+   /** Should the drawing layer win this press (vs pan)? */
+-  claim(x, y) {
++  claim(x, y, onScale = false) {
+     if (this.measureMode || this.eraserMode) return true;
+     if (this.magnifierChipAt(x, y)) return true;
+-    return this.interaction.claim(x, y);
++    return this.interaction.claim(x, y, onScale);
+   }
+   /** The topmost visible (unlocked) magnifier whose timeframe chip contains (x, y) —
+    *  the chip's rect is what the painter measured last frame. */
+@@ -19689,6 +19693,13 @@ var UserDrawingController = class {
      this.render();
    }
    onResize() {
@@ -16,3 +62,12 @@ index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..b72ac75c8a5a3eff7e3bc67243785fba
      this.finishTextEditor(true);
      this.popup.close();
      this.render();
+@@ -22911,7 +22922,7 @@ var NativeRenderer = class {
+       resetPaneSize: (y) => this.resetPaneSize(y),
+       resetView: () => this.resetView(),
+       // User drawings claim a gesture before pan when armed / over a drawing.
+-      drawingsClaim: (x, y) => this.userDrawings?.claim(x, y) ?? false,
++      drawingsClaim: (x, y, onScale) => this.userDrawings?.claim(x, y, onScale) ?? false,
+       drawingsMeasureStart: (x, y, snap) => this.userDrawings?.beginMeasureAt(x, y, snap) ?? false,
+       drawingsMarqueeStart: (x, y) => this.userDrawings?.beginMarqueeAt(x, y) ?? false,
+       drawingsDeleteAt: (x, y) => this.userDrawings?.deleteAt(x, y, true) ?? false,
