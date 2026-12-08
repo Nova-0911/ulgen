@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { symbolKind, type SymbolMeta, type Ticker } from '@ulgen/exchanges';
+import type { SymbolMeta, Ticker } from '@ulgen/exchanges';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { TickerBoard } from '../../feed/tickers.ts';
-import { formatChange, formatPrice, groupSections, matchSymbols } from './format.ts';
+import { displayTicker, formatChange, formatPrice, groupSections, matchSymbols } from './format.ts';
 import { useWatchlist } from './store.ts';
 import { M } from '../../i18n/messages.ts';
 import { useLang } from '../../i18n/react.ts';
 import { t } from '../../i18n/t.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
+import { keyKind } from './forex.ts';
 
 type Kind = SymbolMeta['kind'];
 const SECTION_ORDER: readonly Kind[] = ['crypto', 'forex', 'index', 'stock', 'commodity'];
@@ -94,7 +95,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
   // The list knows each symbol's class (a stock from its underlying); before it loads,
   // the ticker alone gives a first guess. `all` changes when the list arrives.
   const sections = useMemo(
-    () => groupSections(list, (s) => meta.current.get(s)?.kind ?? symbolKind(s), SECTION_ORDER),
+    () => groupSections(list, (s) => meta.current.get(s)?.kind ?? keyKind(s), SECTION_ORDER),
     [list, all],
   );
   const matches = useMemo(() => matchSymbols(query, all, 8, listed), [query, all, listed]);
@@ -122,7 +123,7 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
           <ul className="ulgen-wl-matches" role="listbox">
             {matches.map((s) => (
               <li key={s} role="option" aria-selected={false} onMouseDown={(e) => (e.preventDefault(), commit(s))}>
-                {s}
+                {displayTicker(s)}
               </li>
             ))}
           </ul>
@@ -157,16 +158,16 @@ export function Watchlist({ tickers, symbols, active, onPick }: WatchlistProps) 
                 className="ulgen-wl-row"
                 data-active={s === active || undefined}
                 onClick={() => onPick(s)}
-                title={meta.current.get(s) ? `${s} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : s}
+                title={meta.current.get(s) ? `${displayTicker(s)} · ${meta.current.get(s)!.base}/${meta.current.get(s)!.quote}` : displayTicker(s)}
               >
                 <span className="ulgen-wl-sym">
                   <span
                     className="ulgen-wl-logo"
                     ref={(el) => {
-                      if (el && !el.firstChild) el.append(symbolLogo(s));
+                      if (el && !el.firstChild) el.append(symbolLogo(displayTicker(s)));
                     }}
                   />
-                  {s}
+                  {displayTicker(s)}
                 </span>
                 <span
                   className="ulgen-wl-last"

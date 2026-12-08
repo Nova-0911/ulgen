@@ -4,6 +4,7 @@ import { LatencyMeter } from '../latency/meter.ts';
 import { FrameBatcher } from './frame-batcher.ts';
 import { WorkerClient } from './worker-client.ts';
 import { WorkerProvider } from '../provider/worker-provider.ts';
+import { FxProvider } from '../provider/fx-provider.ts';
 import { TickerBoard } from './tickers.ts';
 
 import type { WorkerToMain } from '../protocol.ts';
@@ -53,6 +54,8 @@ addEventListener('pagehide', persist);
 
 export const batcher = new FrameBatcher();
 export const provider = new WorkerProvider(client, batcher);
+/** Forex pairs (`fx:EURUSD`), on the same worker path. */
+export const fxProvider = new FxProvider(provider);
 export const tickers = new TickerBoard(client);
 export const latency = new LatencyMeter(client, batcher);
 

@@ -4,7 +4,8 @@ import { M } from '../../i18n/messages.ts';
 import { registerIcon, registerSidePanel } from '@luxalgo/vela/plugin';
 import type { Root } from 'react-dom/client';
 import { client, provider, tickers } from '../../feed/boot.ts';
-import { bareTicker } from './format.ts';
+import { bareTicker, chartSymbol } from './format.ts';
+import { withForex } from './forex.ts';
 import type { SymbolCard } from './symbol-card.ts';
 
 export const WATCHLIST_PANEL = 'ulgen.watchlist';
@@ -16,8 +17,7 @@ const WATCHLIST_ICON =
   '<path d="M17.5 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>' +
   '</svg>';
 
-/** The chart symbol for a ticker. Always prefixed: a bare ticker would wait for Vela's symbol index. */
-export const chartSymbol = (ticker: string): string => `binance:${ticker}`;
+export { chartSymbol };
 
 /**
  * Registers the watchlist as a Vela side panel. The React part is a lazy chunk,
@@ -60,7 +60,7 @@ export function registerWatchlist(): void {
           import('./symbol-card.ts'),
         ]);
         if (disposed || root) return;
-        const symbols = () => provider.symbolMap();
+        const symbols = () => withForex(provider.symbolMap());
         // The list scrolls; the card stays at the foot of the panel.
         body.classList.add('ulgen-wl-body');
         const listEl = document.createElement('div');

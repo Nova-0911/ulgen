@@ -9,7 +9,8 @@ import { M } from '../../i18n/messages.ts';
 import { onLangChange, t } from '../../i18n/t.ts';
 import { PERFORMANCE_PERIODS, type Overview, type PerformancePeriod, type Rating, type Votes } from '../../worker/overview.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
-import { formatChange, formatCompact, formatCountdown, formatFunding, formatPrice, formatSignedPrice } from './format.ts';
+import { fxDescription, fxPair } from '@ulgen/exchanges/fx/catalog';
+import { displayTicker, formatChange, formatCompact, formatCountdown, formatFunding, formatPrice, formatSignedPrice } from './format.ts';
 
 export interface SymbolCardDeps {
   readonly client: WorkerClient;
@@ -114,8 +115,12 @@ export class SymbolCard {
     this.chg.textContent = '–';
     delete this.last.dataset.dir;
     this.chg.dataset.dir = 'flat';
-    this.sym.textContent = symbol;
-    this.el.querySelector('.ulgen-card-logo')!.replaceChildren(symbolLogo(symbol, 22));
+    this.sym.textContent = displayTicker(symbol);
+    this.el.querySelector('.ulgen-card-logo')!.replaceChildren(symbolLogo(displayTicker(symbol), 22));
+    // A forex pair is spot from another venue: no mark, funding, open interest, nor the
+    // Binance-based performance and technicals.
+    const forex = fxPair(symbol) !== undefined;
+    for (const el of this.perpOnly()) el.hidden = forex;
     this.overview = undefined;
     this.paintOverview();
     this.setMeta();
@@ -160,7 +165,19 @@ export class SymbolCard {
   private setMeta(): void {
     this.meta = this.metaMap.get(this.symbol);
     const m = this.meta;
-    this.name.textContent = m ? t(M.cardName, { base: assetName(m.base), quote: assetName(m.quote) }) : t(M.cardNameUnknown);
+    const pair = fxPair(this.symbol);
+    const badge = this.el.querySelector<HTMLElement>('.ulgen-card-badge')!;
+    badge.dataset.t = pair ? 'sectionForex' : 'cardPerp';
+    badge.textContent = t(pair ? M.sectionForex : M.cardPerp);
+    if (pair) this.name.textContent = fxDescription(pair);
+    else this.name.textContent = m ? t(M.cardName, { base: assetName(m.base), quote: assetName(m.quote) }) : t(M.cardNameUnknown);
+  }
+
+  /** The parts that exist only for a Binance perpetual. */
+  private perpOnly(): HTMLElement[] {
+    const cells = (['mark', 'index', 'funding', 'oi'] as const).map((f) => this.cells.get(f)?.closest<HTMLElement>('dl > div'));
+    const blocks = [...this.el.querySelectorAll<HTMLElement>('.ulgen-card-h, .ulgen-card-perf, .ulgen-card-tech')];
+    return [...cells.filter((e): e is HTMLElement => e != null), ...blocks];
   }
 
   private get decimals(): number | undefined {
