@@ -126,8 +126,9 @@ export interface Candle {
 }
 
 /** Up to 99 klines cost weight 1. */
-export async function fetchKlines(symbol: string, interval: string, limit: number): Promise<Candle[]> {
-  const res = await fetch(`${REST}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
+export async function fetchKlines(symbol: string, interval: string, limit: number, endTime?: number): Promise<Candle[]> {
+  const end = endTime === undefined ? '' : `&endTime=${endTime}`;
+  const res = await fetch(`${REST}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}${end}`);
   if (!res.ok) throw new Error(`klines: HTTP ${res.status}`);
   return z
     .array(klineRow)

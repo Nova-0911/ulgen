@@ -16,6 +16,8 @@ const name = displayName(sym, lang);
 const fx = sym.kind === 'forex' ? FX_PAIRS.find((p) => p.symbol === sym.symbol) : undefined;
 // The chart app keys forex pairs FX:EURUSD.
 const chartSym = fx ? `FX:${sym.symbol}` : sym.symbol;
+// Pages of stocks and index funds are all US-listed: their chart shows the US session.
+const usSession = sym.kind === 'stock' || sym.kind === 'index';
 const venue = fx ? { kraken: 'Kraken', hyperliquid: 'Hyperliquid', 'binance-spot': 'Binance' }[fx.venue] : 'Binance';
 const perf = tr ? ['1H', '1A', '3A', '6A', 'YBB', '1Y'] : ['1W', '1M', '3M', '6M', 'YTD', '1Y'];
 // Range label, candle interval.
@@ -28,10 +30,10 @@ const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol && (s.kind ===
 const L = tr
   ? {
       markets: 'Piyasalar',
-      kind: { crypto: 'Kripto', index: 'Endeksler', commodity: 'Metaller', stock: 'Hisseler', forex: 'Döviz' }[sym.kind],
+      kind: { crypto: 'Kripto', index: 'Endeks fonları', commodity: 'Metaller', stock: 'Hisseler', forex: 'Döviz' }[sym.kind],
       alert: 'Alarm kur',
       stats: 'Önemli veriler',
-      range: 'Günlük aralık',
+      range: usSession ? '24 saatlik aralık (7/24)' : 'Günlük aralık',
       volume: 'Hacim (24s)',
       mark: 'İşaret fiyatı',
       index: 'Endeks fiyatı',
@@ -47,13 +49,14 @@ const L = tr
       votes: (b: string, n: string, s: string) => `Al ${b} · Nötr ${n} · Sat ${s}`,
       about: `${name} hakkında`,
       chartFull: 'Tam ekran grafikte aç',
+      session: 'Yalnızca ABD seansı (New York 09:30–16:00), borsadaki gibi. Kontrat 7/24 işlem görür; seans dışı fiyatlar borsa fiyatı değildir. Tam ekran grafikte ETH 7/24 görünümü açar.',
     }
   : {
       markets: 'Markets',
-      kind: { crypto: 'Crypto', index: 'Indices', commodity: 'Metals', stock: 'Stocks', forex: 'Forex' }[sym.kind],
+      kind: { crypto: 'Crypto', index: 'Index funds', commodity: 'Metals', stock: 'Stocks', forex: 'Forex' }[sym.kind],
       alert: 'Set an alert',
       stats: 'Key stats',
-      range: 'Day’s range',
+      range: usSession ? '24 h range (24/7)' : 'Day’s range',
       volume: 'Volume (24h)',
       mark: 'Mark price',
       index: 'Index price',
@@ -69,12 +72,13 @@ const L = tr
       votes: (b: string, n: string, s: string) => `Buy ${b} · Neutral ${n} · Sell ${s}`,
       about: `About ${name}`,
       chartFull: 'Open the full chart',
+      session: 'US session only (New York 09:30–16:00), as on the exchange. The contract trades 24/7; off-session prices are not exchange prices. In the full chart, ETH shows the 24/7 tape.',
     };
 const ratings = tr
   ? { 'strong-sell': 'Güçlü sat', sell: 'Sat', neutral: 'Nötr', buy: 'Al', 'strong-buy': 'Güçlü al' }
   : { 'strong-sell': 'Strong sell', sell: 'Sell', neutral: 'Neutral', buy: 'Buy', 'strong-buy': 'Strong buy' };
 ---
-<div class="wrap sym" data-symbol={sym.symbol} data-fx={fx ? '' : undefined} data-ratings={JSON.stringify(ratings)} data-votes={L.votes('{b}', '{n}', '{s}')}>
+<div class="wrap sym" data-symbol={sym.symbol} data-fx={fx ? '' : undefined} data-session={usSession ? 'US' : undefined} data-ratings={JSON.stringify(ratings)} data-votes={L.votes('{b}', '{n}', '{s}')}>
   <nav class="sym-crumbs" aria-label="breadcrumb">
     <a href={ROUTES.markets[lang]}>{L.markets}</a><span>/</span><span>{L.kind}</span><span>/</span><span aria-current="page">{sym.symbol}</span>
   </nav>
@@ -105,6 +109,7 @@ const ratings = tr
         <a class="sym-full" href={chartLink(chartSym)}>{L.chartFull} ↗</a>
       </div>
       <canvas class="lchart sym-canvas" aria-hidden="true"></canvas>
+      {usSession && <p class="sym-session">{L.session}</p>}
     </section>
 
     <aside class="sym-side">

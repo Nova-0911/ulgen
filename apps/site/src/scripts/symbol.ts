@@ -2,12 +2,15 @@
 
 import { drawLearnChart, type LearnChartSpec } from '../lib/learnchart.ts';
 import { type Candle, fetchKlines, fetchOpenInterest, fetchPremium, formatCompact, formatLast, formatPct, liveKline } from '../lib/market.ts';
+import { mergeLive, sessionCandles, sessionSource, sourceInterval } from '../lib/session-klines.ts';
 import { technicals, type Rating } from '../lib/technicals.ts';
 import { onBoard } from './live.ts';
 import { loadNews } from './news.ts';
 
 /** Days back for each performance cell; -1 is the start of the year. */
 const DAYS = [7, 30, 90, 180, -1, 365];
+/** Days of raw candles a session chart reads per interval (30 m pages of ~21 days). */
+const SESSION_DAYS: Readonly<Record<string, number>> = { '15m': 10, '1h': 20, '4h': 41, '1d': 380 };
 
 /**
  * A symbol's page: a live candle chart with volume, the key figures (24 h range, mark,
@@ -27,6 +30,11 @@ export function startSymbol(): void {
     if (dir !== undefined) el.dataset.dir = dir;
   };
   const sign = (v: number) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+  // A US stock or index fund: its exchange's session only (see session-klines.ts).
+  const session = root.dataset.session === 'US' ? ('US' as const) : undefined;
+  let daily: Promise<Candle[]> | undefined;
+  /** The year of 30 m candles the daily chart and the performance share (one fetch). */
+  const dailyRaw = (): Promise<Candle[]> => (daily ??= sessionSource(symbol, '1d', SESSION_DAYS['1d']!));
 
   // The chart: candles and volume, the forming candle live.
   const canvas = $<HTMLCanvasElement>('.sym-canvas')!;
@@ -40,20 +48,32 @@ export function startSymbol(): void {
     stopLive?.();
     spec = { ...spec, interval: btn.dataset.iv! };
     const want = spec.interval;
+    let raw: Candle[] = [];
     try {
-      const k = await fetchKlines(symbol, want, 320);
-      if (spec.interval !== want) return;
-      list = k;
+      if (session) {
+        raw = want === '1d' ? [...(await dailyRaw())] : await sessionSource(symbol, want, SESSION_DAYS[want] ?? 20);
+        if (spec.interval !== want) return;
+        list = sessionCandles(session, raw, want);
+      } else {
+        const k = await fetchKlines(symbol, want, 320);
+        if (spec.interval !== want) return;
+        list = k;
+      }
     } catch {
       return;
     }
     draw();
     canvas.classList.add('is-drawn');
-    stopLive = liveKline(symbol, want, (k) => {
-      const last = list.at(-1);
-      if (!last) return;
-      if (k.time === last.time) list[list.length - 1] = k;
-      else if (k.time > last.time) list = [...list.slice(1), k];
+    stopLive = liveKline(symbol, session ? sourceInterval(want) : want, (k) => {
+      if (session) {
+        mergeLive(raw, k);
+        list = sessionCandles(session, raw, want);
+      } else {
+        const last = list.at(-1);
+        if (!last) return;
+        if (k.time === last.time) list[list.length - 1] = k;
+        else if (k.time > last.time) list = [...list.slice(1), k];
+      }
       if (pending) return;
       pending = true;
       setTimeout(() => {
@@ -68,15 +88,17 @@ export function startSymbol(): void {
   window.addEventListener('ulgen:theme', draw);
 
   // Performance and technicals from daily closes (weight 5 at 400 bars).
-  fetchKlines(symbol, '1d', 400).then(
+  (session ? dailyRaw().then((raw) => sessionCandles(session, raw, '1d')) : fetchKlines(symbol, '1d', 400)).then(
     (days) => {
-      const last = days.at(-1)?.close;
+      const last = days.at(-1);
       if (last === undefined) return;
       const yearStart = Date.UTC(new Date().getUTCFullYear(), 0, 1);
+      // By calendar date, not bar count: a session chart has no weekend bars.
       DAYS.forEach((n, i) => {
-        const base = n < 0 ? days.filter((d) => d.time < yearStart).at(-1)?.close : days.at(-1 - n)?.close;
+        const before = n < 0 ? yearStart : last.time - n * 86_400_000 + 1;
+        const base = days.filter((d) => d.time < before).at(-1)?.close;
         if (base === undefined) return;
-        const v = ((last - base) / base) * 100;
+        const v = ((last.close - base) / base) * 100;
         set(`[data-perf="${i}"] b`, formatPct(v), sign(v));
       });
       const tech = technicals(days);
