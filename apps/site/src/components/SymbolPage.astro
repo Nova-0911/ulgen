@@ -22,7 +22,7 @@ const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol).sort((a, b) =
 const L = tr
   ? {
       markets: 'Piyasalar',
-      kind: { crypto: 'Kripto', commodity: 'Metaller', stock: 'Hisseler' }[sym.kind],
+      kind: { crypto: 'Kripto', index: 'Endeksler', commodity: 'Metaller', stock: 'Hisseler' }[sym.kind],
       alert: 'Alarm kur',
       stats: 'Önemli veriler',
       range: 'Günlük aralık',
@@ -41,7 +41,7 @@ const L = tr
     }
   : {
       markets: 'Markets',
-      kind: { crypto: 'Crypto', commodity: 'Metals', stock: 'Stocks' }[sym.kind],
+      kind: { crypto: 'Crypto', index: 'Indices', commodity: 'Metals', stock: 'Stocks' }[sym.kind],
       alert: 'Set an alert',
       stats: 'Key stats',
       range: 'Day’s range',

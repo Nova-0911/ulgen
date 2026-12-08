@@ -88,7 +88,7 @@ export function startMarkets(): void {
     });
   }
   // Links into a class: #kripto / #crypto, #hisseler / #stocks, #emtia / #commodities.
-  const CLASS_HASH: Readonly<Record<string, AssetClass>> = { '#kripto': 'crypto', '#crypto': 'crypto', '#hisseler': 'stock', '#stocks': 'stock', '#emtia': 'commodity', '#commodities': 'commodity' };
+  const CLASS_HASH: Readonly<Record<string, AssetClass>> = { '#kripto': 'crypto', '#crypto': 'crypto', '#endeksler': 'index', '#indices': 'index', '#hisseler': 'stock', '#stocks': 'stock', '#emtia': 'commodity', '#commodities': 'commodity' };
   const fromHash = CLASS_HASH[location.hash];
   if (fromHash) bar.querySelector<HTMLButtonElement>(`[data-class="${fromHash}"]`)?.click();
   // The header's class links also work while this page is open (only the hash changes).

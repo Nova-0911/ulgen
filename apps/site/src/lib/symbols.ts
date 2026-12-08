@@ -7,7 +7,7 @@ export interface SiteSymbol {
   readonly symbol: string;
   readonly base: string;
   readonly name: string;
-  readonly kind: 'crypto' | 'commodity' | 'stock';
+  readonly kind: 'crypto' | 'index' | 'commodity' | 'stock';
   readonly about: Readonly<Record<Lang, string>>;
 }
 
@@ -28,6 +28,18 @@ const stock = (symbol: string, name: string, tr: string, en: string): SiteSymbol
   about: {
     tr: `${tr} ${symbol}, bu hissenin dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); hissenin kendisi değildir.`,
     en: `${en} ${symbol} is a perpetual contract tracking the share’s dollar price (Binance TradFi); it is not the share itself.`,
+  },
+});
+
+/** An index ETF perpetual, shown as the index it tracks. */
+const index = (symbol: string, name: string, tr: string, en: string): SiteSymbol => ({
+  symbol,
+  base: symbol.replace(/USDT$/, ''),
+  name,
+  kind: 'index',
+  about: {
+    tr: `${tr} ${symbol}, bu fonun dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); endeksin ya da fonun kendisi değildir.`,
+    en: `${en} ${symbol} is a perpetual contract tracking the fund’s dollar price (Binance TradFi); it is neither the index nor the fund itself.`,
   },
 });
 
@@ -71,10 +83,24 @@ export const SITE_SYMBOLS: readonly SiteSymbol[] = [
   stock('METAUSDT', 'Meta', 'Meta, Facebook, Instagram ve WhatsApp’ın sahibi ABD’li şirkettir.', 'Meta is the US company that owns Facebook, Instagram and WhatsApp.'),
   stock('COINUSDT', 'Coinbase', 'Coinbase, ABD’nin en büyük kripto para borsasını işleten halka açık şirkettir.', 'Coinbase is the listed company that runs the largest US crypto exchange.'),
   stock('MSTRUSDT', 'Strategy', 'Strategy (eski adıyla MicroStrategy), bilançosunda en çok Bitcoin tutan halka açık şirkettir.', 'Strategy (formerly MicroStrategy) is the listed company holding the most Bitcoin on its balance sheet.'),
-  stock('SPYUSDT', 'S&P 500 ETF', 'SPY, ABD’nin en büyük 500 şirketinden oluşan S&P 500 endeksini izleyen borsa yatırım fonudur.', 'SPY is the exchange-traded fund tracking the S&P 500 index of the 500 largest US companies.'),
+  index('QQQUSDT', 'Nasdaq 100', 'QQQ, Nasdaq’ta işlem gören finans dışı en büyük 100 şirketten oluşan Nasdaq 100 endeksini izleyen borsa yatırım fonudur.', 'QQQ is the exchange-traded fund tracking the Nasdaq-100, the 100 largest non-financial companies listed on Nasdaq.'),
+  index('SPYUSDT', 'S&P 500', 'SPY, ABD’nin en büyük 500 şirketinden oluşan S&P 500 endeksini izleyen borsa yatırım fonudur.', 'SPY is the exchange-traded fund tracking the S&P 500 index of the 500 largest US companies.'),
+  index('IWMUSDT', 'Russell 2000', 'IWM, ABD’nin 2000 küçük ölçekli şirketinden oluşan Russell 2000 endeksini izleyen borsa yatırım fonudur.', 'IWM is the exchange-traded fund tracking the Russell 2000 index of 2,000 small US companies.'),
 ];
 
 export const NAME_TR: Readonly<Record<string, string>> = { Gold: 'Altın', Silver: 'Gümüş' };
+
+/** Names for the commodity perps without a page of their own (Binance's ticker is terse). */
+export const COMMODITY_NAMES: Readonly<Record<string, Readonly<Record<Lang, string>>>> = {
+  XAUUSDT: { tr: 'Altın', en: 'Gold' },
+  XAGUSDT: { tr: 'Gümüş', en: 'Silver' },
+  XPTUSDT: { tr: 'Platin', en: 'Platinum' },
+  XPDUSDT: { tr: 'Paladyum', en: 'Palladium' },
+  COPPERUSDT: { tr: 'Bakır', en: 'Copper' },
+  CLUSDT: { tr: 'WTI ham petrol', en: 'WTI crude oil' },
+  BZUSDT: { tr: 'Brent petrol', en: 'Brent crude oil' },
+  NATGASUSDT: { tr: 'Doğal gaz', en: 'Natural gas' },
+};
 export const displayName = (s: SiteSymbol, lang: Lang): string => (lang === 'tr' ? (NAME_TR[s.name] ?? s.name) : s.name);
 
 /** A symbol's page when it has one, else the symbol in the chart. */
