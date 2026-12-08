@@ -168,6 +168,30 @@ In the app: four native indicators (`apps/web/src/derivs/`: open interest, its c
 
 
 
+\## Forex (free venues)
+
+
+
+Decided 2026-12-08: forex comes from venues that give it free, without a key, to a browser (CORS checked), read directly like Binance. No server in the path, and no scraping (sites such as investing.com, TradingView or Yahoo forbid it in their terms).
+
+
+
+| Venue | Pairs | History |
+
+|---|---|---|
+
+| Kraken spot | EUR/USD, GBP/USD, USD/CAD, USD/CHF, AUD/USD, EUR/CHF, EUR/GBP (each above ~1500 trades a day) | `/0/public/OHLC`, the last 720 candles per interval |
+
+| Hyperliquid HIP-3 `xyz` | USD/JPY (`xyz:JPY`; Kraken's is thin and off by ~1 %) | `candleSnapshot`, 5000 candles |
+
+| Binance spot | USD/TRY, BRL, MXN, ZAR, ARS, COP, IDR, as their USDT pairs (labelled USDT) | `/api/v3/klines`, 1 s included |
+
+
+
+The catalog is `packages/exchanges/src/fx/catalog.ts` (a pair whose venues all trade it too thinly is left out). The venue code is `@ulgen/exchanges/fx`, imported by the Data Worker on the first forex pair only. A pair is the Vela provider `fx` (`fx:EURUSD`), keyed `FX:EURUSD` in the worker and the watchlist. `FxSession` (`apps/web/src/worker/fx-session.ts`) serves it: the venue's candles for history (a timeframe the venue lacks is resampled from a finer one), live trades on top, second bars from recent and live trades where there are no second candles. Forex has no book, tape, heatmap, footprint, derivatives or Binance-based performance: those panels ignore it. Watchlist tickers for forex come from these sessions, so price alerts and paper trading work on them too.
+
+
+
 \## Binance USDⓈ-M Futures specifics
 
 
@@ -202,7 +226,7 @@ Rate limits: 2400 request weight per minute per IP (`/aggTrades` costs 20). Afte
 
 
 
-Symbols in scope: crypto perps plus Binance's TradFi perpetuals (`contractType: TRADIFI_PERPETUAL`) on stocks (US, Hong Kong, Korea, Taiwan, China), index ETFs and commodities (metals, oil, gas); same streams, no extra work. Pre-IPO (`PREMARKET`) and FX contracts are left out. Binance lists no index itself, so the ETFs that track one (`QQQ` Nasdaq 100, `SPY` S&P 500, `IWM` Russell 2000, `INDEX_ETFS` in the adapter) are shown as indices and in the watchlist's Indices section. They trade around the clock.
+Symbols in scope (forex aside, see "Forex"): crypto perps plus Binance's TradFi perpetuals (`contractType: TRADIFI_PERPETUAL`) on stocks (US, Hong Kong, Korea, Taiwan, China), index ETFs and commodities (metals, oil, gas); same streams, no extra work. Pre-IPO (`PREMARKET`) and FX contracts are left out. Binance lists no index itself, so the ETFs that track one (`QQQ` Nasdaq 100, `SPY` S&P 500, `IWM` Russell 2000, `INDEX_ETFS` in the adapter) are shown as indices and in the watchlist's Indices section. They trade around the clock.
 
 
 
