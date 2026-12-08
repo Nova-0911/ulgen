@@ -54,6 +54,32 @@ export function startHome(): void {
     fetchKlines(el.dataset.spark!, '4h', 180).then((k) => c.set(k), () => {});
   }
 
+  // Forex: its own venues (lib/fx.ts), loaded once the page is up; monthly sparks from 4h candles.
+  const fxEls = [...body.querySelectorAll<HTMLElement>('[data-fx-spark], [data-fx-row]')];
+  if (fxEls.length) {
+    void import('../lib/fx.ts').then(({ formatFx, fxBoard, fxCandles, fxPairOf }) => {
+      const fxCharts = new Map<string, AreaChart>();
+      for (const el of body.querySelectorAll<HTMLElement>('[data-fx-spark]')) {
+        const p = fxPairOf(el.dataset.fxSpark!);
+        if (!p) continue;
+        const c = new AreaChart(el.querySelector('canvas')!);
+        fxCharts.set(p.symbol, c);
+        fxCandles(p, '4h', 180).then((k) => c.set(k), () => {});
+      }
+      const pairs = fxEls.map((el) => fxPairOf(el.dataset.fxSpark ?? el.dataset.fxRow!)).filter((p) => p !== undefined);
+      fxBoard((q) => {
+        const p = fxPairOf(q.symbol)!;
+        for (const el of fxEls) {
+          if ((el.dataset.fxSpark ?? el.dataset.fxRow) !== q.symbol) continue;
+          const last = el.querySelector('[data-f="last"]');
+          if (last) last.textContent = formatFx(p, q.last);
+          paintChange(el.querySelector('[data-f="chg"]'), q.changePct);
+        }
+        fxCharts.get(q.symbol)?.live(q.last);
+      }, pairs);
+    });
+  }
+
   // Lists whose members change (gainers, losers…): rebuilt only when the members do.
   const shown = new Map<HTMLElement, string>();
   const fill = (el: HTMLElement | null, list: readonly Ticker[], html: (t: Ticker) => string) => {

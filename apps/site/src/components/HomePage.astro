@@ -3,7 +3,7 @@
 import { ARTICLES, learnPath } from '../lib/articles.ts';
 import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, ROUTES, T } from '../lib/i18n.ts';
-import { COMMODITY_NAMES, SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
+import { COMMODITY_NAMES, FX_ORDER, SITE_SYMBOLS, displayName, symbolHref } from '../lib/symbols.ts';
 import { COMMODITIES, INDICES } from '../lib/tradfi.ts';
 import { icon } from '../lib/ui-icons.ts';
 
@@ -25,6 +25,11 @@ const COMMODITY_ORDER = ['XAUUSDT', 'XAGUSDT', 'XPTUSDT', 'XPDUSDT', 'COPPERUSDT
 const commodities = [...COMMODITY_ORDER.filter((s) => COMMODITIES.has(s)), ...[...COMMODITIES].filter((s) => !COMMODITY_ORDER.includes(s))];
 const indicesHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#endeksler' : '#indices'}`;
 const commoditiesHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#emtia' : '#commodities'}`;
+// Forex: four cards, the other pairs as rows (prices from lib/fx.ts, not the Binance board).
+const fxCards = FX_ORDER.slice(0, 4);
+const fxRows = FX_ORDER.slice(4);
+const fxName = (s: string) => `${s.slice(0, 3)}/${s.slice(3)}`;
+const forexHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#doviz' : '#forex'}`;
 const stocksHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#hisseler' : '#stocks'}`;
 const cryptoHref = `${ROUTES.markets[lang]}${lang === 'tr' ? '#kripto' : '#crypto'}`;
 const funding = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'BNBUSDT'];
@@ -144,6 +149,7 @@ const row = (s: string, size = 40) => `
     <a href="#overview">{h.tabOverview}</a>
     <a href="#crypto">{h.tabCrypto}</a>
     <a href="#indices">{h.tabIndices}</a>
+    <a href="#forex">{h.tabForex}</a>
     <a href="#stocks">{h.tabStocks}</a>
     <a href="#learn">{h.tabLearn}</a>
     <a href="#news" data-news-tab hidden>{h.tabNews}</a>
@@ -205,6 +211,34 @@ const row = (s: string, size = 40) => `
     <h3 class="h-lg"><a href={commoditiesHref}>{h.commodities}<Fragment set:html={more} /></a></h3>
     <div class="grid2 idx-commodities"><Fragment set:html={commodities.map((s) => row(s)).join('')} /></div>
     <a class="more" href={commoditiesHref}>{h.seeCommodities}<Fragment set:html={more} /></a>
+  </section>
+
+  <section class="wrap sec" id="forex">
+    <h2 class="h-xl"><a href={forexHref}>{h.forex}<Fragment set:html={icon('chevronRight', 30)} /></a></h2>
+    <p class="h-sub">{h.forexSub}</p>
+    <h3 class="h-md">{h.fxMajors}</h3>
+    <div class="idx-grid fx-grid">
+      {fxCards.map((s) => (
+        <a class="tile spark-card idx-card" href={symbolHref(lang, s)} data-fx-spark={s}>
+          <div class="spark-head"><Fragment set:html={logoHtml(s, 22)} /><b>{fxName(s)}</b><span class="badge">{displayName(site(s), lang)}</span></div>
+          <div class="spark-price"><span class="num" data-f="last">–</span><small>{s.slice(3)}</small></div>
+          <span class="num" data-f="chg">–</span>
+          <canvas aria-hidden="true"></canvas>
+          <span class="spark-span">{h.month}</span>
+        </a>
+      ))}
+    </div>
+    <h3 class="h-lg"><a href={forexHref}>{h.fxOthers}<Fragment set:html={more} /></a></h3>
+    <div class="grid2 idx-commodities">
+      {fxRows.map((s) => (
+        <a class="row" href={symbolHref(lang, s)} data-fx-row={s}>
+          <Fragment set:html={logoHtml(s, 40)} />
+          <span class="row-name"><b>{fxName(s)}</b><span class="badge">{displayName(site(s), lang)}</span></span>
+          <span class="row-val"><span class="num" data-f="last">–</span><span class="num" data-f="chg">–</span></span>
+        </a>
+      ))}
+    </div>
+    <a class="more" href={forexHref}>{h.seeForex}<Fragment set:html={more} /></a>
   </section>
 
   <section class="wrap sec" id="stocks">

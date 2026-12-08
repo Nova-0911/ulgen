@@ -3,6 +3,7 @@
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import { FX_PAIRS, fxDescription, fxKey, fxPair } from '@ulgen/exchanges/fx/catalog';
 import { savedTimeframe } from '../prefs.ts';
+import { coinIcon } from './coin-icons.ts';
 import { toVelaTimeframe } from '../timeframes.ts';
 import type { WorkerProvider } from './worker-provider.ts';
 
@@ -24,6 +25,11 @@ export class FxProvider implements DataProvider {
 
   async listSymbols(): Promise<SymbolDescriptor[]> {
     return FX_PAIRS.map((p) => ({ ticker: p.symbol, type: 'forex', description: fxDescription(p) }));
+  }
+
+  /** The pair's two flags (tools/markets/fx-logos.mjs, served with the coin logos). */
+  resolveSymbolIcon(symbol: SymbolDescriptor): string | undefined {
+    return coinIcon(symbol.ticker);
   }
 
   async getSymbolInfo(ticker: string): Promise<SymbolInfo | undefined> {

@@ -14,6 +14,10 @@ export interface LearnChartSpec {
   readonly symbol: string;
   readonly interval: string;
   readonly show: readonly Study[];
+  /** Where the data comes from, for the legend (Binance when unset). */
+  readonly source?: string;
+  /** Price decimals, when the pair has its own (forex); else by the price's size. */
+  readonly decimals?: number;
 }
 
 const C = {
@@ -128,7 +132,7 @@ export function drawLearnChart(canvas: HTMLCanvasElement, all: readonly Candle[]
   const y = (p: number) => top + (1 - (p - lo) / (hi - lo)) * (priceBottom - top - volH * 0.6);
   const step = plotW / count;
   const x = (i: number) => (full ? 8 : 0) + i * step + step / 2;
-  const d = decimals(list.at(-1)!.close);
+  const d = spec.decimals ?? decimals(list.at(-1)!.close);
 
   // Grid and axis.
   g.font = `500 12px ${FONT}`;
@@ -307,7 +311,7 @@ export function drawLearnChart(canvas: HTMLCanvasElement, all: readonly Candle[]
     g.fillText(s, lx, 16);
     lx += g.measureText(s).width + 8;
   };
-  put(`${spec.symbol} · ${spec.interval} · Binance`, text, 650);
+  put(`${spec.symbol} · ${spec.interval} · ${spec.source ?? 'Binance'}`, text, 650);
   // On narrow screens the pair alone; the candle's prices need the room.
   for (const [k, val] of W < 640 ? [] : ([['O', last.open], ['H', last.high], ['L', last.low], ['C', last.close]] as const)) {
     put(k, axis);

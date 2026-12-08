@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { logoHtml } from '../lib/icons.ts';
 import { chartLink, type Lang, ROUTES, symbolPath, T } from '../lib/i18n.ts';
+import { FX_PAIRS } from '@ulgen/exchanges/fx/catalog';
 import { SITE_SYMBOLS, type SiteSymbol, displayName } from '../lib/symbols.ts';
 
 interface Props {
@@ -12,17 +13,22 @@ const { lang, sym } = Astro.props;
 const t = T[lang];
 const tr = lang === 'tr';
 const name = displayName(sym, lang);
+const fx = sym.kind === 'forex' ? FX_PAIRS.find((p) => p.symbol === sym.symbol) : undefined;
+// The chart app keys forex pairs FX:EURUSD.
+const chartSym = fx ? `FX:${sym.symbol}` : sym.symbol;
+const venue = fx ? { kraken: 'Kraken', hyperliquid: 'Hyperliquid', 'binance-spot': 'Binance' }[fx.venue] : 'Binance';
 const perf = tr ? ['1H', '1A', '3A', '6A', 'YBB', '1Y'] : ['1W', '1M', '3M', '6M', 'YTD', '1Y'];
 // Range label, candle interval.
 const ranges = tr
   ? [['1G', '15m'], ['1H', '1h'], ['1A', '4h'], ['1Y', '1d']]
   : [['1D', '15m'], ['1W', '1h'], ['1M', '4h'], ['1Y', '1d']];
 // Others of the same kind first, then the rest.
-const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol).sort((a, b) => Number(b.kind === sym.kind) - Number(a.kind === sym.kind));
+// A forex page lists the other pairs only (their prices come from other venues).
+const others = SITE_SYMBOLS.filter((s) => s.symbol !== sym.symbol && (s.kind === 'forex') === Boolean(fx)).sort((a, b) => Number(b.kind === sym.kind) - Number(a.kind === sym.kind));
 const L = tr
   ? {
       markets: 'Piyasalar',
-      kind: { crypto: 'Kripto', index: 'Endeksler', commodity: 'Metaller', stock: 'Hisseler' }[sym.kind],
+      kind: { crypto: 'Kripto', index: 'Endeksler', commodity: 'Metaller', stock: 'Hisseler', forex: 'Döviz' }[sym.kind],
       alert: 'Alarm kur',
       stats: 'Önemli veriler',
       range: 'Günlük aralık',
@@ -31,6 +37,9 @@ const L = tr
       index: 'Endeks fiyatı',
       funding: 'Fonlama',
       oi: 'Açık pozisyon',
+      source: 'Kaynak',
+      spot: 'Spot',
+      quote: 'Kotasyon',
       tech: 'Teknik görünüm',
       daily: 'Günlük',
       ma: 'Hareketli ortalamalar',
@@ -41,7 +50,7 @@ const L = tr
     }
   : {
       markets: 'Markets',
-      kind: { crypto: 'Crypto', index: 'Indices', commodity: 'Metals', stock: 'Stocks' }[sym.kind],
+      kind: { crypto: 'Crypto', index: 'Indices', commodity: 'Metals', stock: 'Stocks', forex: 'Forex' }[sym.kind],
       alert: 'Set an alert',
       stats: 'Key stats',
       range: 'Day’s range',
@@ -50,6 +59,9 @@ const L = tr
       index: 'Index price',
       funding: 'Funding',
       oi: 'Open interest',
+      source: 'Source',
+      spot: 'Spot',
+      quote: 'Quote currency',
       tech: 'Technicals',
       daily: 'Daily',
       ma: 'Moving averages',
@@ -62,7 +74,7 @@ const ratings = tr
   ? { 'strong-sell': 'Güçlü sat', sell: 'Sat', neutral: 'Nötr', buy: 'Al', 'strong-buy': 'Güçlü al' }
   : { 'strong-sell': 'Strong sell', sell: 'Sell', neutral: 'Neutral', buy: 'Buy', 'strong-buy': 'Strong buy' };
 ---
-<div class="wrap sym" data-symbol={sym.symbol} data-ratings={JSON.stringify(ratings)} data-votes={L.votes('{b}', '{n}', '{s}')}>
+<div class="wrap sym" data-symbol={sym.symbol} data-fx={fx ? '' : undefined} data-ratings={JSON.stringify(ratings)} data-votes={L.votes('{b}', '{n}', '{s}')}>
   <nav class="sym-crumbs" aria-label="breadcrumb">
     <a href={ROUTES.markets[lang]}>{L.markets}</a><span>/</span><span>{L.kind}</span><span>/</span><span aria-current="page">{sym.symbol}</span>
   </nav>
@@ -71,17 +83,17 @@ const ratings = tr
     <span class="sym-logo"><Fragment set:html={logoHtml(sym.symbol, 52)} /></span>
     <div class="sym-id">
       <h1>{name}</h1>
-      <p><span class="sym-tick">{sym.symbol}</span><span>Binance</span><span>{t.perpetual}</span></p>
+      <p><span class="sym-tick">{sym.symbol}</span><span>{venue}</span><span>{fx ? L.spot : t.perpetual}</span></p>
     </div>
     <div class="sym-actions">
-      <a class="btn btn-line" href={chartLink(sym.symbol, 'alerts')}>{L.alert}</a>
-      <a class="btn btn-primary" href={chartLink(sym.symbol)}>{t.openInChart}</a>
+      <a class="btn btn-line" href={chartLink(chartSym, 'alerts')}>{L.alert}</a>
+      <a class="btn btn-primary" href={chartLink(chartSym)}>{t.openInChart}</a>
     </div>
   </header>
 
   <div class="sym-quote">
     <span class="sym-last num" data-f="last">–</span>
-    <span class="sym-unit">USDT</span>
+    <span class="sym-unit">{fx ? fx.quote : 'USDT'}</span>
     <span class="sym-chg num" data-f="chg">–</span>
     <span class="live-dot">{t.liveNow}</span>
   </div>
@@ -90,7 +102,7 @@ const ratings = tr
     <section class="sym-chartbox">
       <div class="sym-bar">
         <div class="sym-ranges" role="group">{ranges.map(([label, iv], i) => <button type="button" data-iv={iv} aria-pressed={String(i === 0)}>{label}</button>)}</div>
-        <a class="sym-full" href={chartLink(sym.symbol)}>{L.chartFull} ↗</a>
+        <a class="sym-full" href={chartLink(chartSym)}>{L.chartFull} ↗</a>
       </div>
       <canvas class="lchart sym-canvas" aria-hidden="true"></canvas>
     </section>
@@ -103,6 +115,12 @@ const ratings = tr
           <div class="sym-range-bar"><i data-f="pos"></i></div>
           <div class="sym-range-ends num"><span data-f="low">–</span><span data-f="high">–</span></div>
         </div>
+        {fx ? (
+          <dl class="sym-kv">
+            <div><dt>{L.source}</dt><dd>{venue}{fx.usdt ? ` · USDT/${fx.quote}` : ''}</dd></div>
+            <div><dt>{L.quote}</dt><dd>{fx.quote}</dd></div>
+          </dl>
+        ) : (
         <dl class="sym-kv">
           <div><dt>{L.volume}</dt><dd class="num" data-f="vol">–</dd></div>
           <div><dt>{L.mark}</dt><dd class="num" data-f="mark">–</dd></div>
@@ -110,6 +128,7 @@ const ratings = tr
           <div><dt>{L.funding}</dt><dd class="num"><span data-f="funding">–</span> <small data-f="countdown"></small></dd></div>
           <div><dt>{L.oi}</dt><dd class="num" data-f="oi">–</dd></div>
         </dl>
+        )}
       </section>
 
       <section>
@@ -159,5 +178,6 @@ const ratings = tr
 </div>
 <script>
   import { startSymbol } from '../scripts/symbol.ts';
-  startSymbol();
+  if (document.querySelector('[data-fx]')) void import('../scripts/fx-symbol.ts').then((m) => m.startFxSymbol());
+  else startSymbol();
 </script>
