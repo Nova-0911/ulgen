@@ -154,7 +154,7 @@ describe('AggregateBooks', () => {
     expect(book.book.asks.size).toBe(0);
     expect(book.sources()).toEqual(['binance', 'bybit']);
     expect(book.synced).toBe(true);
-    expect(events).toEqual([0]);
+    expect(events).toEqual([0]); // Binance has sent nothing yet: no time to report
     book.stop();
     expect(released).toBe(1);
   });

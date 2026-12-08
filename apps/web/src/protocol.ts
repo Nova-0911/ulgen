@@ -50,7 +50,10 @@ export type MainToWorker =
   | { readonly type: 'setAlerts'; readonly alerts: readonly PriceAlert[] }
   /** Stream this symbol's mark price and funding, and poll its open interest (null = none). */
   | { readonly type: 'watchDetails'; readonly symbol: string | null }
-  /** Stream this symbol's order book, grouped by `step`, `levels` rows per side (null = none). */
+  /**
+   * Stream this book, grouped by `step`, `levels` rows per side (null = none). Book keys here and
+   * in `watchHeat` / `heatHistory` are `BTCUSDT` (Binance) or `ALL:BTCUSDT` (Binance + Bybit + OKX).
+   */
   | { readonly type: 'watchBook'; readonly symbol: string | null; readonly step: number; readonly levels: number }
   /** The stored order book heatmap columns of a symbol (answered with `heatHistory`). */
   | { readonly type: 'heatHistory'; readonly reqId: number; readonly symbol: string }
@@ -134,6 +137,8 @@ export type WorkerToMain =
       /** The touch, ungrouped (NaN for an empty side): the real spread at any grouping. */
       readonly bestBid: number;
       readonly bestAsk: number;
+      /** The venues inside the rows now (`binance`, `bybit`, `okx`). */
+      readonly sources: readonly string[];
       readonly bidPx: Float64Array;
       readonly bidQty: Float64Array;
       readonly askPx: Float64Array;

@@ -3,14 +3,16 @@
 import { heatColumn, heatStep } from '@ulgen/core';
 import type { Runtime, TimerHandle } from '@ulgen/exchanges';
 import type { WorkerToMain } from '../protocol.ts';
-import type { BookHub, BookLease } from './book-hub.ts';
+import type { BookLease } from './book-hub.ts';
+import type { BookSource } from './book-router.ts';
 import type { HeatStore } from './heat-store.ts';
 
 /** One heatmap column this often. */
 export const HEAT_INTERVAL_MS = 500;
 
 export interface HeatFeedDeps {
-  readonly hub: BookHub;
+  /** Books by key (`ALL:` for the aggregated one): each key is its own heatmap and store entry. */
+  readonly hub: BookSource;
   readonly runtime: Runtime;
   post(msg: WorkerToMain, transfer?: ArrayBuffer[]): void;
   readonly intervalMs?: number;

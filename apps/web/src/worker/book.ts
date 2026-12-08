@@ -2,6 +2,7 @@
 
 import type { ExchangeAdapter, Logger, Runtime, TimerHandle } from '@ulgen/exchanges';
 import { type BookLease, BookHub } from './book-hub.ts';
+import { type BookSource, sourcesOf } from './book-router.ts';
 import type { WorkerToMain } from '../protocol.ts';
 
 export interface BookFeedDeps {
@@ -14,7 +15,7 @@ export interface BookFeedDeps {
   /** An unwatched book keeps its connection this long (a quick reopen needs no new snapshot). */
   readonly idleMs?: number;
   /** The worker's shared books (one stream per symbol); a private one when absent. */
-  readonly hub?: BookHub;
+  readonly hub?: BookSource;
 }
 
 /**
@@ -26,7 +27,7 @@ export interface BookFeedDeps {
 export class BookFeed {
   private readonly d: BookFeedDeps;
   private readonly intervalMs: number;
-  private readonly hub: BookHub;
+  private readonly hub: BookSource;
   private symbol: string | null = null;
   private step = 0;
   private levels = 0;
@@ -102,6 +103,7 @@ export class BookFeed {
         eventTime: this.eventTime,
         bestBid: live.book.bestBid() ?? Number.NaN,
         bestAsk: live.book.bestAsk() ?? Number.NaN,
+        sources: sourcesOf(live),
         bidPx: l.bidPx,
         bidQty: l.bidQty,
         askPx: l.askPx,

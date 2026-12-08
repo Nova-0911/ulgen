@@ -8,6 +8,7 @@ import { AlertEngine } from './alerts.ts';
 import { idb } from '../storage/idb.ts';
 import { BookFeed } from './book.ts';
 import { BookHub } from './book-hub.ts';
+import { BookRouter } from './book-router.ts';
 import { HeatFeed } from './heat.ts';
 import { HeatStore } from './heat-store.ts';
 import { SymbolSession } from './session.ts';
@@ -279,7 +280,9 @@ function watchMovers(on: boolean): void {
 // ---- order book (DOM) and tape --------------------------------------------------------
 
 // One live book per symbol, shared by the DOM ladder and the chart heatmap.
-const books = new BookHub({ adapter, runtime, logger });
+const binanceBooks = new BookHub({ adapter, runtime, logger });
+// `ALL:` keys: Binance's book summed with Bybit's and OKX's (their code loads on first use).
+const books = new BookRouter({ binance: binanceBooks, http: (url) => fetch(url, { cache: 'no-store' }), socket, runtime, logger });
 const book = new BookFeed({ adapter, runtime, logger, post, hub: books });
 const heatStore = new HeatStore(idb);
 const heat = new HeatFeed({ hub: books, runtime, post, store: heatStore });

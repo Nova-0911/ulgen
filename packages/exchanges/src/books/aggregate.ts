@@ -21,8 +21,9 @@ export interface AggregateBooksDeps {
 /**
  * One order book summed over Binance, Bybit and OKX per price, in the Binance symbol's
  * units. A venue that is resyncing or down is left out of the sum (`sources()` says which
- * are in); the sum is synced while Binance is, and never crosses Binance's touch. The merged book is rebuilt only when read
- * after a change (the DOM and the heatmap read it a few times a second).
+ * are in); the sum is synced while Binance is, and never crosses Binance's touch. The
+ * merged book is rebuilt only when read after a change (the DOM and the heatmap read it
+ * a few times a second).
  */
 export class AggregateBooks {
   private readonly d: AggregateBooksDeps;
@@ -34,12 +35,20 @@ export class AggregateBooks {
   streamBook(symbol: string, h: BookHandlers): AggregateLiveBook {
     let dirty = true;
     const merged = new OrderBook();
-    const onUpdate = (eventTime: number): void => {
+    // Event times stay on Binance's clock (the latency readouts and heatmap columns use
+    // them): another venue's change reports Binance's newest time.
+    let last = 0;
+    const onBinance = (eventTime: number): void => {
+      if (eventTime > 0) last = eventTime;
       dirty = true;
-      h.onUpdate(eventTime);
+      h.onUpdate(last);
     };
-    const binance = this.d.binance(symbol, { onUpdate, onStatus: (s) => h.onStatus?.(s) });
-    const others = this.d.venues.map((v) => ({ id: v.id, live: v.streamBook(symbol, { onUpdate }) }));
+    const onVenue = (): void => {
+      dirty = true;
+      h.onUpdate(last);
+    };
+    const binance = this.d.binance(symbol, { onUpdate: onBinance, onStatus: (s) => h.onStatus?.(s) });
+    const others = this.d.venues.map((v) => ({ id: v.id, live: v.streamBook(symbol, { onUpdate: onVenue }) }));
     const parts = (): Array<{ id: BookVenue; live: LiveBook }> => [{ id: 'binance', live: binance.live }, ...others];
 
     const rebuild = (): void => {
