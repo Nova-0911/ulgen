@@ -11,6 +11,7 @@ import { BookHub } from './book-hub.ts';
 import { HeatFeed } from './heat.ts';
 import { HeatStore } from './heat-store.ts';
 import { SymbolSession } from './session.ts';
+import { FxDesk } from './fx-desk.ts';
 import { fetchArchive } from './archive.ts';
 import { PaperDesk } from './paper.ts';
 import { FootprintService, encodeFootprint } from './footprint.ts';
@@ -134,10 +135,12 @@ function emitTicker(t: Ticker): void {
 
 function watchTickers(list: readonly string[]): void {
   const next = new Set(list.map((s) => s.toUpperCase()));
-  const added = [...next].filter((s) => !watchedTickers.has(s));
+  // Forex pairs get their tickers from their own sessions, never from Binance.
+  const added = [...next].filter((s) => !watchedTickers.has(s) && !FxDesk.owns(s));
   for (const s of watchedTickers) if (!next.has(s)) tickerTime.delete(s);
   watchedTickers = next;
-  tickerStream().watch([...next]);
+  fx.watchTickers([...next]);
+  tickerStream().watch([...next].filter((s) => !FxDesk.owns(s)));
   // The stream's first message comes 1-2 s after subscribing; a REST snapshot shows the
   // row within a round trip. After startup, so the first chart keeps the network.
   if (added.length > 0) {
@@ -154,6 +157,30 @@ function tickerStream(): LiveTickers {
   tickers ??= adapter.streamTickers({ onTicker: emitTicker, onMark: emitMark });
   return tickers;
 }
+
+// ---- forex (Kraken, Hyperliquid, Binance spot; ARCHITECTURE.md "Forex") ---------------
+
+const fx = new FxDesk({
+  post,
+  logger,
+  now: () => Date.now(),
+  schedule: (fn) => queueMicrotask(fn),
+  venues: async () => {
+    const m = await import('@ulgen/exchanges/fx');
+    const http = (url: string) => fetch(url, { cache: 'no-store' });
+    const postJson = (url: string, body: string) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    return {
+      kraken: new m.KrakenFx({ http, socket, runtime, logger }),
+      hyperliquid: new m.HyperliquidFx({ http, post: postJson, socket, runtime, logger }),
+      'binance-spot': new m.BinanceSpotFx({ http, socket, runtime, logger }),
+    };
+  },
+  onLiveTrade: (key, price, time) => {
+    alerts.onTrade(key, price, time);
+    paper.onPrice(key, price, time);
+  },
+  onTicker: (t) => emitTicker(t),
+});
 
 // ---- symbol details (mark price, funding, open interest) ------------------------------
 
@@ -338,17 +365,27 @@ scope.addEventListener('message', (e) => {
   const m = e.data;
   switch (m.type) {
     case 'start': {
+      if (FxDesk.owns(m.symbol)) {
+        fx.start(m.symbol, m.tf !== undefined && isTimeframe(m.tf) ? m.tf : undefined);
+        break;
+      }
       const s = session(m.symbol);
       if (m.tf !== undefined && isTimeframe(m.tf)) s.warm(m.tf);
       break;
     }
     case 'load':
-      void session(m.symbol).load(m.reqId, m.tf, m.immediate);
+      if (FxDesk.owns(m.symbol)) fx.load(m.symbol, m.reqId, m.tf);
+      else void session(m.symbol).load(m.reqId, m.tf, m.immediate);
       break;
     case 'loadRange':
-      void session(m.symbol).loadRange(m.reqId, m.tf, m.to, m.limit);
+      if (FxDesk.owns(m.symbol)) fx.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit);
+      else void session(m.symbol).loadRange(m.reqId, m.tf, m.to, m.limit);
       break;
     case 'subscribe': {
+      if (FxDesk.owns(m.symbol)) {
+        fx.subscribe(m.subId, m.symbol, m.tf);
+        break;
+      }
       const s = session(m.symbol);
       owners.set(m.subId, s);
       s.subscribe(m.subId, m.tf);
@@ -358,6 +395,7 @@ scope.addEventListener('message', (e) => {
       sessions.get(m.symbol)?.dropSocket();
       break;
     case 'unsubscribe': {
+      if (fx.unsubscribe(m.subId)) break;
       const s = owners.get(m.subId);
       owners.delete(m.subId);
       if (!s) break;
@@ -380,7 +418,7 @@ scope.addEventListener('message', (e) => {
       void paper.run(m.cmd).then((r) => post(r.ok ? { type: 'paperResult', reqId: m.reqId, ok: true, ...(r.id !== undefined ? { id: r.id } : {}) } : { type: 'paperResult', reqId: m.reqId, ok: false, error: r.error }));
       break;
     case 'footprint': {
-      if (!isTimeframe(m.tf) || !(m.tickSize > 0) || !(m.rowTicks >= 1)) {
+      if (!isTimeframe(m.tf) || !(m.tickSize > 0) || !(m.rowTicks >= 1) || FxDesk.owns(m.symbol)) {
         post({ type: 'footprint', reqId: m.reqId, data: new Float64Array(1) });
         break;
       }
@@ -406,19 +444,19 @@ scope.addEventListener('message', (e) => {
       alerts.set(m.alerts);
       break;
     case 'watchDetails':
-      watchDetails(m.symbol);
+      watchDetails(m.symbol !== null && FxDesk.owns(m.symbol) ? null : m.symbol);
       break;
     case 'watchBook':
-      book.watch(m.symbol, m.step, m.levels);
+      book.watch(m.symbol !== null && FxDesk.owns(m.symbol) ? null : m.symbol, m.step, m.levels);
       break;
     case 'watchHeat':
-      heat.watch(m.symbols);
+      heat.watch(m.symbols.filter((s) => !FxDesk.owns(s)));
       break;
     case 'heatHistory':
       void heatHistory(m.reqId, m.symbol);
       break;
     case 'watchTape':
-      watchTape(m.symbol);
+      watchTape(m.symbol !== null && FxDesk.owns(m.symbol) ? null : m.symbol);
       break;
     case 'watchMovers':
       watchMovers(m.on);

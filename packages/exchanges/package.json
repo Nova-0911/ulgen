@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./fx": "./src/fx/index.ts"
+    "./fx": "./src/fx/index.ts",
+    "./fx/catalog": "./src/fx/catalog.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
