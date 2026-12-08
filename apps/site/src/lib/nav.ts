@@ -109,7 +109,7 @@ export function navMenus(lang: Lang): { products: NavMenu; community: NavMenu; m
           label: tr ? 'Ürün ailesi' : 'Product family',
           items: [
             { icon: 'wand', title: 'CryptoWizard', sub: tr ? 'Algoritmik işlem motoru' : 'Algorithmic trading engine', href: ROUTES.cryptowizard[lang] },
-            { icon: 'shield', title: 'NovaCont', sub: tr ? 'Akıllı kontratla emanet altyapısı' : 'Smart-contract escrow rails', href: ROUTES.novacont[lang] },
+            { icon: 'shield', title: 'NovaCont', sub: tr ? 'Base ve TON üzerinde emanet altyapısı' : 'Escrow rails on Base and TON', href: ROUTES.novacont[lang] },
             { icon: 'spark', title: 'Kasım', sub: tr ? 'Yeni ürünümüz' : 'Our new product', soon: true },
           ],
         },

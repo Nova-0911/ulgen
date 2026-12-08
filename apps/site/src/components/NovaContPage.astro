@@ -12,7 +12,7 @@ const tr = lang === 'tr';
 const C = tr
   ? {
       eyebrow: 'Bir Nova ürünü',
-      lead: 'Dijital anlaşmalarda aracıyı kaldıran emanet (escrow) altyapısı. Para akıllı kontratta, zincir üstünde kilitli durur ve yalnızca iki taraf onay verdiğinde serbest kalır.',
+      lead: 'Base ve TON üzerinde, dijital anlaşmalarda aracıyı kaldıran emanet (escrow) altyapısı. Para akıllı kontratta, zincir üstünde kilitli durur ve yalnızca iki taraf onay verdiğinde serbest kalır.',
       stepsH: 'Nasıl çalışır',
       steps: [
         ['Kontratı oluştur', 'Anlaşmayı tanımla: başlık, kapsam, tutar, teslim tarihi ve hizmet verenin cüzdan adresi.'],
@@ -32,9 +32,14 @@ const C = tr
           items: ['7 günlük inceleme', 'Zaman aşımında ödeme', 'Denetlenebilir itiraz süreci'],
         },
         {
-          h: 'EVM uyumlu',
-          p: 'Kontrat Ethereum, BNB Chain, Polygon, Arbitrum ve diğer EVM uyumlu ağlarda çalışır. Başlamak için cüzdanını bağlaman yeterli.',
-          items: ['Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
+          h: 'Base ve EVM ağları',
+          p: 'Web uygulamasındaki kontrat Base, Ethereum, BNB Chain, Polygon, Arbitrum ve diğer EVM uyumlu ağlarda çalışır. Başlamak için cüzdanını bağlaman yeterli.',
+          items: ['Base', 'Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
+        },
+        {
+          h: 'NovaCont Lite',
+          p: 'NovaCont’un Telegram içindeki uygulaması. TON ağında çalışır: anlaşmayı kurmak, parayı kilitlemek ve onay vermek Telegram’dan çıkmadan yapılır.',
+          items: ['Telegram uygulaması', 'TON ağı', 'Yayında'],
         },
       ],
       feeH: 'Ücret',
@@ -46,7 +51,7 @@ const C = tr
     }
   : {
       eyebrow: 'A Nova product',
-      lead: 'Escrow rails that take the middleman out of digital agreements. Funds sit locked on-chain in a smart contract and are released only when both sides approve.',
+      lead: 'Escrow rails on Base and TON that take the middleman out of digital agreements. Funds sit locked on-chain in a smart contract and are released only when both sides approve.',
       stepsH: 'How it works',
       steps: [
         ['Create the contract', 'Define the deal: title, scope, amount, deadline and the provider’s wallet address.'],
@@ -66,9 +71,14 @@ const C = tr
           items: ['7-day review', 'Release on timeout', 'Auditable dispute process'],
         },
         {
-          h: 'EVM compatible',
-          p: 'The contract runs on Ethereum, BNB Chain, Polygon, Arbitrum and other EVM networks. Connect your wallet to start.',
-          items: ['Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
+          h: 'Base and EVM networks',
+          p: 'The web app’s contract runs on Base, Ethereum, BNB Chain, Polygon, Arbitrum and other EVM networks. Connect your wallet to start.',
+          items: ['Base', 'Ethereum', 'BNB Chain', 'Polygon', 'Arbitrum'],
+        },
+        {
+          h: 'NovaCont Lite',
+          p: 'NovaCont’s app inside Telegram. It runs on TON: set up the deal, lock the funds and approve without leaving Telegram.',
+          items: ['Telegram app', 'TON network', 'Live'],
         },
       ],
       feeH: 'Fee',
