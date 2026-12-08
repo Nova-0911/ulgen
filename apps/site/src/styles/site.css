@@ -873,6 +873,7 @@ html.find-open { overflow: hidden; }
 .about-hero--split .nova-plate { opacity: .4; object-position: 50% 45%; }
 .about-hero .about-candles { opacity: .45; object-position: 50% 50%; }
 .about-hero .cw-plate { opacity: .45; object-position: 50% 50%; }
+.about-hero .nc-plate { opacity: .45; object-position: 50% 50%; }
 
 /* ── legal pages ───────────────────────────────────── */
 .legal .page-head p { max-width: 760px; }
