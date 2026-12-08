@@ -66,7 +66,7 @@ The value proposition, in priority order:
 
 | Shell | `VelaWorkspace` (decided in Phase 1). Vela draws the chart chrome: topbar, drawing toolbar, indicator picker, object tree, data window, bottom bar, keyboard, persistence, multi-chart. React draws only our side panels (`registerSidePanel`), the bottom Pine editor and our dialogs. Identity comes from our theme (`createTheme`), logo and icons (`registerIcon`); Vela's tool icons are replaced gradually by Phase 3. Vela's side-panel dock is exclusive (one panel at a time), so the DOM and the tape share one panel. Multi-chart is Vela's grid (layouts 1 to 8, sync from Vela, desktop and phone); a listener on `chart` stays on that chart, so our code binds through `apps/web/src/shell/charts.ts` (`followActiveChart`, `forEachChart`). |
 
-| Vela patch | `patches/@luxalgo__vela@0.11.0.patch` (pnpm `patchedDependencies`), ESM build only: the drawing settings popup stays open on a chart resize while one of its fields has focus (a phone keyboard resizes the chart, and closing it dropped the keyboard); and a press on the price or time scale goes to the scale, not to a drawing whose body reaches under it (a long/short box took scale drags), unless a tool is armed or a placement is in flight; and the drawing settings panel takes its title (the drawing's name) in the chart's language, not in English. Re-check it, or drop it, on every Vela update. |
+| Vela patch | `patches/@luxalgo__vela@0.11.0.patch` (pnpm `patchedDependencies`), ESM build only: the drawing settings popup stays open on a chart resize while one of its fields has focus (a phone keyboard resizes the chart, and closing it dropped the keyboard); and a press on the price or time scale goes to the scale, not to a drawing whose body reaches under it (a long/short box took scale drags), unless a tool is armed or a placement is in flight; and the drawing settings panel takes its title (the drawing's name) in the chart's language, not in English. And in the extended session the weekend is shaded whole (Vela assumes a market has no weekend bars; our stock perpetuals trade then). Re-check it, or drop it, on every Vela update. |
 
 | Pine runtime | PineTS (`pinets`) via `@luxalgo/vela-pinets`, worker mode |
 
@@ -259,6 +259,24 @@ Rate limits: 2400 request weight per minute per IP (`/aggTrades` costs 20). Afte
 
 
 Symbols in scope (forex aside, see "Forex"): crypto perps plus Binance's TradFi perpetuals (`contractType: TRADIFI_PERPETUAL`) on stocks (US, Hong Kong, Korea, Taiwan, China), index ETFs and commodities (metals, oil, gas); same streams, no extra work. Pre-IPO (`PREMARKET`) and FX contracts are left out. Binance lists no index itself; the perpetuals on the ETFs that track one (`QQQ` Nasdaq 100, `SPY` S&P 500, `IWM` Russell 2000, `INDEX_ETFS` in the adapter) sit in the watchlist's "Index funds" section. Corrected 2026-12-08: they were shown as the indices themselves, and a user read a QQQUSDT high made on a Sunday as a Nasdaq high that TradingView did not have. Every TradFi perpetual trades 24/7, so outside the US session (nights, weekends) its price is Binance's alone and can make highs and lows the exchange never had (QQQUSDT: +2.5 % over Binance's index on 2026-11-29). The UI must say what it is: the name says "fund tracking the …, not the index", the symbol card warns that off-session prices are not exchange prices, and shows the last price's gap to Binance's index price (flagged past 0.5 %).
+
+
+
+\## Trading sessions
+
+
+
+Decided 2026-12-08, after a user read a QQQUSDT high made on a Sunday as a Nasdaq high: a stock or index fund's chart shows its exchange's regular session by default, as TradingView does, so its highs and lows are ones the exchange had. Vela's RTH/ETH toggle (bottom bar) switches to the extended view, the full 24/7 tape with nights shaded as pre/post and the weekend shaded whole (Vela patch).
+
+
+
+\- Sessions (`packages/core/src/sessions.ts`, from Binance's `underlyingType`, carried as `SymbolMeta.market`): US `EQUITY` America/New_York 09:30-16:00, Hong Kong 09:30-16:00, Korea 09:00-15:30, Taiwan 09:00-13:30, China 09:30-15:00. Lunch breaks are not modelled. NYSE holidays and 13:00 early closes are listed for 2025-2027 (extend the list before 2028); other markets' holidays are not, so their bars show on those days.
+
+\- Regular bars (`apps/web/src/provider/session-bars.ts`): 30 m and up are rebuilt from the worker's 30 m bars, anchored at the session open (1 h bars at 09:30, 10:30 …, the last one shorter; the daily bar is the session); finer bars are filtered. Live bars likewise; the forming bar is rebuilt from its 30 m bars. Second timeframes never page back for regular history (trades cost weight), so at night they may show little.
+
+\- `getCalendar` gives the regular sessions, and for extended the trading days whole in the exchange's time, so Vela's status badge reads pre, post, closed (weekend) or holiday.
+
+\- Commodities, crypto and forex stay 24/7. Alerts, the screener and the 24 h ticker use the 24/7 tape; the symbol card says that off-session prices are not exchange prices.
 
 
 

@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@luxalgo/vela@0.11.0':
-    hash: 117fee180a9b7c7c5217ceb374ac84756a25016d9e8407795f5e69c3a04bcf4d
+    hash: 2825d51f28e35b8e8729b68f521cc3cc7fd1b67b3e0b5720005ac151df5316cd
     path: patches/@luxalgo__vela@0.11.0.patch
 
 importers:
@@ -124,10 +124,10 @@ importers:
         version: 1.2.5
       '@luxalgo/vela':
         specifier: ^0.11.0
-        version: 0.11.0(patch_hash=117fee180a9b7c7c5217ceb374ac84756a25016d9e8407795f5e69c3a04bcf4d)
+        version: 0.11.0(patch_hash=2825d51f28e35b8e8729b68f521cc3cc7fd1b67b3e0b5720005ac151df5316cd)
       '@luxalgo/vela-pinets':
         specifier: 0.3.6
-        version: 0.3.6(@luxalgo/vela@0.11.0(patch_hash=117fee180a9b7c7c5217ceb374ac84756a25016d9e8407795f5e69c3a04bcf4d))(pinets@0.13.1)
+        version: 0.3.6(@luxalgo/vela@0.11.0(patch_hash=2825d51f28e35b8e8729b68f521cc3cc7fd1b67b3e0b5720005ac151df5316cd))(pinets@0.13.1)
       '@ulgen/alerts':
         specifier: workspace:*
         version: link:../../packages/alerts
@@ -3374,9 +3374,9 @@ snapshots:
     dependencies:
       '@lezer/common': 1.5.7
 
-  '@luxalgo/vela-pinets@0.3.6(@luxalgo/vela@0.11.0(patch_hash=117fee180a9b7c7c5217ceb374ac84756a25016d9e8407795f5e69c3a04bcf4d))(pinets@0.13.1)':
+  '@luxalgo/vela-pinets@0.3.6(@luxalgo/vela@0.11.0(patch_hash=2825d51f28e35b8e8729b68f521cc3cc7fd1b67b3e0b5720005ac151df5316cd))(pinets@0.13.1)':
     dependencies:
-      '@luxalgo/vela': 0.11.0(patch_hash=117fee180a9b7c7c5217ceb374ac84756a25016d9e8407795f5e69c3a04bcf4d)
+      '@luxalgo/vela': 0.11.0(patch_hash=2825d51f28e35b8e8729b68f521cc3cc7fd1b67b3e0b5720005ac151df5316cd)
       pinets: 0.13.1
 
   '@luxalgo/vela-ui@0.4.6':
@@ -3398,7 +3398,7 @@ snapshots:
       '@zag-js/types': 1.49.0
       '@zag-js/vanilla': 1.49.0
 
-  '@luxalgo/vela@0.11.0(patch_hash=117fee180a9b7c7c5217ceb374ac84756a25016d9e8407795f5e69c3a04bcf4d)':
+  '@luxalgo/vela@0.11.0(patch_hash=2825d51f28e35b8e8729b68f521cc3cc7fd1b67b3e0b5720005ac151df5316cd)':
     dependencies:
       '@luxalgo/vela-ui': 0.4.6
     transitivePeerDependencies:

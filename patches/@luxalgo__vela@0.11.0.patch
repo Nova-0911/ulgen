@@ -1,3 +1,26 @@
+diff --git a/dist/chunk-JGOJQCLY.js b/dist/chunk-JGOJQCLY.js
+index d589e8b9ad1027b3b1dcbe43eef6cd2eb3e54977..f994138d7666e0568cc017c4a6185ff17e742251 100644
+--- a/dist/chunk-JGOJQCLY.js
++++ b/dist/chunk-JGOJQCLY.js
+@@ -5787,12 +5787,17 @@ function expandSessionZones(spec, from, to) {
+     if (!Number.isFinite(key) || seen.has(key)) continue;
+     seen.add(key);
+     const sunday = civil.weekday === "Sun";
+-    if (civil.weekday === "Sat" || sunday && !spec.overnight) continue;
+     const naive = Date.UTC(civil.year, civil.month - 1, civil.day);
+     const noonGuess = naive + 720 * MINUTE_MS;
+     const atNoon = civilParts(dtf, noonGuess);
+     const offset = Date.UTC(atNoon.year, atNoon.month - 1, atNoon.day, atNoon.hour, atNoon.minute) - noonGuess;
+     const at = (minutes) => naive + minutes * MINUTE_MS - offset;
++    if (civil.weekday === "Sat" || sunday && !spec.overnight) {
++      // Ulgen patch: a market that trades through the weekend (a 24/7 perpetual on a
++      // stock) has weekend bars; shade the exchange's closed weekend whole.
++      extended.push([at(0), at(1440)]);
++      continue;
++    }
+     if (spec.overnight) {
+       if (!sunday) {
+         extended.push([at(0), at(spec.regular.start)]);
 diff --git a/dist/chunk-TE7NAILP.js b/dist/chunk-TE7NAILP.js
 index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..8f18681a3d63539615ce594c8e4edf188cb4cdc2 100644
 --- a/dist/chunk-TE7NAILP.js
