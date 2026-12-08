@@ -199,15 +199,16 @@ const row = (s: string, size = 40) => `
     <h3 class="h-md">{h.usIndices}</h3>
     <div class="idx-grid">
       {indices.map((s) => (
-        <a class="tile spark-card idx-card" href={symbolHref(lang, s)} data-spark={s}>
+        <a class="tile spark-card idx-card" href={symbolHref(lang, s)} data-spark={s} data-session="US" title={h.sessionNote}>
           <div class="spark-head"><Fragment set:html={logoHtml(s, 22)} /><b>{lang === 'tr' ? `${INDICES[s]} fonu` : `${INDICES[s]} fund`}</b><span class="badge">{s}</span></div>
           <div class="spark-price"><span class="num" data-f="last">–</span><small>USDT</small></div>
-          <span class="num" data-f="chg">–</span>
+          <span class="spark-chg"><span class="num" data-f="chg">–</span><span class="spark-state" data-f="state" data-text={h.atClose}></span></span>
           <canvas aria-hidden="true"></canvas>
           <span class="spark-span">{h.month}</span>
         </a>
       ))}
     </div>
+    <p class="idx-note">{h.sessionNote}</p>
     <h3 class="h-lg"><a href={commoditiesHref}>{h.commodities}<Fragment set:html={more} /></a></h3>
     <div class="grid2 idx-commodities"><Fragment set:html={commodities.map((s) => row(s)).join('')} /></div>
     <a class="more" href={commoditiesHref}>{h.seeCommodities}<Fragment set:html={more} /></a>
@@ -248,10 +249,10 @@ const row = (s: string, size = 40) => `
     <div class="rail">
       <div class="rail-track">
         <Fragment set:html={stocks.map((s) => `
-          <a class="tcard" href="${symbolHref(lang, s)}" data-tcard="${s}">
+          <a class="tcard" href="${symbolHref(lang, s)}" data-tcard="${s}" data-session="US" title="${h.sessionNote}">
             <span class="tcard-head">${logoHtml(s, 40)}<span><b>${s.replace(/USDT$/, '')}</b><small>${name(s)}</small></span></span>
             <span class="tcard-px"><span class="num" data-f="last">–</span><small>USDT</small></span>
-            <span class="num" data-f="chg">–</span>
+            <span class="spark-chg"><span class="num" data-f="chg">–</span><span class="spark-state" data-f="state" data-text="${h.atClose}"></span></span>
           </a>`).join('')} />
       </div>
       <button class="rail-btn rail-prev" type="button" aria-label="‹" hidden><Fragment set:html={icon('chevronLeft', 20)} /></button>
