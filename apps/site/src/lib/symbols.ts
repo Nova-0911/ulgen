@@ -34,17 +34,25 @@ const stock = (symbol: string, name: string, tr: string, en: string): SiteSymbol
   },
 });
 
-/** An index ETF perpetual, shown as the index it tracks. */
-const index = (symbol: string, name: string, tr: string, en: string): SiteSymbol => ({
-  symbol,
-  base: symbol.replace(/USDT$/, ''),
-  name,
-  kind: 'index',
-  about: {
-    tr: `${tr} ${symbol}, bu fonun dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); endeksin ya da fonun kendisi değildir.`,
-    en: `${en} ${symbol} is a perpetual contract tracking the fund’s dollar price (Binance TradFi); it is neither the index nor the fund itself.`,
-  },
-});
+/**
+ * An index ETF perpetual: named as the fund it is, never as the index. It trades 24/7,
+ * so off the US session its price is Binance's alone and can make highs and lows the
+ * index never had (a user read a Sunday QQQUSDT high as a Nasdaq high).
+ */
+const index = (symbol: string, indexName: string, tr: string, en: string): SiteSymbol => {
+  const base = symbol.replace(/USDT$/, '');
+  return {
+    symbol,
+    base,
+    name: `${indexName} fund ${base}`,
+    nameTr: `${indexName} fonu ${base}`,
+    kind: 'index',
+    about: {
+      tr: `${tr} ${symbol}, bu fonun dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); endeksin ya da fonun kendisi değildir. Kontrat 7/24 işlem görür: ABD seansı dışındaki fiyatları (gece, hafta sonu) borsa fiyatı değildir ve endeksin hiç görmediği tepe ve dipler yapabilir. Grafik varsayılan olarak yalnızca seansı gösterir.`,
+      en: `${en} ${symbol} is a perpetual contract tracking the fund’s dollar price (Binance TradFi); it is neither the index nor the fund itself. It trades 24/7: off the US session (nights, weekends) its prices are not exchange prices and can make highs and lows the index never had. The chart shows the session only by default.`,
+    },
+  };
+};
 
 const MAIN: readonly SiteSymbol[] = [
   crypto('BTCUSDT', 'Bitcoin', 'Bitcoin, 2009’da ortaya çıkan ilk ve piyasa değeri en büyük kripto paradır. Arzı 21 milyon adetle sınırlıdır.', 'Bitcoin, launched in 2009, is the first and largest cryptocurrency by market value. Its supply is capped at 21 million coins.'),

@@ -200,7 +200,7 @@ const row = (s: string, size = 40) => `
     <div class="idx-grid">
       {indices.map((s) => (
         <a class="tile spark-card idx-card" href={symbolHref(lang, s)} data-spark={s}>
-          <div class="spark-head"><Fragment set:html={logoHtml(s, 22)} /><b>{INDICES[s]}</b><span class="badge">{s}</span></div>
+          <div class="spark-head"><Fragment set:html={logoHtml(s, 22)} /><b>{lang === 'tr' ? `${INDICES[s]} fonu` : `${INDICES[s]} fund`}</b><span class="badge">{s}</span></div>
           <div class="spark-price"><span class="num" data-f="last">–</span><small>USDT</small></div>
           <span class="num" data-f="chg">–</span>
           <canvas aria-hidden="true"></canvas>
