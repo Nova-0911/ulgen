@@ -1,5 +1,5 @@
 diff --git a/dist/chunk-TE7NAILP.js b/dist/chunk-TE7NAILP.js
-index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..ad5569a37117abcd540741f767b52c6a5ab0cf4d 100644
+index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..8f18681a3d63539615ce594c8e4edf188cb4cdc2 100644
 --- a/dist/chunk-TE7NAILP.js
 +++ b/dist/chunk-TE7NAILP.js
 @@ -7385,7 +7385,10 @@ var InputController = class {
@@ -35,6 +35,15 @@ index 63ad21dde8ea6273a2a8e1be0c97ed1a3e5aab3a..ad5569a37117abcd540741f767b52c6a
      return this.hitAt(x, y) != null;
    }
    /** A cursor hint for hovering (pointer over a drawing/handle), or null off any drawing. */
+@@ -16490,7 +16494,7 @@ var DrawingSettingsPanel = class {
+     const first = actions.resolve() ?? drawing;
+     const snapshot = clonePlain(first.serialize());
+     const live = () => actions.resolve() ?? first;
+-    const meta = getDrawingType(first.type);
++    const meta = getDrawingType(first.type, this.env.i18n?.() ?? null);
+     const scroll = document.createElement("div");
+     scroll.className = "vela-dsp-scroll";
+     let watchers = [];
 @@ -19208,10 +19212,10 @@ var UserDrawingController = class {
    }
    // ── pointer/keyboard entry points (driven by InputController/KeyboardController) ──
