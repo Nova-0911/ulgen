@@ -42,3 +42,4 @@ export {
 } from './footprint.ts';
 export * from './derivs.ts';
 export * from './sessions.ts';
+export * from './synthetic.ts';
