@@ -43,32 +43,37 @@ const dark = createTheme({
   },
 });
 
+// On white the dark theme's green and red read as mint and salmon: deeper inks here, and
+// firmer axis text, grid and hairlines, so the chart has an edge instead of floating.
+const LIGHT_UP = '#089b72';
+const LIGHT_DOWN = '#e5303e';
+
 const light = createTheme({
   ...common,
   base: 'light',
   accent: BRAND.colors.lightAccent,
-  colors: { background: BRAND.colors.lightBackground, text: '#5f626a', grid: '#f1f2f4', border: '#e6e7ea', up: BRAND.colors.up, down: BRAND.colors.down },
+  colors: { background: BRAND.colors.lightBackground, text: '#3f4249', grid: '#edeff2', border: '#dcdee2', up: LIGHT_UP, down: LIGHT_DOWN },
   tokens: {
     bg: BRAND.colors.lightBackground,
     'fg-bright': '#0b0c0e',
     fg: '#26272a',
-    'fg-muted': '#66676c',
+    'fg-muted': '#5a5c62',
     surface: BRAND.colors.lightBackground,
     'surface-elev': BRAND.colors.lightSurface,
-    border: '#e6e7ea',
-    'border-soft': '#eeeff1',
-    'border-faint': '#f3f4f5',
-    'border-strong': '#d5d7db',
+    border: '#dcdee2',
+    'border-soft': '#e6e8eb',
+    'border-faint': '#eff0f2',
+    'border-strong': '#c9ccd1',
     hover: 'rgb(0 0 0 / 0.045)',
     active: 'rgb(0 0 0 / 0.08)',
     'hover-strong': 'rgb(0 0 0 / 0.08)',
     'selected-bg': 'rgb(0 0 0 / 0.06)',
     'selected-fg': '#0b0c0e',
     highlight: '#0b0c0e',
-    up: BRAND.colors.up,
-    down: BRAND.colors.down,
-    profit: BRAND.colors.up,
-    loss: BRAND.colors.down,
+    up: LIGHT_UP,
+    down: LIGHT_DOWN,
+    profit: LIGHT_UP,
+    loss: LIGHT_DOWN,
   },
 });
 

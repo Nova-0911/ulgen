@@ -219,8 +219,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     theme: themeFor(savedTheme()),
     // The packs were registered before this runs (App.tsx loads them with this chunk).
     locale: currentLang(),
-    upColor: BRAND.colors.up,
-    downColor: BRAND.colors.down,
+    // Candle colours come from the theme (shell/theme.ts): each theme has its own inks.
     watermark: false,
     // Prices with thousands separators everywhere (axis, labels, legend), like other
     // trading terminals, and every chart number in one style whatever the language.
