@@ -2,7 +2,7 @@
 /// <reference lib="webworker" />
 
 import { type Bar, type Market, isTimeframe, sessionBars } from '@ulgen/core';
-import { BinanceFuturesAdapter, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@ulgen/exchanges';
+import { BinanceFuturesAdapter, type KlineInterval, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@ulgen/exchanges';
 import { type MainToWorker, type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';
 import { AlertEngine } from './alerts.ts';
 import { idb } from '../storage/idb.ts';
@@ -13,6 +13,8 @@ import { HeatFeed } from './heat.ts';
 import { HeatStore } from './heat-store.ts';
 import { SymbolSession } from './session.ts';
 import { FxDesk } from './fx-desk.ts';
+import { CalcDesk } from './calc-desk.ts';
+import type { BarVenue, FxVenueId } from '@ulgen/exchanges/fx';
 import { fetchArchive } from './archive.ts';
 import { PaperDesk } from './paper.ts';
 import { FootprintService, encodeFootprint } from './footprint.ts';
@@ -137,11 +139,12 @@ function emitTicker(t: Ticker): void {
 function watchTickers(list: readonly string[]): void {
   const next = new Set(list.map((s) => s.toUpperCase()));
   // Forex pairs get their tickers from their own sessions, never from Binance.
-  const added = [...next].filter((s) => !watchedTickers.has(s) && !FxDesk.owns(s));
+  const added = [...next].filter((s) => !watchedTickers.has(s) && !offExchange(s));
   for (const s of watchedTickers) if (!next.has(s)) tickerTime.delete(s);
   watchedTickers = next;
   fx.watchTickers([...next]);
-  tickerStream().watch([...next].filter((s) => !FxDesk.owns(s)));
+  calc.watchTickers([...next]);
+  tickerStream().watch([...next].filter((s) => !offExchange(s)));
   // The stream's first message comes 1-2 s after subscribing; a REST snapshot shows the
   // row within a round trip. After startup, so the first chart keeps the network.
   if (added.length > 0) {
@@ -161,12 +164,16 @@ function tickerStream(): LiveTickers {
 
 // ---- forex (Kraken, Hyperliquid, Binance spot; ARCHITECTURE.md "Forex") ---------------
 
-const fx = new FxDesk({
-  post,
-  logger,
-  now: () => Date.now(),
-  schedule: (fn) => queueMicrotask(fn),
-  venues: async () => {
+/** Forex and calculated symbols: neither has a Binance futures book, tape or footprint. */
+function offExchange(key: string): boolean {
+  return FxDesk.owns(key) || CalcDesk.owns(key);
+}
+
+let fxVenues: Promise<Readonly<Record<FxVenueId, BarVenue>>> | undefined;
+
+/** The forex venues, built once on first use (their code loads only then). */
+function venues(): Promise<Readonly<Record<FxVenueId, BarVenue>>> {
+  fxVenues ??= (async () => {
     const m = await import('@ulgen/exchanges/fx');
     const http = (url: string) => fetch(url, { cache: 'no-store' });
     const postJson = (url: string, body: string) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
@@ -175,11 +182,46 @@ const fx = new FxDesk({
       hyperliquid: new m.HyperliquidFx({ http, post: postJson, socket, runtime, logger }),
       'binance-spot': new m.BinanceSpotFx({ http, socket, runtime, logger }),
     };
-  },
+  })();
+  return fxVenues;
+}
+
+const fx = new FxDesk({
+  post,
+  logger,
+  now: () => Date.now(),
+  schedule: (fn) => queueMicrotask(fn),
+  venues,
   onLiveTrade: (key, price, time) => {
     alerts.onTrade(key, price, time);
     paper.onPrice(key, price, time);
   },
+  onTicker: (t) => emitTicker(t),
+});
+
+// ---- calculated symbols (gram gold; ARCHITECTURE.md "Calculated symbols") ------------
+
+const INDEX_INTERVAL: ReadonlyMap<number, KlineInterval> = new Map([
+  [60_000, '1m'],
+  [300_000, '5m'],
+  [3_600_000, '1h'],
+]);
+
+const calc = new CalcDesk({
+  post,
+  logger,
+  now: () => Date.now(),
+  schedule: (fn) => queueMicrotask(fn),
+  indexCandles: (pair, intervalMs, q) => {
+    const interval = INDEX_INTERVAL.get(intervalMs);
+    if (!interval) return Promise.reject(new RangeError(`no ${intervalMs} ms index klines`));
+    // Our end is exclusive, Binance's inclusive.
+    return adapter.rest.indexPriceKlines(pair, interval, { limit: q.limit, ...(q.endTime !== undefined ? { endTime: q.endTime - 1 } : {}) });
+  },
+  spot: () => venues().then((v) => v['binance-spot']),
+  onMarksWanted: () => watchMarks(),
+  // Alerts only: a calculated price trades nowhere, so paper trading never sees it.
+  onLivePrice: (key, price, time) => alerts.onTrade(key, price, time),
   onTicker: (t) => emitTicker(t),
 });
 
@@ -191,7 +233,13 @@ let detailsSymbol: string | null = null;
 let oiTimer: ReturnType<typeof setInterval> | undefined;
 
 function emitMark(m: MarkPrice): void {
+  calc.onMark(m);
   if (m.symbol === detailsSymbol) post({ type: 'mark', mark: m });
+}
+
+/** Mark streams: the detailed symbol's, and the index legs of open calculated symbols. */
+function watchMarks(): void {
+  tickerStream().watchMarks([...new Set([...(detailsSymbol === null ? [] : [detailsSymbol]), ...calc.markPairs()])]);
 }
 
 function pollOpenInterest(): void {
@@ -249,7 +297,7 @@ function watchDetails(symbol: string | null): void {
   detailsSymbol = next;
   if (oiTimer !== undefined) clearInterval(oiTimer);
   oiTimer = undefined;
-  tickerStream().watchMarks(next === null ? [] : [next]);
+  watchMarks();
   if (next === null) return;
   // After startup, so the first chart keeps the network.
   void startupGate.then(pollOpenInterest);
@@ -389,12 +437,17 @@ scope.addEventListener('message', (e) => {
         fx.start(m.symbol, m.tf !== undefined && isTimeframe(m.tf) ? m.tf : undefined);
         break;
       }
+      if (CalcDesk.owns(m.symbol)) {
+        calc.start(m.symbol, m.tf !== undefined && isTimeframe(m.tf) ? m.tf : undefined);
+        break;
+      }
       const s = session(m.symbol);
       if (m.tf !== undefined && isTimeframe(m.tf)) s.warm(m.tf);
       break;
     }
     case 'load':
       if (FxDesk.owns(m.symbol)) fx.load(m.symbol, m.reqId, m.tf);
+      else if (CalcDesk.owns(m.symbol)) calc.load(m.symbol, m.reqId, m.tf);
       else void session(m.symbol).load(m.reqId, m.tf, m.immediate);
       break;
     case 'klines30m': {
@@ -410,11 +463,16 @@ scope.addEventListener('message', (e) => {
     }
     case 'loadRange':
       if (FxDesk.owns(m.symbol)) fx.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit);
+      else if (CalcDesk.owns(m.symbol)) calc.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit);
       else void session(m.symbol).loadRange(m.reqId, m.tf, m.to, m.limit);
       break;
     case 'subscribe': {
       if (FxDesk.owns(m.symbol)) {
         fx.subscribe(m.subId, m.symbol, m.tf);
+        break;
+      }
+      if (CalcDesk.owns(m.symbol)) {
+        calc.subscribe(m.subId, m.symbol, m.tf);
         break;
       }
       const s = session(m.symbol);
@@ -426,7 +484,7 @@ scope.addEventListener('message', (e) => {
       sessions.get(m.symbol)?.dropSocket();
       break;
     case 'unsubscribe': {
-      if (fx.unsubscribe(m.subId)) break;
+      if (fx.unsubscribe(m.subId) || calc.unsubscribe(m.subId)) break;
       const s = owners.get(m.subId);
       owners.delete(m.subId);
       if (!s) break;
@@ -449,7 +507,7 @@ scope.addEventListener('message', (e) => {
       void paper.run(m.cmd).then((r) => post(r.ok ? { type: 'paperResult', reqId: m.reqId, ok: true, ...(r.id !== undefined ? { id: r.id } : {}) } : { type: 'paperResult', reqId: m.reqId, ok: false, error: r.error }));
       break;
     case 'footprint': {
-      if (!isTimeframe(m.tf) || !(m.tickSize > 0) || !(m.rowTicks >= 1) || FxDesk.owns(m.symbol)) {
+      if (!isTimeframe(m.tf) || !(m.tickSize > 0) || !(m.rowTicks >= 1) || offExchange(m.symbol)) {
         post({ type: 'footprint', reqId: m.reqId, data: new Float64Array(1) });
         break;
       }
@@ -475,19 +533,19 @@ scope.addEventListener('message', (e) => {
       alerts.set(m.alerts);
       break;
     case 'watchDetails':
-      watchDetails(m.symbol !== null && FxDesk.owns(m.symbol) ? null : m.symbol);
+      watchDetails(m.symbol !== null && offExchange(m.symbol) ? null : m.symbol);
       break;
     case 'watchBook':
-      book.watch(m.symbol !== null && FxDesk.owns(m.symbol) ? null : m.symbol, m.step, m.levels);
+      book.watch(m.symbol !== null && offExchange(m.symbol) ? null : m.symbol, m.step, m.levels);
       break;
     case 'watchHeat':
-      heat.watch(m.symbols.filter((s) => !FxDesk.owns(s)));
+      heat.watch(m.symbols.filter((s) => !offExchange(s)));
       break;
     case 'heatHistory':
       void heatHistory(m.reqId, m.symbol);
       break;
     case 'watchTape':
-      watchTape(m.symbol !== null && FxDesk.owns(m.symbol) ? null : m.symbol);
+      watchTape(m.symbol !== null && offExchange(m.symbol) ? null : m.symbol);
       break;
     case 'watchMovers':
       watchMovers(m.on);
