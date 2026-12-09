@@ -328,6 +328,8 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
   opacity: 0.05;
   overflow: hidden;
 }
+/* Black on white reads far stronger than white on black: the mark stays a whisper. */
+html[data-theme='light'] .ulgen-backdrop { opacity: 0.025; }
 .ulgen-backdrop svg { width: min(15cqw, 24cqh); height: min(15cqw, 24cqh); flex: none; }
 .ulgen-backdrop span {
   font-size: min(11cqw, 17.5cqh);
