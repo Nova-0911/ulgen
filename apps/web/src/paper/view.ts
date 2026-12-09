@@ -49,7 +49,7 @@ const signed = (n: number): string => `${n > 0 ? '+' : ''}${money(n)}`;
 const dir = (n: number): string => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
 
 /**
- * The paper trading panel, drawn by hand: account summary, an order ticket for the
+ * The Paper Trading panel, drawn by hand: account summary, an order ticket for the
  * chart's symbol, and positions, orders and history. Prices and P&L are written into
  * the DOM on each state message, never through React.
  */

@@ -17,7 +17,7 @@ export interface FxSessionDeps {
   readonly logger: Logger;
   /** Runs a flush soon (once per batch of trades). */
   readonly schedule: (fn: () => void) => void;
-  /** Every live trade's price (alerts, paper trading). */
+  /** Every live trade's price (alerts, Paper Trading). */
   readonly onLiveTrade?: (price: number, time: number) => void;
   /** The 24 h ticker, at most every {@link TICKER_EVERY_MS} while someone watches it. */
   readonly onTicker?: (t: Ticker) => void;

@@ -11,7 +11,7 @@ import type { BarColumns } from '../protocol.ts';
  * high, low and volume. Outside it: the last session's close and figures, `closed`.
  * Every other symbol's ticker passes unchanged.
  *
- * For display only (watchlist, symbol card): alerts and paper trading keep the
+ * For display only (watchlist, symbol card): alerts and Paper Trading keep the
  * perpetual's own price, which is what fills.
  */
 

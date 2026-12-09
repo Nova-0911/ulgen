@@ -65,7 +65,7 @@ export type MainToWorker =
   | { readonly type: 'watchTape'; readonly symbol: string | null }
   /** Rank the market's movers about once a minute while on (one weight-40 request each). */
   | { readonly type: 'watchMovers'; readonly on: boolean }
-  /** A paper trading request, answered with `paperResult` (and `paperState` when it changed). */
+  /** A Paper Trading request, answered with `paperResult` (and `paperState` when it changed). */
   | { readonly type: 'paper'; readonly reqId: number; readonly cmd: PaperCommand }
   /** Footprint bars opened in [from, to] (answered with `footprint`, see worker/footprint.ts). */
   | {

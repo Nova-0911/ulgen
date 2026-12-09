@@ -22,7 +22,7 @@ const paper = new PaperClient(client, tickers);
 let started = false;
 
 /**
- * Paper trading: a side panel with the order ticket and the account, and the position
+ * Paper Trading: a side panel with the order ticket and the account, and the position
  * and order lines on the chart. The account loads from the worker once the first chart
  * has painted, so it never competes with the first chart for the network.
  */

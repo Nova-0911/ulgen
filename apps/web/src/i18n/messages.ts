@@ -424,7 +424,7 @@ export const M = {
   menuMarkets: msg('ulgen.menu.markets', 'Markets'),
   menuNews: msg('ulgen.menu.news', 'News'),
   menuLearn: msg('ulgen.menu.learn', 'Learn'),
-  paperTitle: msg('ulgen.paper.title', 'Paper trading'),
+  paperTitle: msg('ulgen.paper.title', 'Paper Trading'),
   paperBalance: msg('ulgen.paper.balance', 'Balance'),
   paperEquity: msg('ulgen.paper.equity', 'Equity'),
   paperUnrealized: msg('ulgen.paper.unrealized', 'Unrealized P&L'),

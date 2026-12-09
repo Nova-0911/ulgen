@@ -98,7 +98,7 @@ const symbols = new SymbolDirectory({
  */
 const alerts = new AlertEngine({ post, now: () => Date.now() });
 
-/** The paper trading account: priced by the same trades and tickers as the alerts. */
+/** The Paper Trading account: priced by the same trades and tickers as the alerts. */
 const paper = new PaperDesk({
   cache: idb,
   post,
@@ -220,7 +220,7 @@ const calc = new CalcDesk({
   },
   spot: () => venues().then((v) => v['binance-spot']),
   onMarksWanted: () => watchMarks(),
-  // Alerts only: a calculated price trades nowhere, so paper trading never sees it.
+  // Alerts only: a calculated price trades nowhere, so Paper Trading never sees it.
   onLivePrice: (key, price, time) => alerts.onTrade(key, price, time),
   onTicker: (t) => emitTicker(t),
 });

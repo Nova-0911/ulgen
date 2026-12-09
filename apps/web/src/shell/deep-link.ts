@@ -12,7 +12,7 @@ import { SCREENER_PANEL } from '../panels/screener/register.ts';
 
 /**
  * `?open=<target>` links from the site: the chart opens with that panel (or the Pine
- * editor) showing, so "Paper trading" on the site lands on the paper ticket and not on
+ * editor) showing, so "Paper Trading" on the site lands on the paper ticket and not on
  * a bare chart. Combines with `?symbol=`. The parameter leaves the URL once used.
  */
 export const OPEN_TARGETS = {

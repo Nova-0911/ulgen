@@ -34,7 +34,7 @@ export interface PaperDeskDeps {
  * The paper account inside the Data Worker: every live trade and ticker the worker
  * receives is a price for it, so orders fill at the speed of the market, on the
  * symbols the chart shows and on any other the panel watches. Saved in IndexedDB.
- * Orders fill only while the app is open (server-side paper trading comes later).
+ * Orders fill only while the app is open (server-side Paper Trading comes later).
  */
 export class PaperDesk {
   private readonly d: PaperDeskDeps;
