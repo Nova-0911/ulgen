@@ -282,6 +282,13 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const offReload = client.on('reload', () => {
     for (const cell of ws.cells()) void cell.chart.setMarket({ force: true });
   });
+  // A stock loaded before the symbol list said it has a session: reload it in its session.
+  const offLateSession = provider.onLateSession((ticker) => {
+    for (const cell of ws.cells()) {
+      const symbol = cell.chart.market.symbol;
+      if (symbol && bareTicker(symbol) === ticker) void cell.chart.setMarket({ force: true });
+    }
+  });
   // Vela's bar-close countdown and bottom-bar clock read one page clock: feed it our Binance offset.
   const offClock = client.on('clock', (offsetMs, rttMs) => {
     clockCorrection.observeServerTime(Date.now() + offsetMs, rttMs);
@@ -289,6 +296,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   const destroy = ws.destroy.bind(ws);
   ws.destroy = () => {
     offReload();
+    offLateSession();
     offClock();
     offFraming();
     offRemember();

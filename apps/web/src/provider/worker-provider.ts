@@ -24,6 +24,9 @@ export class WorkerProvider implements DataProvider {
   private list: Promise<ReadonlyMap<string, SymbolMeta>> | undefined;
   /** The symbol list once loaded (Vela asks symbol info before it subscribes). */
   private metas: ReadonlyMap<string, SymbolMeta> | undefined;
+  /** Told of a ticker served 24/7 before the symbol list showed it has a session. */
+  private readonly lateListeners = new Set<(ticker: string) => void>();
+  private readonly lateChecked = new Set<string>();
   /** Raw 24/7 bars, for the regular-session views of stocks and index funds. */
   private readonly raw: SessionSource = {
     bars: (ticker, tf, range) => this.rawBars(ticker, tf, range),
@@ -88,10 +91,34 @@ export class WorkerProvider implements DataProvider {
     };
   }
 
-  /** The exchange whose regular session this request shows, if it does. */
+  /**
+   * The exchange whose regular session this request shows, if it does. Before the symbol
+   * list has loaded (it waits for the first paint) no symbol is known to have a session:
+   * the request is served 24/7, and if the list then shows a session the chart is told
+   * to reload (`onLateSession`), so a stock never stays on off-session bars.
+   */
   private regular(ticker: string, session: string | undefined) {
-    const market = this.metas?.get(ticker.toUpperCase())?.market;
-    return market !== undefined && session !== 'extended' ? market : undefined;
+    if (session === 'extended') return undefined;
+    const key = ticker.toUpperCase();
+    if (!this.metas) {
+      if (!this.lateChecked.has(key)) {
+        this.lateChecked.add(key);
+        void this.symbolMap().then(
+          (map) => {
+            if (map.get(key)?.market !== undefined) for (const cb of this.lateListeners) cb(key);
+          },
+          () => {},
+        );
+      }
+      return undefined;
+    }
+    return this.metas.get(key)?.market;
+  }
+
+  /** Calls `cb` with each ticker that was served 24/7 before its session was known: its charts must reload. */
+  onLateSession(cb: (ticker: string) => void): () => void {
+    this.lateListeners.add(cb);
+    return () => this.lateListeners.delete(cb);
   }
 
   async getBars(ticker: string, timeframe: string, range: BarRange): Promise<OHLCV[]> {
