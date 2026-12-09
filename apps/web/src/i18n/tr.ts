@@ -162,6 +162,7 @@ export const TR: Readonly<Record<string, string>> = {
   'ulgen.watchlist.section.indices': 'Endeks fonları',
   'ulgen.watchlist.section.stocks': 'Hisseler',
   'ulgen.watchlist.section.commodities': 'Emtialar',
+  'ulgen.watchlist.section.calc': 'Hesaplanmış',
   'ulgen.card.label': 'Sembol ayrıntıları',
   'ulgen.card.perp': 'Vadesiz',
   'ulgen.card.high': '24s en yüksek',

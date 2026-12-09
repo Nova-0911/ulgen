@@ -177,6 +177,7 @@ export const M = {
   sectionIndices: msg('ulgen.watchlist.section.indices', 'Index funds'),
   sectionStocks: msg('ulgen.watchlist.section.stocks', 'Stocks'),
   sectionCommodities: msg('ulgen.watchlist.section.commodities', 'Commodities'),
+  sectionCalc: msg('ulgen.watchlist.section.calc', 'Calculated'),
   cardLabel: msg('ulgen.card.label', 'Symbol details'),
   cardPerp: msg('ulgen.card.perp', 'Perp'),
   cardHigh: msg('ulgen.card.high', '24h high'),

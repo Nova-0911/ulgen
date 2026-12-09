@@ -15,13 +15,14 @@ import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { keyKind } from './forex.ts';
 
 type Kind = SymbolMeta['kind'];
-const SECTION_ORDER: readonly Kind[] = ['crypto', 'forex', 'index', 'stock', 'commodity'];
+const SECTION_ORDER: readonly Kind[] = ['crypto', 'forex', 'index', 'stock', 'commodity', 'calc'];
 const SECTION_LABEL = {
   crypto: M.sectionCrypto,
   forex: M.sectionForex,
   index: M.sectionIndices,
   stock: M.sectionStocks,
   commodity: M.sectionCommodities,
+  calc: M.sectionCalc,
 } as const satisfies Record<Kind, unknown>;
 
 interface Cells {

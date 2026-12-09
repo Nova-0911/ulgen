@@ -173,6 +173,29 @@ export class BinanceRest {
     });
   }
 
+  /**
+   * Candles of a pair's index price (spot sources only, no perpetual premium), oldest
+   * first. Weight 1 under 100 rows, 2 under 500, 5 up to 1000, 10 above. No volume.
+   * Rows have the klines layout (checked live 2026-12-09).
+   */
+  async indexPriceKlines(pair: string, interval: KlineInterval, q: KlinesQuery = {}): Promise<Bar[]> {
+    const rows = await this.get(
+      `/fapi/v1/indexPriceKlines${query({ pair, interval, startTime: q.startTime, endTime: q.endTime, limit: q.limit })}`,
+      klinesSchema,
+    );
+    return rows.map((k) => ({
+      time: k[0],
+      open: Number(k[1]),
+      high: Number(k[2]),
+      low: Number(k[3]),
+      close: Number(k[4]),
+      volume: 0,
+      buyVolume: 0,
+      sellVolume: 0,
+      trades: 0,
+    }));
+  }
+
   /** Order book snapshot (weight 20 at limit 1000; 5 at 100; 2 at <= 50). */
   depth(symbol: string, limit: 5 | 10 | 20 | 50 | 100 | 500 | 1000 = 1000): Promise<RestDepth> {
     return this.get(`/fapi/v1/depth${query({ symbol, limit })}`, restDepthSchema);

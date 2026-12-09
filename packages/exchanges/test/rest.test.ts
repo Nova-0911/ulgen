@@ -105,6 +105,22 @@ describe('BinanceRest.klines', () => {
   });
 });
 
+describe('BinanceRest.indexPriceKlines', () => {
+  it('reads the index candles of a pair, without volume', async () => {
+    const { http, calls } = fakeHttp({
+      // a live row, 2026-12-09
+      '/fapi/v1/indexPriceKlines': () => ({
+        body: [[1796601600000, '3813.17231521', '3826.21594709', '3749.05547926', '3780.38507225', '0', 1796687999999, '0', 86400, '0', '0', '0']],
+      }),
+    });
+    const bars = await new BinanceRest(http, new FakeRuntime()).indexPriceKlines('XAUUSDT', '1d', { limit: 2 });
+    expect(calls[0]).toContain('/fapi/v1/indexPriceKlines?pair=XAUUSDT&interval=1d&limit=2');
+    expect(bars).toEqual([
+      { time: 1796601600000, open: 3813.17231521, high: 3826.21594709, low: 3749.05547926, close: 3780.38507225, volume: 0, buyVolume: 0, sellVolume: 0, trades: 0 },
+    ]);
+  });
+});
+
 describe('seedTrades', () => {
   it('pages by startTime then fromId until a short page, without gaps or repeats', async () => {
     const all = rows(1, 2_500, 5_000);

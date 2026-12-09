@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./fx": "./src/fx/index.ts",
     "./fx/catalog": "./src/fx/catalog.ts",
-    "./books": "./src/books/index.ts"
+    "./books": "./src/books/index.ts",
+    "./calc/catalog": "./src/calc/catalog.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
