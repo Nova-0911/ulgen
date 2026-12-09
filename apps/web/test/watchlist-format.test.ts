@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   bareTicker,
+  chartSymbol,
+  displayTicker,
   formatChange,
   formatCompact,
   formatCountdown,
@@ -15,6 +17,12 @@ import {
 describe('watchlist format', () => {
   it('strips the provider prefix', () => {
     expect(['binance:btcusdt', 'BINANCE:ETHUSDT', 'XAUUSDT'].map(bareTicker)).toEqual(['BTCUSDT', 'ETHUSDT', 'XAUUSDT']);
+  });
+
+  it('keeps forex and calculated symbols on their own providers', () => {
+    expect(['fx:eurusd', 'calc:gramaltin'].map(bareTicker)).toEqual(['FX:EURUSD', 'CALC:GRAMALTIN']);
+    expect(['FX:EURUSD', 'CALC:GRAMALTIN', 'BTCUSDT'].map(chartSymbol)).toEqual(['fx:EURUSD', 'calc:GRAMALTIN', 'binance:BTCUSDT']);
+    expect(displayTicker('CALC:GRAMALTIN')).toBe('GRAMALTIN');
   });
 
   it('prints prices at tick precision with grouping', () => {

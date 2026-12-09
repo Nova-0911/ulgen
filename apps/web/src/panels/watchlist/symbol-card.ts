@@ -7,11 +7,12 @@ import type { WorkerClient } from '../../feed/worker-client.ts';
 import { assetName } from '../../provider/asset-names.ts';
 import { bindText, type MessageKey } from '../../i18n/dom.ts';
 import { M } from '../../i18n/messages.ts';
-import { onLangChange, t } from '../../i18n/t.ts';
+import { currentLang, onLangChange, t } from '../../i18n/t.ts';
 
 const tr = t;
 import { PERFORMANCE_PERIODS, type Overview, type PerformancePeriod, type Rating, type Votes } from '../../worker/overview.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
+import { calcDescription, calcSymbol } from '@ulgen/exchanges/calc/catalog';
 import { fxDescription, fxPair } from '@ulgen/exchanges/fx/catalog';
 import { displayTicker, formatChange, formatCompact, formatCountdown, formatFunding, formatPrice, formatSignedPrice } from './format.ts';
 
@@ -128,10 +129,14 @@ export class SymbolCard {
     this.chg.dataset.dir = 'flat';
     this.sym.textContent = displayTicker(symbol);
     this.el.querySelector('.ulgen-card-logo')!.replaceChildren(symbolLogo(displayTicker(symbol), 22));
-    // A forex pair is spot from another venue: no mark, funding, open interest, nor the
-    // Binance-based performance and technicals.
-    const forex = fxPair(symbol) !== undefined;
-    for (const el of this.perpOnly()) el.hidden = forex;
+    // A forex pair is spot from another venue, a calculated symbol trades nowhere: no mark,
+    // funding, open interest, nor the Binance-based performance and technicals; and a
+    // calculated symbol has no volume.
+    const calc = calcSymbol(symbol) !== undefined;
+    const offVenue = calc || fxPair(symbol) !== undefined;
+    for (const el of this.perpOnly()) el.hidden = offVenue;
+    const volume = this.cells.get('volume')?.closest<HTMLElement>('dl > div');
+    if (volume) volume.hidden = calc;
     this.overview = undefined;
     this.paintOverview();
     this.setMeta();
@@ -177,10 +182,13 @@ export class SymbolCard {
     this.meta = this.metaMap.get(this.symbol);
     const m = this.meta;
     const pair = fxPair(this.symbol);
+    const calc = calcSymbol(this.symbol);
     const badge = this.el.querySelector<HTMLElement>('.ulgen-card-badge')!;
-    badge.dataset.t = pair ? 'sectionForex' : 'cardPerp';
-    badge.textContent = t(pair ? M.sectionForex : M.cardPerp);
-    if (pair) this.name.textContent = fxDescription(pair);
+    const badgeKey: MessageKey = calc ? 'sectionCalc' : pair ? 'sectionForex' : 'cardPerp';
+    badge.dataset.t = badgeKey;
+    badge.textContent = t(M[badgeKey]);
+    if (calc) this.name.textContent = calcDescription(calc, currentLang() === 'tr' ? 'tr' : 'en');
+    else if (pair) this.name.textContent = fxDescription(pair);
     else this.name.textContent = m ? t(M.cardName, { base: assetName(m.base), quote: assetName(m.quote) }) : t(M.cardNameUnknown);
     // A TradFi perpetual is not the exchange's instrument: say so where its price is shown.
     const index = m ? INDEX_ETFS[m.base] : undefined;

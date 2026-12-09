@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { calcSymbol } from '@ulgen/exchanges/calc/catalog';
 import { PaperEngine, accountSchema, type PaperAccount, type OrderRequest, type PlaceError } from '@ulgen/paper';
 import type { KvStore } from '../storage/idb.ts';
 import type { WorkerToMain } from '../protocol.ts';
@@ -13,7 +14,8 @@ export type PaperCommand =
   | { readonly op: 'tpsl'; readonly symbol: string; readonly tp?: number; readonly sl?: number }
   | { readonly op: 'reset'; readonly balance?: number };
 
-export type PaperFailure = PlaceError | 'not-found' | 'busy';
+/** `calculated`: a calculated symbol (gram gold) trades nowhere, so it cannot be traded on paper. */
+export type PaperFailure = PlaceError | 'not-found' | 'busy' | 'calculated';
 
 const KEY = 'paper:v1';
 /** Unrealized P&L moves with every trade: the panel is told at most this often. */
@@ -72,6 +74,7 @@ export class PaperDesk {
         this.sendView();
         return { ok: true };
       case 'place': {
+        if (calcSymbol(cmd.order.symbol)) return { ok: false, error: 'calculated' };
         if (cmd.order.type === 'market' && this.engine.mark(cmd.order.symbol) === undefined) {
           try {
             const t = await this.d.snapshot(cmd.order.symbol);

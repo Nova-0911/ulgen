@@ -94,12 +94,17 @@ describe('CalcSession', () => {
     expect(tickers.at(-1)?.last).toBeCloseTo(g(3200, 50), 9);
   });
 
-  it('pages back until it has the candles asked for', async () => {
+  it('asks for every page at once and joins them without gaps or repeats', async () => {
     const { gold } = setup();
     const out = await pageBack(gold.fetch, M, 5000 * M, 2500);
     expect(out).toHaveLength(2500);
     expect(out[0]!.time).toBe(2500 * M);
     expect(out.at(-1)!.time).toBe(4999 * M);
-    expect(gold.calls.map((c) => c.limit)).toEqual([1000, 1000, 500]);
+    expect(new Set(out.map((b) => b.time)).size).toBe(2500);
+    expect(gold.calls.map((c) => [c.endTime, c.limit])).toEqual([
+      [5000 * M, 1000],
+      [4000 * M, 1000],
+      [3000 * M, 500],
+    ]);
   });
 });

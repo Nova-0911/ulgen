@@ -6,20 +6,23 @@ import { formatPrice } from '@ulgen/core';
 
 /**
  * The watchlist's key for a chart symbol: `binance:btcusdt` → `BTCUSDT`; a forex pair
- * keeps its provider, as the Data Worker keys it: `fx:eurusd` → `FX:EURUSD`.
+ * keeps its provider, as the Data Worker keys it: `fx:eurusd` → `FX:EURUSD`, a calculated
+ * symbol likewise: `calc:gramaltin` → `CALC:GRAMALTIN`.
  */
 export function bareTicker(symbol: string): string {
   const i = symbol.lastIndexOf(':');
   const ticker = (i < 0 ? symbol : symbol.slice(i + 1)).trim().toUpperCase();
-  return i > 0 && symbol.slice(0, i).trim().toLowerCase() === 'fx' ? `FX:${ticker}` : ticker;
+  const provider = i > 0 ? symbol.slice(0, i).trim().toLowerCase() : '';
+  return provider === 'fx' ? `FX:${ticker}` : provider === 'calc' ? `CALC:${ticker}` : ticker;
 }
 
 /** The chart symbol for a watchlist key. Always prefixed: a bare ticker would wait for Vela's symbol index. */
-export const chartSymbol = (key: string): string => (key.startsWith('FX:') ? `fx:${key.slice(3)}` : `binance:${key}`);
+export const chartSymbol = (key: string): string =>
+  key.startsWith('FX:') ? `fx:${key.slice(3)}` : key.startsWith('CALC:') ? `calc:${key.slice(5)}` : `binance:${key}`;
 
 /** A watchlist key as people read it: `FX:EURUSD` → `EURUSD`. */
 export function displayTicker(key: string): string {
-  return key.startsWith('FX:') ? key.slice(3) : key;
+  return key.startsWith('FX:') ? key.slice(3) : key.startsWith('CALC:') ? key.slice(5) : key;
 }
 
 export { formatPrice };

@@ -4,6 +4,7 @@ import { LatencyMeter } from '../latency/meter.ts';
 import { FrameBatcher } from './frame-batcher.ts';
 import { WorkerClient } from './worker-client.ts';
 import { WorkerProvider } from '../provider/worker-provider.ts';
+import { CalcProvider } from '../provider/calc-provider.ts';
 import { FxProvider } from '../provider/fx-provider.ts';
 import { SessionQuotes } from './session-quotes.ts';
 import { TickerBoard } from './tickers.ts';
@@ -57,6 +58,8 @@ export const batcher = new FrameBatcher();
 export const provider = new WorkerProvider(client, batcher);
 /** Forex pairs (`fx:EURUSD`), on the same worker path. */
 export const fxProvider = new FxProvider(provider);
+/** Calculated symbols (`calc:GRAMALTIN`), built from their legs in the worker. */
+export const calcProvider = new CalcProvider(provider);
 export const tickers = new TickerBoard(client);
 /** Stocks and index funds as their exchange's session shows them (watchlist, symbol card). */
 export const sessionQuotes = new SessionQuotes({

@@ -7,7 +7,7 @@ import xau from './icons/xau.svg?url';
 import { baseAsset } from './base-asset.ts';
 
 /** Our own logos for assets the coin set lacks. */
-const OWN: Readonly<Record<string, string>> = { XAU: xau, XAG: xag, PAXG: xau };
+const OWN: Readonly<Record<string, string>> = { XAU: xau, XAG: xag, PAXG: xau, GRAMALTIN: xau };
 
 /** The logo URL for a ticker (a stock's, a coin's or our own), or undefined (Vela then shows the initials badge). */
 export function coinIcon(ticker: string): string | undefined {

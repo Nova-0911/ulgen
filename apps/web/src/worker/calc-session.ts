@@ -27,8 +27,8 @@ export interface CalcSessionDeps {
   readonly onTicker?: (t: Ticker) => void;
 }
 
-/** Source candles one load may read per leg (8 pages of 1000). */
-const MAX_SOURCE = 8000;
+/** Source candles one load reads per leg: 3 pages of 1000, fetched at once (more come as the chart pages back). */
+const MAX_SOURCE = 3000;
 /** Most bars of the timeframe one load answers. */
 const MAX_BARS = 1000;
 const PAGE = 1000;
@@ -187,7 +187,8 @@ export class CalcSession {
     const anchor = to ?? this.d.now();
     const lastStart = Math.floor((anchor - 1) / tfMs) * tfMs;
     const count = Math.ceil((anchor - (lastStart - (wanted - 1) * tfMs)) / srcMs);
-    const [a, b] = await Promise.all([pageBack(this.d.index, srcMs, to, count), pageBack(this.d.spot, srcMs, to, count)]);
+    const end = to ?? (Math.floor(this.d.now() / srcMs) + 1) * srcMs;
+    const [a, b] = await Promise.all([pageBack(this.d.index, srcMs, end, count), pageBack(this.d.spot, srcMs, end, count)]);
     const bars = syntheticBars(a, b, this.d.calc.price, tfMs);
     const lastA = a.at(-1);
     const lastB = b.at(-1);
@@ -232,19 +233,17 @@ export class CalcSession {
   }
 }
 
-/** The newest `count` candles before `endTime` (or now), paged backwards, oldest first. */
-export async function pageBack(fetch: LegCandles, intervalMs: number, endTime: number | undefined, count: number): Promise<Bar[]> {
-  const pages: Bar[][] = [];
-  let end = endTime;
-  let left = count;
-  while (left > 0) {
-    const page = await fetch(intervalMs, { limit: Math.min(PAGE, left), ...(end !== undefined ? { endTime: end } : {}) });
-    const first = page[0];
-    if (!first) break;
-    pages.unshift(page);
-    left -= page.length;
-    if (page.length < Math.min(PAGE, left + page.length)) break;
-    end = first.time;
-  }
-  return pages.flat();
+/**
+ * The `count` candles opening before `endTime` (a multiple of the interval), oldest
+ * first. The pages are requested at once, each ending where the next one starts.
+ */
+export async function pageBack(fetch: LegCandles, intervalMs: number, endTime: number, count: number): Promise<Bar[]> {
+  const pages = await Promise.all(
+    Array.from({ length: Math.ceil(count / PAGE) }, (_, k) =>
+      fetch(intervalMs, { endTime: endTime - k * PAGE * intervalMs, limit: Math.min(PAGE, count - k * PAGE) }),
+    ),
+  );
+  const byTime = new Map<number, Bar>();
+  for (const page of pages.reverse()) for (const b of page) if (b.time < endTime) byTime.set(b.time, b);
+  return [...byTime.values()].sort((x, y) => x.time - y.time);
 }

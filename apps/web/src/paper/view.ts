@@ -27,6 +27,7 @@ const ERRORS: Record<PaperFailure, MessageKey> = {
   'bad-tp-sl': 'paperErrTpSl',
   'not-found': 'paperErrOther',
   busy: 'paperErrOther',
+  calculated: 'paperErrCalculated',
 };
 
 export interface PaperViewDeps {
