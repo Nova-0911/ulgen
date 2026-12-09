@@ -201,6 +201,9 @@ export const M = {
     'ulgen.session.note',
     '{exchange} is open only on trading days, {hours} ({zone} time). This contract trades on Binance 24/7: every move outside those hours ({gaps}) comes from trading on Binance alone; the exchange has no trading then.',
   ),
+  descPerp: msg('ulgen.search.perp', '{base} / {quote} perpetual'),
+  descTradfi: msg('ulgen.search.tradfi', '{pair}, trades 24/7 (TradFi)'),
+  descIndexFund: msg('ulgen.search.indexFund', '{base}, a fund tracking the {index} · {pair}, trades 24/7 (TradFi)'),
   sessionGaps: msg('ulgen.session.gaps', 'nights, weekends, holidays'),
   sessionGapsLunch: msg('ulgen.session.gapsLunch', 'nights, the lunch break, weekends, holidays'),
   sessionClosedGap: msg(

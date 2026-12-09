@@ -10,6 +10,8 @@ import { savedChartTimeframe } from '../prefs.ts';
 import { assetName } from './asset-names.ts';
 import { coinIcon } from './coin-icons.ts';
 import { flowStore } from '../flow/store.ts';
+import { M } from '../i18n/messages.ts';
+import { t } from '../i18n/t.ts';
 import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
 import { type SessionSource, sessionCalendar, sessionHistory, sessionStream } from './session-bars.ts';
 
@@ -81,7 +83,7 @@ export class WorkerProvider implements DataProvider {
     );
     return {
       ticker,
-      description: meta ? describe(meta) : `${ticker} perpetual`,
+      description: meta ? describe(meta) : ticker,
       type: velaType(meta?.kind ?? 'crypto'),
       // A stock or index fund has its exchange's session (Vela then offers regular and
       // extended, and shades the off-session time); every other market runs 24/7.
@@ -206,12 +208,12 @@ function velaType(kind: SymbolMeta['kind']): string {
 }
 
 function describe(m: SymbolMeta): string {
-  const pair = `${assetName(m.base)} / ${assetName(m.quote)} perpetual`;
+  const pair = t(M.descPerp, { base: assetName(m.base), quote: assetName(m.quote) });
   if (m.kind === 'crypto') return pair;
   // A Binance TradFi perpetual trades around the clock, off the exchange's hours too: the
   // name must not pass it off as the index or the listed share.
   const index = INDEX_ETFS[m.base];
-  return index !== undefined ? `${m.base}, a fund tracking the ${index} · ${pair}, trades 24/7 (TradFi)` : `${pair}, trades 24/7 (TradFi)`;
+  return index !== undefined ? t(M.descIndexFund, { base: m.base, index, pair }) : t(M.descTradfi, { pair });
 }
 
 function parseTf(timeframe: string): Timeframe {
