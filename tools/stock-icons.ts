@@ -53,6 +53,14 @@ export function stockIcons(from: string): CoinIconsPlugin {
       map[symbol] = name;
     }
   }
+  // Every stock and index ETF perpetual (the site's generated list, tools/markets/tradfi.mjs):
+  // one without a logo of its own shows initials, never a same-named coin's logo.
+  const tradfi = readFileSync(join(site, 'src', 'lib', 'tradfi.ts'), 'utf8');
+  const stockList = /STOCKS[^=]*=\s*new Set\("([A-Z0-9 ]*)"/.exec(tradfi)?.[1] ?? '';
+  const indexJson = /INDICES[^=]*=\s*(\{[^;]*\});/.exec(tradfi)?.[1];
+  const indices = indexJson ? Object.keys(JSON.parse(indexJson) as Record<string, string>) : [];
+  const stockSymbols = [...stockList.split(' ').filter(Boolean), ...indices].sort().join(' ');
+  if (stockSymbols.length === 0) throw new Error('stock-icons: no stock list in apps/site/src/lib/tradfi.ts');
   const read = (name: string): Buffer => {
     const file = served.get(name)!;
     const bytes = readFileSync(join(dir, file));
@@ -66,7 +74,7 @@ export function stockIcons(from: string): CoinIconsPlugin {
     },
     resolveId: (id) => (id === VIRTUAL ? RESOLVED : undefined),
     load: (id) =>
-      id === RESOLVED ? `export const STOCK_ICON_BASE = ${JSON.stringify(base + PREFIX)};\nexport const STOCK_ICONS = new Map(Object.entries(${JSON.stringify(map)}));\n` : undefined,
+      id === RESOLVED ? `export const STOCK_ICON_BASE = ${JSON.stringify(base + PREFIX)};\nexport const STOCK_ICONS = new Map(Object.entries(${JSON.stringify(map)}));\nexport const STOCK_SYMBOLS = new Set(${JSON.stringify(stockSymbols)}.split(' '));\n` : undefined,
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const m = /\/stocks\/([a-z0-9-]+\.svg)$/.exec(req.url ?? '');

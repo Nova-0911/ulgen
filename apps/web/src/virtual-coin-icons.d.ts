@@ -10,4 +10,6 @@ declare module 'virtual:stock-icons' {
   export const STOCK_ICON_BASE: string;
   /** Binance symbol (`AAPLUSDT`) → logo file. */
   export const STOCK_ICONS: ReadonlyMap<string, string>;
+  /** Every stock and index ETF perpetual (`AAPLUSDT`), with a logo or not. */
+  export const STOCK_SYMBOLS: ReadonlySet<string>;
 }

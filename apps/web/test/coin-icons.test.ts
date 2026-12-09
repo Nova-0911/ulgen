@@ -9,6 +9,10 @@ describe('coinIcon', () => {
     expect(coinIcon('QQQUSDT')).toBe('/stocks/us.svg'); // an index: its country's flag, no disc
   });
 
+  it('gives a stock without a logo its initials, not a same-named coin', () => {
+    expect(coinIcon('LINKUSDT')).toBeUndefined(); // listed as a stock in the stub
+  });
+
   it('keeps coins and our own logos', () => {
     expect(coinIcon('BTCUSDT')).toBe('/coins/btc.svg');
     expect(coinIcon('1000PEPEUSDT')).toBe('/coins/pepe.svg');

@@ -6,3 +6,4 @@ export const STOCK_ICONS: ReadonlyMap<string, string> = new Map([
   ['COINUSDT', 'coin-disc.svg'],
   ['QQQUSDT', 'us.svg'],
 ]);
+export const STOCK_SYMBOLS: ReadonlySet<string> = new Set(['AAPLUSDT', 'COINUSDT', 'QQQUSDT', 'LINKUSDT']);
