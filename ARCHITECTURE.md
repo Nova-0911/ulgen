@@ -196,6 +196,20 @@ The catalog is `packages/exchanges/src/fx/catalog.ts` (a pair whose venues all t
 
 
 
+\## Calculated symbols
+
+
+
+Decided 2026-12-09: gram gold (`calc:GRAMALTIN`, keyed `CALC:GRAMALTIN` in the worker and the watchlist) = Binance's XAUUSDT **index** price × Binance spot USDT/TRY ÷ 31.1034768 g/oz. The index is built from spot XAU/USD sources (dxfeed, Kaiko, Pyth, Massive …), so it carries no perpetual premium; both legs are in USDT, so USDT cancels. Measured against the ECB USD/TRY fixing (via Kraken's USDT/USD) over 70 days, USDT/TRY is mostly within ±0.2 %, at worst 1 % off, and gram gold with it. It is a calculation, not a market: its name says "hesaplanmış", its description gives the formula, it has no volume, and paper trading refuses it. It is browser-direct like forex.
+
+\- History: both legs are read finer than the timeframe (1 m up to 30 m, 5 m up to 4 h, 1 h for days; `packages/core/src/synthetic.ts`), combined bar by bar and resampled, so a bar's high and low come from sub-bars, not from multiplying the legs' extremes. Index candles: `/fapi/v1/indexPriceKlines` (weight 5 per 1000). Pages are fetched at once; the first load is 3000 source candles a leg, older ones come as the chart pages back.
+
+\- Live: `<sym>@markPrice@1s` (the index, once a second) and the spot trade stream; either one moves the forming bar. The finest timeframe is 1 m (the index has no second history).
+
+\- Code: `packages/exchanges/src/calc/catalog.ts`, `apps/web/src/worker/calc-session.ts` and `calc-desk.ts`, `apps/web/src/provider/calc-provider.ts`. The app only: the site and server alerts do not carry it.
+
+
+
 \## Aggregated order book
 
 
