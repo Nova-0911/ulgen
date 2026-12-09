@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { MARKETS, type Market } from '@ulgen/core';
 import { INDEX_ETFS, type MarkPrice, type OpenInterest, type SymbolMeta, type Ticker } from '@ulgen/exchanges';
 import type { SessionQuotes } from '../../feed/session-quotes.ts';
 import type { TickerBoard } from '../../feed/tickers.ts';
@@ -10,6 +11,19 @@ import { M } from '../../i18n/messages.ts';
 import { currentLang, onLangChange, t } from '../../i18n/t.ts';
 
 const tr = t;
+
+const EXCHANGE: Readonly<Record<Market, MessageKey>> = { US: 'exchangeUS', HK: 'exchangeHK', KR: 'exchangeKR', TW: 'exchangeTW', CN: 'exchangeCN' };
+const ZONE: Readonly<Record<Market, MessageKey>> = { US: 'zoneUS', HK: 'zoneHK', KR: 'zoneKR', TW: 'zoneTW', CN: 'zoneCN' };
+
+const hhmm = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** A market's regular hours in its own time: '09:30–16:00', or two stretches around lunch. */
+function sessionHours(market: Market): string {
+  const s = MARKETS[market];
+  return s.lunch
+    ? `${hhmm(s.open)}–${hhmm(s.lunch[0])}, ${hhmm(s.lunch[1])}–${hhmm(s.close)}`
+    : `${hhmm(s.open)}–${hhmm(s.close)}`;
+}
 import { PERFORMANCE_PERIODS, type Overview, type PerformancePeriod, type Rating, type Votes } from '../../worker/overview.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { calcDescription, calcSymbol } from '@ulgen/exchanges/calc/catalog';
@@ -47,6 +61,8 @@ export class SymbolCard {
   private metaMap: ReadonlyMap<string, SymbolMeta> = new Map();
   private lastPrice: number | undefined;
   private perpLast: number | undefined;
+  /** The last session's close while the exchange is shut (else undefined). */
+  private sessionClose: number | undefined;
   private markPrice: number | undefined;
   private indexPrice: number | undefined;
   private oi: number | undefined;
@@ -65,6 +81,7 @@ export class SymbolCard {
       '<div class="ulgen-card-head"><span class="ulgen-card-logo"></span><span class="ulgen-card-sym"></span><span class="ulgen-card-badge" data-t="cardPerp"></span></div>' +
       '<div class="ulgen-card-name"></div>' +
       '<div class="ulgen-card-price"><span class="ulgen-card-last">–</span><span class="ulgen-card-chg">–</span><span class="ulgen-card-state"></span></div>' +
+      '<div class="ulgen-card-session" hidden><p class="ulgen-card-session-gap" hidden></p><p class="ulgen-card-session-note"></p></div>' +
       '<dl class="ulgen-card-grid">' +
       row('cardHigh', 'high') +
       row('cardLow', 'low') +
@@ -115,13 +132,14 @@ export class SymbolCard {
         this.paintOverview();
       }),
       onLangChange(() => this.paintOverview()),
+      onLangChange(() => this.paintSessionNote()),
     );
   }
 
   setSymbol(symbol: string): void {
     if (symbol === this.symbol) return;
     this.symbol = symbol;
-    this.lastPrice = this.perpLast = this.markPrice = this.indexPrice = this.oi = this.nextFunding = undefined;
+    this.lastPrice = this.perpLast = this.sessionClose = this.markPrice = this.indexPrice = this.oi = this.nextFunding = undefined;
     for (const c of this.cells.values()) c.textContent = c.dataset.f === 'countdown' || c.dataset.f === 'oiValue' || c.dataset.f === 'indexGap' ? '' : '–';
     this.last.textContent = '–';
     this.chg.textContent = '–';
@@ -207,6 +225,45 @@ export class SymbolCard {
       dt.textContent = t(M[session ? sKey : key]);
     }
     this.chg.title = session ? t(M.quoteSessionHint) : '';
+    this.paintSessionNote();
+  }
+
+  /**
+   * For a stock or index fund: which exchange, its hours, and that every move outside them
+   * is Binance's alone (the perpetual trades 24/7, the exchange does not).
+   */
+  private paintSessionNote(): void {
+    const box = this.el.querySelector<HTMLElement>('.ulgen-card-session')!;
+    const market = calcSymbol(this.symbol) || fxPair(this.symbol) ? undefined : this.meta?.market;
+    box.hidden = market === undefined;
+    if (market === undefined) return;
+    box.querySelector('.ulgen-card-session-note')!.textContent = t(M.sessionNote, {
+      exchange: t(M[EXCHANGE[market]]),
+      hours: sessionHours(market),
+      zone: t(M[ZONE[market]]),
+      gaps: t(M[MARKETS[market].lunch ? 'sessionGapsLunch' : 'sessionGaps']),
+    });
+    this.paintClosedGap();
+  }
+
+  /** While the exchange is shut: how far Binance has moved from the last session close. */
+  private paintClosedGap(): void {
+    const line = this.el.querySelector<HTMLElement>('.ulgen-card-session-gap')!;
+    const close = this.sessionClose;
+    const last = this.perpLast;
+    if (close === undefined || last === undefined || !(close > 0) || this.meta?.market === undefined) {
+      line.hidden = true;
+      return;
+    }
+    const pct = (last / close - 1) * 100;
+    line.hidden = false;
+    line.textContent = t(M.sessionClosedGap, {
+      close: formatPrice(close, this.decimals),
+      last: formatPrice(last, this.decimals),
+      pct: `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`,
+    });
+    if (Math.abs(pct) >= 0.5) line.dataset.warn = '1';
+    else delete line.dataset.warn;
   }
 
   /** The parts that exist only for a Binance perpetual. */
@@ -226,6 +283,8 @@ export class SymbolCard {
     const q = this.deps.quotes.view(raw);
     const state = this.el.querySelector<HTMLElement>('.ulgen-card-state')!;
     state.textContent = q?.closed ? tr(M.quoteAtClose) : '';
+    this.sessionClose = q?.closed ? q.ticker.last : undefined;
+    this.paintClosedGap();
     if (!q) {
       this.paintGap();
       return;

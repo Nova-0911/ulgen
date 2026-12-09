@@ -195,6 +195,11 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-wl-chg[data-closed]::after { content: ' ●'; font-size: 8px; vertical-align: middle; opacity: .55; }
 .ulgen-card-gap { color: var(--vela-fg-muted); }
 .ulgen-card-gap[data-warn] { color: #f59e0b; font-weight: 600; }
+.ulgen-card-session { margin: -4px 0 10px; padding: 7px 9px; border-left: 2px solid #f59e0b; background: color-mix(in srgb, #f59e0b 8%, transparent); border-radius: 0 4px 4px 0; font-size: 11px; line-height: 1.45; }
+.ulgen-card-session p { margin: 0; }
+.ulgen-card-session-gap { margin-bottom: 4px !important; font-weight: 600; }
+.ulgen-card-session-gap[data-warn] { color: #f59e0b; }
+.ulgen-card-session-note { color: var(--vela-fg-muted); }
 .ulgen-card-h { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--vela-fg-bright); }
 /* Performance: one hairline grid, no fills; only the figure carries the direction. */
 .ulgen-card-perf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--vela-border); border-radius: 4px; background: var(--vela-border); }

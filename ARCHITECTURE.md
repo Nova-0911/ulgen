@@ -292,7 +292,7 @@ Decided 2026-12-08, after a user read a QQQUSDT high made on a Sunday as a Nasda
 
 \- `getCalendar` gives the regular sessions (the lunch break reads closed), and for extended the trading days whole in the exchange's time, so Vela's status badge reads pre, post, closed (weekend) or holiday.
 
-\- Commodities, crypto and forex stay 24/7. Alerts, the screener and the 24 h ticker use the 24/7 tape; the symbol card says that off-session prices are not exchange prices.
+\- Commodities, crypto and forex stay 24/7. Alerts, the screener and the 24 h ticker use the 24/7 tape; the symbol card names the exchange and its hours and says that every move outside them comes from trading on Binance alone; while the exchange is shut it shows the last session close against Binance's price now, flagged past 0.5 %. The site's stock and index fund pages say the same.
 
 
 

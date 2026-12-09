@@ -29,8 +29,8 @@ const stock = (symbol: string, name: string, tr: string, en: string): SiteSymbol
   name,
   kind: 'stock',
   about: {
-    tr: `${tr} ${symbol}, bu hissenin dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); hissenin kendisi değildir.`,
-    en: `${en} ${symbol} is a perpetual contract tracking the share’s dollar price (Binance TradFi); it is not the share itself.`,
+    tr: `${tr} ${symbol}, bu hissenin dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); hissenin kendisi değildir. Kontrat Binance’te 7/24 işlem görür, borsa ise yalnızca hafta içi 09:30–16:00 (New York saati) açıktır: seans dışındaki (gece, hafta sonu, tatil) her fiyat hareketi yalnızca Binance’teki alım satımdan gelir, borsada o sırada işlem yoktur.`,
+    en: `${en} ${symbol} is a perpetual contract tracking the share’s dollar price (Binance TradFi); it is not the share itself. The contract trades on Binance 24/7, while the exchange is open only on weekdays, 09:30–16:00 New York time: every move outside the session (nights, weekends, holidays) comes from trading on Binance alone; the exchange has no trading then.`,
   },
 });
 
@@ -48,8 +48,8 @@ const index = (symbol: string, indexName: string, tr: string, en: string): SiteS
     nameTr: `${indexName} fonu ${base}`,
     kind: 'index',
     about: {
-      tr: `${tr} ${symbol}, bu fonun dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); endeksin ya da fonun kendisi değildir. Kontrat 7/24 işlem görür: ABD seansı dışındaki fiyatları (gece, hafta sonu) borsa fiyatı değildir ve endeksin hiç görmediği tepe ve dipler yapabilir. Grafik varsayılan olarak yalnızca seansı gösterir.`,
-      en: `${en} ${symbol} is a perpetual contract tracking the fund’s dollar price (Binance TradFi); it is neither the index nor the fund itself. It trades 24/7: off the US session (nights, weekends) its prices are not exchange prices and can make highs and lows the index never had. The chart shows the session only by default.`,
+      tr: `${tr} ${symbol}, bu fonun dolar fiyatını izleyen sürekli vadeli kontrattır (Binance TradFi); endeksin ya da fonun kendisi değildir. Kontrat Binance’te 7/24 işlem görür: ABD seansı dışındaki (gece, hafta sonu, tatil) her fiyat hareketi yalnızca Binance’teki alım satımdan gelir; borsa fiyatı değildir ve endeksin hiç görmediği tepe ve dipler yapabilir. Grafik varsayılan olarak yalnızca seansı gösterir.`,
+      en: `${en} ${symbol} is a perpetual contract tracking the fund’s dollar price (Binance TradFi); it is neither the index nor the fund itself. It trades on Binance 24/7: every move off the US session (nights, weekends, holidays) comes from trading on Binance alone; those are not exchange prices and can make highs and lows the index never had. The chart shows the session only by default.`,
     },
   };
 };

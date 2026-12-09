@@ -50,7 +50,7 @@ const L = tr
       votes: (b: string, n: string, s: string) => `Al ${b} · Nötr ${n} · Sat ${s}`,
       about: `${name} hakkında`,
       chartFull: 'Tam ekran grafikte aç',
-      session: 'Yalnızca ABD seansı (New York 09:30–16:00), borsadaki gibi. Kontrat 7/24 işlem görür; seans dışı fiyatlar borsa fiyatı değildir. Tam ekran grafikte ETH 7/24 görünümü açar.',
+      session: 'Yalnızca ABD seansı (New York 09:30–16:00), borsadaki gibi. Kontrat Binance’te 7/24 işlem görür: seans dışındaki (gece, hafta sonu, tatil) her fiyat hareketi yalnızca Binance’teki alım satımdan gelir, borsada o sırada işlem yoktur. Tam ekran grafikte ETH 7/24 görünümü açar.',
     }
   : {
       markets: 'Markets',
@@ -74,7 +74,7 @@ const L = tr
       votes: (b: string, n: string, s: string) => `Buy ${b} · Neutral ${n} · Sell ${s}`,
       about: `About ${name}`,
       chartFull: 'Open the full chart',
-      session: 'US session only (New York 09:30–16:00), as on the exchange. The contract trades 24/7; off-session prices are not exchange prices. In the full chart, ETH shows the 24/7 tape.',
+      session: 'US session only (New York 09:30–16:00), as on the exchange. The contract trades on Binance 24/7: every move off the session (nights, weekends, holidays) comes from trading on Binance alone; the exchange has no trading then. In the full chart, ETH shows the 24/7 tape.',
     };
 const ratings = tr
   ? { 'strong-sell': 'Güçlü sat', sell: 'Sat', neutral: 'Nötr', buy: 'Al', 'strong-buy': 'Güçlü al' }
