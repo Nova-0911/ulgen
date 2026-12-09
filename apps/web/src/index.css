@@ -203,6 +203,19 @@ html[data-theme='light'] .ulgen-latency[data-level='slow'] { color: #d93a4a; }
 .ulgen-card-perf span { font-size: 10px; color: var(--vela-fg-muted); }
 .ulgen-card-perf > [data-dir='up'] b { color: var(--vela-up); }
 .ulgen-card-perf > [data-dir='down'] b { color: var(--vela-down); }
+/* White ground: dark ink on white reads thinner than light ink on black, so on the light
+   theme the figures get a step more weight, the small labels a step more ink, and the open
+   row is marked by its bar rather than a grey slab. */
+html[data-theme='light'] .ulgen-wl-head { color: #6b6e75; }
+html[data-theme='light'] .ulgen-wl-section { color: #3f4249; }
+html[data-theme='light'] .ulgen-wl-last,
+html[data-theme='light'] .ulgen-wl-chg,
+html[data-theme='light'] .ulgen-card-chg,
+html[data-theme='light'] .ulgen-card-grid dd { font-weight: 500; }
+html[data-theme='light'] .ulgen-card-grid dt,
+html[data-theme='light'] .ulgen-card-name,
+html[data-theme='light'] .ulgen-card-perf span { color: #55575d; }
+html[data-theme='light'] .ulgen-wl-row[data-active] { background: rgb(0 0 0 / .025); box-shadow: inset 3px 0 #0b0c0e, inset 0 -1px var(--vela-border-faint); }
 /* Technicals: a thin neutral scale with five stops and a marker; colour only in the verdict. */
 .ulgen-gauge { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin-bottom: 10px; }
 .ulgen-gauge-bar { position: relative; height: 2px; margin: 0 5px; border-radius: 1px; background: var(--vela-border-strong); }
