@@ -19,6 +19,11 @@ describe('order flow model', () => {
     expect(formatQty(12_345, 0)).toBe('12.3K');
     expect(formatQty(4_560_000, 0)).toBe('4.56M');
     expect(formatQty(7, 0)).toBe('7');
+    // finer than the step (an OKX lot in the combined book): never shown as zero
+    expect(formatQty(0.0001, 3)).toBe('0.0001');
+    expect(formatQty(0.00015, 3)).toBe('0.00015');
+    expect(formatQty(0.4, 0)).toBe('0.4');
+    expect(formatQty(0, 3)).toBe('0.000');
   });
 
   it('formats time in UTC with milliseconds', () => {

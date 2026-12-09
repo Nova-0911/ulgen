@@ -24,7 +24,11 @@ export function formatQty(qty: number, qtyDecimals: number): string {
   if (a >= 1e6) return `${(qty / 1e6).toFixed(2)}M`;
   if (a >= 1e4) return `${(qty / 1e3).toFixed(1)}K`;
   const d = Math.min(qtyDecimals, a >= 100 ? 1 : 3);
-  return qty.toFixed(d);
+  const text = qty.toFixed(d);
+  // A level finer than the symbol's step (another venue's lot in the combined book) must
+  // not read as zero: two significant digits, trailing zeros dropped.
+  if (a > 0 && Number(text) === 0) return qty.toFixed(Math.min(10, Math.ceil(-Math.log10(a)) + 1)).replace(/0+$/, '');
+  return text;
 }
 
 /** UTC time with milliseconds, like the chart's axis (the provider's timezone is UTC): 11:03:07.215. */
