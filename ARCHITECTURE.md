@@ -304,7 +304,7 @@ TradingView's whole list, free and paid alike: 1/5/10/15/30/45 s, 1/2/3/5/10/15/
 
 \- Calendar ones (`packages/core/src/calendar.ts`, `apps/web/src/provider/calendar.ts`) are grouped from daily bars for every provider: weeks from Monday 00:00 UTC, months, quarters, half-years and years from the 1st, as Binance's own 1w and 1M klines. The worker keeps `ulgen:timeframe` on `1d` and the choice lives in `ulgen:calendar-timeframe`.
 
-## Tick → bar aggregator (`packages/core`)
+\## Tick → bar aggregator (`packages/core`)
 
 
 
