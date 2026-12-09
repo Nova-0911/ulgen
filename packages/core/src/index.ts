@@ -12,7 +12,7 @@ export {
   type Timeframe,
 } from './timeframe.ts';
 export { addUnits, decimalsOf, fromUnits, toUnits } from './fixed-qty.ts';
-export { resampleBars } from './resample.ts';
+export { resampleBars, resampleSlice } from './resample.ts';
 export { IdRangeSet } from './id-range-set.ts';
 export {
   BarAggregator,
@@ -43,3 +43,4 @@ export {
 export * from './derivs.ts';
 export * from './sessions.ts';
 export * from './synthetic.ts';
+export { type CalendarPeriod, type OhlcvLike, calendarBars, calendarDays, calendarNext, calendarStart } from './calendar.ts';

@@ -4,17 +4,25 @@ const S = 1_000;
 const M = 60 * S;
 const H = 60 * M;
 
+/** Every fixed-length timeframe (TradingView's list, calendar ones aside); bars align to UTC epoch multiples. */
 const TF_MS = {
   '1s': S,
   '5s': 5 * S,
+  '10s': 10 * S,
   '15s': 15 * S,
   '30s': 30 * S,
+  '45s': 45 * S,
   '1m': M,
+  '2m': 2 * M,
   '3m': 3 * M,
   '5m': 5 * M,
+  '10m': 10 * M,
   '15m': 15 * M,
   '30m': 30 * M,
+  '45m': 45 * M,
   '1h': H,
+  '2h': 2 * H,
+  '3h': 3 * H,
   '4h': 4 * H,
   '1d': 24 * H,
 } as const satisfies Record<string, number>;

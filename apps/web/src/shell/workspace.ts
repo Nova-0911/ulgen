@@ -23,8 +23,9 @@ import { registerFlowIndicators } from '../flow/indicators.ts';
 import { registerFootprint } from '../footprint/register.ts';
 import { registerScreener } from '../panels/screener/register.ts';
 import { applyOpenTarget, takeOpenTarget } from './deep-link.ts';
-import { saveSymbol, savedTimeframe, saveTimeframe } from '../prefs.ts';
-import { VELA_TIMEFRAMES, fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
+import { saveChartTimeframe, saveSymbol, savedChartTimeframe } from '../prefs.ts';
+import { VELA_TIMEFRAMES, fromVelaTimeframe } from '../timeframes.ts';
+import { withCalendar } from '../provider/calendar.ts';
 import { ALERTS_PANEL, CREATE_ALERT_ACTION, alertsContext, bindAlerts, registerAlerts } from '../alerts/register.ts';
 import { APP_MENU_ACTION, SETTINGS_ACTION, bindAppMenu, registerAppMenu } from './app-menu.ts';
 import { LOGO_ICON_SVG } from './brand.ts';
@@ -197,6 +198,12 @@ function openLinkedSymbol(chart: Vela): void {
   history.replaceState(history.state, '', url);
 }
 
+/** `make`, called once: every later call returns the first result. */
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | undefined;
+  return () => (made ??= { value: make() }).value;
+}
+
 export function createWorkspace(container: HTMLElement): VelaWorkspace {
   registerContributions();
   const t = performance.now();
@@ -206,7 +213,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     layout: '1',
     // Prefixed, so the first load resolves at once instead of waiting for the symbol index.
     symbol: chartSymbol(START_SYMBOL),
-    timeframe: toVelaTimeframe(savedTimeframe()),
+    timeframe: savedChartTimeframe(),
     timeframes: [...VELA_TIMEFRAMES],
     live: true,
     theme: themeFor(savedTheme()),
@@ -219,7 +226,8 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     // trading terminals, and every chart number in one style whatever the language.
     formatters: numberFormatters,
     animations: { intro: false },
-    providers: { binance: () => provider, fx: () => fxProvider, calc: () => calcProvider },
+    // Each serves the calendar timeframes (1W … 12M) from its daily bars.
+    providers: { binance: once(() => withCalendar(provider)), fx: once(() => withCalendar(fxProvider)), calc: once(() => withCalendar(calcProvider)) },
     // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
     // inspection panels (object tree, data window) anchored at the bottom.
     sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, PAPER_PANEL, ALERTS_PANEL, MOVERS_PANEL, NEWS_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },
@@ -261,8 +269,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
   // The next visit's boot script starts on the market the user left (symbol and timeframe).
   // In a grid: the market of the cell the user works on.
   const remember = (symbol: string | undefined, timeframe: string | undefined): void => {
-    const tf = timeframe ? fromVelaTimeframe(timeframe) : undefined;
-    if (tf) saveTimeframe(tf);
+    if (timeframe) saveChartTimeframe(timeframe);
     if (symbol) saveSymbol(bareTicker(symbol));
   };
   const offRemember = followActiveChart(

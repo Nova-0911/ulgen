@@ -2,9 +2,8 @@
 
 import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, SymbolInfo } from '@luxalgo/vela';
 import { FX_PAIRS, fxDescription, fxKey, fxPair } from '@ulgen/exchanges/fx/catalog';
-import { savedTimeframe } from '../prefs.ts';
+import { savedChartTimeframe } from '../prefs.ts';
 import { coinIcon } from './coin-icons.ts';
-import { toVelaTimeframe } from '../timeframes.ts';
 import type { WorkerProvider } from './worker-provider.ts';
 
 /**
@@ -42,7 +41,7 @@ export class FxProvider implements DataProvider {
       timezone: 'Etc/UTC',
       // Kraken, Hyperliquid and Binance trade these around the clock (thinly at weekends).
       session: '24x7',
-      timeframes: { finest: '1S', default: toVelaTimeframe(savedTimeframe()) },
+      timeframes: { finest: '1S', default: savedChartTimeframe() },
       mintick: p.tickSize,
     };
   }

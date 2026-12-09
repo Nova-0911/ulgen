@@ -1,9 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Timeframe, isTimeframe } from '@ulgen/core';
+import { type CalendarPeriod, type Timeframe, isTimeframe } from '@ulgen/core';
 
-/** Timeframes the picker offers, in Vela notation (S = seconds, a bare number = minutes). */
-export const VELA_TIMEFRAMES = ['1S', '5S', '15S', '30S', '1', '5', '15', '60', '240', '1D'] as const;
+/**
+ * Timeframes the picker offers, in Vela notation (S = seconds, a bare number = minutes,
+ * W = week, M = month): TradingView's whole list, free and paid alike.
+ */
+export const VELA_TIMEFRAMES = [
+  '1S', '5S', '10S', '15S', '30S', '45S',
+  '1', '2', '3', '5', '10', '15', '30', '45',
+  '60', '120', '180', '240',
+  '1D', '1W', '1M', '3M', '6M', '12M',
+] as const;
+
+/** The calendar timeframes the picker offers (built from daily bars). */
+export const CALENDAR_TIMEFRAMES = ['1W', '1M', '3M', '6M', '12M'] as const;
+
+/** A Vela calendar timeframe ('W', '1W', 'M', '1M', '3M', '6M', '12M'), or undefined for any other. */
+export function calendarPeriod(vela: string | undefined): CalendarPeriod | undefined {
+  const m = vela ? /^(\d*)([WM])$/.exec(vela.trim()) : null;
+  if (!m) return undefined;
+  const n = m[1] ? Number(m[1]) : 1;
+  if (m[2] === 'W') return n === 1 ? { unit: 'week' } : undefined;
+  return n === 1 || n === 2 || n === 3 || n === 4 || n === 6 || n === 12 ? { unit: 'month', months: n } : undefined;
+}
 
 /** Parses a Vela timeframe string ('1S', '15S', '1', '60', '1m', '4h', '1D') into ours. */
 export function fromVelaTimeframe(vela: string | undefined): Timeframe | undefined {

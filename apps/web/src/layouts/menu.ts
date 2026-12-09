@@ -8,7 +8,7 @@ import { DEFAULT_TIMEFRAME } from '../boot-keys.ts';
 import { DEFAULT_SYMBOL } from '../feed/boot.ts';
 import { bareTicker } from '../panels/watchlist/format.ts';
 import { chartSymbol } from '../panels/watchlist/register.ts';
-import { saveSymbol, saveTimeframe } from '../prefs.ts';
+import { saveChartTimeframe, saveSymbol } from '../prefs.ts';
 import { type Layout, type LayoutState } from '../shell/layout-storage.ts';
 import { layouts } from '../shell/layouts.ts';
 import { idb } from '../storage/idb.ts';
@@ -17,7 +17,7 @@ import { askText } from '../ui/ask-text.ts';
 import { M } from '../i18n/messages.ts';
 import { onLangChange, t } from '../i18n/t.ts';
 import { DEFAULT_LAYOUT_NAME } from '../shell/layout-storage.ts';
-import { fromVelaTimeframe, toVelaTimeframe } from '../timeframes.ts';
+import { toVelaTimeframe } from '../timeframes.ts';
 import { LayoutLibrary, MAX_LAYOUT_FILE_BYTES, layoutFile, layoutMarket, parseLayoutFile } from './library.ts';
 import { LayoutSync, httpLayoutApi } from './sync.ts';
 import { accountUser, onAccountChange } from '../account/register.ts';
@@ -88,8 +88,7 @@ async function switchTo(layout: Layout): Promise<void> {
   ws.applyState(layouts.document(layout) as unknown as ApplyState);
   const market = firstChart(layout.state);
   if (market?.symbol) saveSymbol(bareTicker(market.symbol));
-  const tf = market?.timeframe ? fromVelaTimeframe(market.timeframe) : undefined;
-  if (tf) saveTimeframe(tf);
+  if (market?.timeframe) saveChartTimeframe(market.timeframe);
   await library.put(layouts.current());
   refreshLabel();
 }
@@ -103,8 +102,7 @@ function replaceOpen(layout: Layout): void {
   ws.applyState(layouts.document(layout) as unknown as ApplyState);
   const market = firstChart(layout.state);
   if (market?.symbol) saveSymbol(bareTicker(market.symbol));
-  const tf = market?.timeframe ? fromVelaTimeframe(market.timeframe) : undefined;
-  if (tf) saveTimeframe(tf);
+  if (market?.timeframe) saveChartTimeframe(market.timeframe);
   refreshLabel();
 }
 

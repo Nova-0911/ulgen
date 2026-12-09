@@ -4,8 +4,7 @@ import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, Sym
 import { isSecondTimeframe } from '@ulgen/core';
 import { CALC_SYMBOLS, calcDescription, calcKey, calcSymbol } from '@ulgen/exchanges/calc/catalog';
 import { currentLang } from '../i18n/t.ts';
-import { savedTimeframe } from '../prefs.ts';
-import { toVelaTimeframe } from '../timeframes.ts';
+import { savedChartTimeframe, savedTimeframe } from '../prefs.ts';
 import xau from './icons/xau.svg?url';
 import type { WorkerProvider } from './worker-provider.ts';
 
@@ -44,7 +43,7 @@ export class CalcProvider implements DataProvider {
       timezone: 'Etc/UTC',
       session: '24x7',
       // The index updates once a second and keeps no history below a minute.
-      timeframes: { finest: '1', default: toVelaTimeframe(isSecondTimeframe(tf) ? '1m' : tf) },
+      timeframes: { finest: '1', default: isSecondTimeframe(tf) ? '1' : savedChartTimeframe() },
       mintick: c.tickSize,
     };
   }

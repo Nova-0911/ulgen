@@ -6,7 +6,7 @@ import type { BarRange, DataProvider, OHLCV, ProviderInfo, SymbolDescriptor, Sym
 import type { FrameBatcher } from '../feed/frame-batcher.ts';
 import type { WorkerClient } from '../feed/worker-client.ts';
 import type { BarColumns } from '../protocol.ts';
-import { savedTimeframe } from '../prefs.ts';
+import { savedChartTimeframe } from '../prefs.ts';
 import { assetName } from './asset-names.ts';
 import { coinIcon } from './coin-icons.ts';
 import { flowStore } from '../flow/store.ts';
@@ -83,7 +83,7 @@ export class WorkerProvider implements DataProvider {
       // A stock or index fund has its exchange's session (Vela then offers regular and
       // extended, and shades the off-session time); every other market runs 24/7.
       ...(meta?.market ? { timezone: MARKETS[meta.market].timezone, session: MARKETS[meta.market].spec } : { timezone: 'Etc/UTC', session: '24x7' }),
-      timeframes: { finest: '1S', default: toVelaTimeframe(savedTimeframe()) },
+      timeframes: { finest: '1S', default: savedChartTimeframe() },
       ...(meta ? { mintick: meta.tickSize } : {}),
     };
   }

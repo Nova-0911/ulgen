@@ -103,6 +103,33 @@ describe('BinanceRest.klines', () => {
     const adapter = new BinanceFuturesAdapter({ http, socket: factory, runtime: new FakeRuntime() });
     await expect(adapter.fetchKlines('BTCUSDT', '1s', {})).rejects.toThrow(/no 1s klines/);
   });
+
+  it('builds timeframes Binance lacks from the coarsest native interval, paging back', async () => {
+    const H = 3_600_000;
+    const now = 9_000 * H; // a multiple of 3 h
+    // 1 h klines, ending before `endTime`; bar i: high = 100 + i
+    const { http, calls } = fakeHttp({
+      '/fapi/v1/klines': (p) => {
+        expect(p['interval']).toBe('1h');
+        const end = Number(p['endTime'] ?? now);
+        const n = Number(p['limit']);
+        const last = Math.floor((end - 1) / H);
+        return {
+          body: Array.from({ length: n }, (_, k) => {
+            const i = last - n + 1 + k;
+            return [i * H, '100', String(100 + i), '90', '95', '1.5', i * H + H - 1, '1', 3, '0.5', '1', '0'];
+          }),
+        };
+      },
+    });
+    const { factory } = fakeSockets();
+    const adapter = new BinanceFuturesAdapter({ http, socket: factory, runtime: new FakeRuntime() });
+    const bars = await adapter.fetchKlines('BTCUSDT', '3h', { endTime: now - 1, limit: 600 });
+    expect(calls.length).toBe(2); // 1803 one-hour rows: 1500 + 303
+    expect(bars).toHaveLength(600);
+    expect(bars.at(-1)).toEqual({ time: now - 3 * H, open: 100, high: 100 + 8_999, low: 90, close: 95, volume: 4.5, buyVolume: 1.5, sellVolume: 3, trades: 9 });
+    for (const b of bars) expect(b.time % (3 * H)).toBe(0);
+  });
 });
 
 describe('BinanceRest.indexPriceKlines', () => {

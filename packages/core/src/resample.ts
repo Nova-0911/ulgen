@@ -44,3 +44,19 @@ export function resampleBars(bars: readonly Bar[], tfMs: number, qtyDecimals: nu
   push();
   return out;
 }
+
+/**
+ * `bars` of `sourceMs` resampled to `tfMs`, for a history slice whose oldest bars may
+ * start inside a bucket: that first bucket is dropped when it lacks its opening bar
+ * (a partial bar would show a wrong open, high and low).
+ */
+export function resampleSlice(bars: readonly Bar[], sourceMs: number, tfMs: number, qtyDecimals: number): Bar[] {
+  if (sourceMs === tfMs) return [...bars];
+  const first = bars[0];
+  let from = 0;
+  if (first && bucketStart(first.time, tfMs) !== first.time) {
+    const next = bucketStart(first.time, tfMs) + tfMs;
+    while (from < bars.length && bars[from]!.time < next) from++;
+  }
+  return resampleBars(bars.slice(from), tfMs, qtyDecimals);
+}

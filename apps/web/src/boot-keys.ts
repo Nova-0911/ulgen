@@ -9,6 +9,12 @@
 /** localStorage key holding the last chart timeframe, in our notation ('1m', '1s'…). */
 export const TIMEFRAME_KEY = 'ulgen:timeframe';
 
+/**
+ * localStorage key holding the last calendar timeframe in Vela notation ('1W', '1M'…),
+ * when the chart was on one; TIMEFRAME_KEY then holds '1d' (the bars it is built from).
+ */
+export const CALENDAR_TIMEFRAME_KEY = 'ulgen:calendar-timeframe';
+
 /** localStorage key holding the last chart symbol (bare ticker, 'BTCUSDT'). */
 export const SYMBOL_KEY = 'ulgen:symbol';
 

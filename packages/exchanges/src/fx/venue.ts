@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { resampleBars, type Bar, type Trade } from '@ulgen/core';
+import { resampleSlice, type Bar, type Trade } from '@ulgen/core';
 import type { SocketState } from '../derivs/reconnecting-socket.ts';
 
 /** The venues forex comes from (ARCHITECTURE.md "Forex"). */
@@ -50,7 +50,7 @@ export async function fxHistory(
   if (native === undefined) return undefined;
   const ratio = tfMs / native;
   const bars = await venue.candles(coin, native, { ...q, limit: Math.min(MAX_NATIVE, q.limit * ratio) });
-  return ratio === 1 ? bars : resampleBars(bars, tfMs, qtyDecimals);
+  return resampleSlice(bars, native, tfMs, qtyDecimals);
 }
 
 /**

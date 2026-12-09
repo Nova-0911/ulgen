@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Bar, type Timeframe, isSecondTimeframe } from '@ulgen/core';
+import { type Bar, type Timeframe, decimalsOf, isSecondTimeframe, resampleSlice, tfToMs } from '@ulgen/core';
 import type {
   BookHandlers,
   ClockSample,
@@ -47,9 +47,20 @@ const KLINE_INTERVAL: Partial<Record<Timeframe, KlineInterval>> = {
   '15m': '15m',
   '30m': '30m',
   '1h': '1h',
+  '2h': '2h',
   '4h': '4h',
   '1d': '1d',
 };
+
+/** Native intervals, finest first: a timeframe Binance lacks (2m, 10m, 45m, 3h) is built from the coarsest that divides it. */
+const NATIVE: ReadonlyArray<readonly [number, KlineInterval]> = (Object.entries(KLINE_INTERVAL) as Array<[Timeframe, KlineInterval]>).map(
+  ([tf, interval]) => [tfToMs(tf), interval] as const,
+);
+
+/** Rows per klines request (weight 10 above 1000). */
+const KLINES_PAGE = 1_500;
+/** Binance's default when no limit is given. */
+const KLINES_DEFAULT = 500;
 
 /** Binance USDⓈ-M Futures. */
 export class BinanceFuturesAdapter implements ExchangeAdapter {
@@ -90,11 +101,36 @@ export class BinanceFuturesAdapter implements ExchangeAdapter {
   }
 
   fetchKlines(symbol: string, tf: Timeframe, q: { endTime?: number; limit?: number }): Promise<Bar[]> {
-    const interval = KLINE_INTERVAL[tf];
-    if (isSecondTimeframe(tf) || !interval) {
+    if (isSecondTimeframe(tf)) {
       return Promise.reject(new RangeError(`Binance futures has no ${tf} klines; aggregate trades instead`));
     }
-    return this.rest.klines(symbol, interval, q);
+    const interval = KLINE_INTERVAL[tf];
+    if (interval) return this.rest.klines(symbol, interval, q);
+    return this.resampledKlines(symbol, tfToMs(tf), q);
+  }
+
+  /** Bars of a timeframe Binance has no klines for, from the coarsest native interval that divides it. */
+  private async resampledKlines(symbol: string, tfMs: number, q: { endTime?: number; limit?: number }): Promise<Bar[]> {
+    const [srcMs, interval] = [...NATIVE].reverse().find(([ms]) => tfMs % ms === 0)!;
+    const limit = q.limit ?? KLINES_DEFAULT;
+    // One extra bar's worth, since the oldest bucket of the slice may be partial and is dropped.
+    let want = (limit + 1) * (tfMs / srcMs);
+    let endTime = q.endTime;
+    const pages: Bar[][] = [];
+    while (want > 0) {
+      const n = Math.min(KLINES_PAGE, want);
+      const page = await this.rest.klines(symbol, interval, endTime === undefined ? { limit: n } : { endTime, limit: n });
+      if (page.length > 0) pages.unshift(page);
+      if (page.length < n) break;
+      want -= page.length;
+      endTime = page[0]!.time - 1;
+    }
+    const bars = pages.flat();
+    // Volume sums run in integer units: as many decimals as the rows carry, capped so the largest sum stays exact.
+    let decimals = bars.reduce((d, b) => Math.max(d, decimalsOf(String(b.volume)), decimalsOf(String(b.buyVolume))), 0);
+    const total = bars.reduce((t, b) => t + b.volume, 0);
+    while (decimals > 0 && total * 10 ** decimals >= Number.MAX_SAFE_INTEGER) decimals--;
+    return resampleSlice(bars, srcMs, tfMs, decimals).slice(-limit);
   }
 
   streamTrades(symbol: string, lastId: number | undefined, handlers: LiveTradeHandlers): LiveTrades {
