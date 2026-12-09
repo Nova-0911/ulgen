@@ -284,17 +284,27 @@ Decided 2026-12-08, after a user read a QQQUSDT high made on a Sunday as a Nasda
 
 
 
-\- Sessions (`packages/core/src/sessions.ts`, from Binance's `underlyingType`, carried as `SymbolMeta.market`): US `EQUITY` America/New_York 09:30-16:00, Hong Kong 09:30-16:00, Korea 09:00-15:30, Taiwan 09:00-13:30, China 09:30-15:00. Lunch breaks are not modelled. NYSE holidays and 13:00 early closes are listed for 2025-2027 (extend the list before 2028); other markets' holidays are not, so their bars show on those days.
+\- Sessions (`packages/core/src/sessions.ts`, from Binance's `underlyingType`, carried as `SymbolMeta.market`): US `EQUITY` America/New_York 09:30-16:00, Hong Kong 09:30-12:00 and 13:00-16:00, Korea 09:00-15:30, Taiwan 09:00-13:30, China 09:30-11:30 and 13:00-15:00. Holidays come from each exchange's own calendar (checked 2026-12-10): NYSE (with its 13:00 early closes), Hong Kong's general holidays (HKEX closes on them; it trades the morning only on the eves of Christmas, New Year and Lunar New Year), KRX, TWSE (settlement-only days have no trading) and SSE. US, Hong Kong and Taiwan are listed for 2025-2027; Korea and China for 2025-2026, since KRX and SSE had not published 2027 yet: add them when they do, and every market's 2028 before it starts. Korea's late opens (first trading day, exam day) are not modelled.
 
-\- Regular bars (`apps/web/src/provider/session-bars.ts`): 30 m and up are rebuilt from the worker's 30 m bars, anchored at the session open (1 h bars at 09:30, 10:30 …, the last one shorter; the daily bar is the session); finer bars are filtered. Live bars likewise; the forming bar is rebuilt from its 30 m bars. Second timeframes never page back for regular history (trades cost weight), so at night they may show little.
+\- Regular bars (`apps/web/src/provider/session-bars.ts`): 30 m and up are rebuilt from the worker's 30 m bars, anchored at the session open and again at the afternoon open after a lunch break (1 h bars at 09:30, 10:30 …, the last one before a close or a break shorter; the daily bar is the session), 45 m from 15 m bars; finer bars are filtered. Live bars likewise; the forming bar is rebuilt from its 30 m bars. Second timeframes never page back for regular history (trades cost weight), so at night they may show little.
 
-\- `getCalendar` gives the regular sessions, and for extended the trading days whole in the exchange's time, so Vela's status badge reads pre, post, closed (weekend) or holiday.
+\- The first chart loads before the symbol list, so a stock opened then is served 24/7 until the list arrives; the provider then reloads its charts in the session (`onLateSession`).
+
+\- `getCalendar` gives the regular sessions (the lunch break reads closed), and for extended the trading days whole in the exchange's time, so Vela's status badge reads pre, post, closed (weekend) or holiday.
 
 \- Commodities, crypto and forex stay 24/7. Alerts, the screener and the 24 h ticker use the 24/7 tape; the symbol card says that off-session prices are not exchange prices.
 
 
 
-\## Tick → bar aggregator (`packages/core`)
+\## Timeframes
+
+TradingView's whole list, free and paid alike: 1/5/10/15/30/45 s, 1/2/3/5/10/15/30/45 m, 1/2/3/4 h, 1D, 1W, 1M, 3M, 6M, 12M (`VELA_TIMEFRAMES`). Range and tick bars are not time intervals and are not offered.
+
+\- Fixed ones (`packages/core/src/timeframe.ts`) align to UTC epoch multiples, like Binance's. Second bars come from trades and the 1 s archive; 2 h is a native kline; 2 m, 10 m, 45 m and 3 h are resampled in `fetchKlines` from the coarsest native interval that divides them (server alerts use the same path).
+
+\- Calendar ones (`packages/core/src/calendar.ts`, `apps/web/src/provider/calendar.ts`) are grouped from daily bars for every provider: weeks from Monday 00:00 UTC, months, quarters, half-years and years from the 1st, as Binance's own 1w and 1M klines. The worker keeps `ulgen:timeframe` on `1d` and the choice lives in `ulgen:calendar-timeframe`.
+
+## Tick → bar aggregator (`packages/core`)
 
 
 
