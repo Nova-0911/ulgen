@@ -32,7 +32,7 @@ describe.skipIf(!url)('news (database)', () => {
     await db?.end();
   });
 
-  const n = (id: string, ageMin: number, symbols: string[], title = id) => ({ id: `t-${id}`, title, url: `https://news.test/${id}`, source: SOURCE, publishedAt: now - ageMin * 60_000, symbols });
+  const n = (id: string, ageMin: number, symbols: string[], title = id) => ({ id: `t-${id}`, title, url: `https://news.test/${id}`, source: SOURCE, lang: 'tr' as const, publishedAt: now - ageMin * 60_000, symbols });
 
   it('stores, updates and lists headlines newest first, by symbol', async () => {
     await store.upsert([n('a', 30, ['BTCUSDT']), n('b', 10, []), n('c', 20, ['BTCUSDT', 'ETHUSDT'])]);

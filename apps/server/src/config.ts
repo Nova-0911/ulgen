@@ -40,6 +40,8 @@ const schema = z
     DERIVS: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
     /** Read Foreks' RSS headlines. Off by default: production use needs Foreks' written permission. */
     NEWS_FOREKS: flag,
+    /** Read official English press releases (Fed, SEC, ECB, BIS): free to show with a link back. */
+    NEWS_OFFICIAL: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
   })
   .superRefine((c, ctx) => {
     if (c.NODE_ENV !== 'production') return;

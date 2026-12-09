@@ -296,6 +296,16 @@ Decided 2026-12-08, after a user read a QQQUSDT high made on a Sunday as a Nasda
 
 
 
+\## News
+
+Headlines only (title, time, source, a link back; never article text), read by the server (`apps/server/src/news/`) every 5 minutes and kept 30 days, each with its language: Turkish pages show Turkish headlines, English pages English (`GET /api/news?lang=&symbol=`).
+
+\- Turkish: Foreks' RSS (`NEWS_FOREKS=1`; their written permission was asked for on 2026-12-10).
+
+\- English: official press releases only (`NEWS_OFFICIAL`, on by default): Federal Reserve, SEC, ECB, BIS. News outlets (CoinDesk, Cointelegraph, FXStreet, The Block) forbid reuse without written permission in their terms (checked 2026-12-10) and are not read; the CFTC's feed answers servers with a bot check and is left out.
+
+\- Tags (`tags.ts`): each headline is tied to the app's tickers it names, crypto, US and Asian stocks, index funds, commodities, gram gold (`CALC:GRAMALTIN`) and forex pairs (`FX:USDTRY`), with Turkish suffixes, case-kept tickers (not in all-caps titles), vetoes ("Kanada doları" is not dolar/TL) and no currency tag after an amount ("4.200 doları"). The site's news tabs (crypto, stocks and funds, commodities, forex) follow the tags.
+
 \## Timeframes
 
 TradingView's whole list, free and paid alike: 1/5/10/15/30/45 s, 1/2/3/5/10/15/30/45 m, 1/2/3/4 h, 1D, 1W, 1M, 3M, 6M, 12M (`VELA_TIMEFRAMES`). Range and tick bars are not time intervals and are not offered.

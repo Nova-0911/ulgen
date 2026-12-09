@@ -7,6 +7,13 @@ import { currentLang, onLangChange, t } from '../../i18n/t.ts';
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 import './market.css';
 
+/** A tag as a reader says it: 'BTC', 'NVDA', 'USD/TRY', 'Gram altın'. */
+function tagLabel(symbol: string): string {
+  if (symbol === 'CALC:GRAMALTIN') return currentLang() === 'tr' ? 'Gram altın' : 'Gram gold';
+  if (symbol.startsWith('FX:')) return `${symbol.slice(3, 6)}/${symbol.slice(6)}`;
+  return symbol.replace(/^1000/, '').replace(/USDT$/, '');
+}
+
 /** What GET /api/news answers (apps/server/src/news). */
 const newsSchema = z.object({
   items: z.array(
@@ -105,7 +112,7 @@ export class NewsView {
 
   private async load(): Promise<void> {
     const id = ++this.request;
-    const params = new URLSearchParams({ limit: String(LIMIT) });
+    const params = new URLSearchParams({ limit: String(LIMIT), lang: currentLang() === 'tr' ? 'tr' : 'en' });
     if (this.scope === 'symbol' && this.symbol) params.set('symbol', this.symbol);
     let items: NewsItem[];
     try {
@@ -154,7 +161,7 @@ export class NewsView {
         const c = document.createElement('span');
         c.className = 'ulgen-news-chip';
         c.dataset.symbol = s;
-        c.append(symbolLogo(s, 14), s);
+        c.append(symbolLogo(s, 14), tagLabel(s));
         chips.append(c);
       }
       a.append(chips);

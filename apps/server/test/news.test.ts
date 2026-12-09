@@ -39,6 +39,16 @@ describe('parseRss', () => {
   });
 });
 
+describe('parseRss, RSS 1.0', () => {
+  it('reads RDF items dated with dc:date (the BIS)', () => {
+    const xml = `<?xml version="1.0"?><rdf:RDF xmlns="http://purl.org/rss/1.0/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <channel><title>Media releases</title></channel>
+      <item><title>Basel Committee publishes a review</title><link>https://www.bis.org/a</link><dc:date>2026-12-08T00:00:00Z</dc:date></item>
+    </rdf:RDF>`;
+    expect(parseRss(xml)).toMatchObject([{ title: 'Basel Committee publishes a review', url: 'https://www.bis.org/a', publishedAt: Date.parse('2026-12-08T00:00:00Z') }]);
+  });
+});
+
 describe('decodeEntities', () => {
   it('decodes numeric and XML names, also when escaped twice', () => {
     expect(decodeEntities('A&amp;B &#039;x&#x27; &amp;#039;y')).toBe("A&B 'x' 'y");
@@ -55,7 +65,35 @@ describe('tagSymbols', () => {
   it('ignores look-alikes', () => {
     expect(tagSymbols('Ethernet kablosu, borsa yükseldi')).toEqual([]);
     expect(tagSymbols('Enflasyon beklentilerin altında kaldı')).toEqual([]);
-    expect(tagSymbols("Euro 1,08'in altına inebilir")).toEqual([]);
+    expect(tagSymbols('Altına hücum yok, petrol kuyusu kazısı')).not.toContain('XAUUSDT');
+  });
+});
+
+describe('tagSymbols, wider', () => {
+  it('ties currency words to their pairs, not amounts priced in them', () => {
+    expect(tagSymbols('Dolar/TL güne yükselişle başladı')).toEqual(['FX:USDTRY']);
+    expect(tagSymbols("Euro 1,08'in altına inebilir")).toEqual(['FX:EURUSD']);
+    expect(tagSymbols('Ons altın 4.200 doları aştı')).toEqual(['XAUUSDT']);
+    expect(tagSymbols('Kanada doları petrolle birlikte değer kazandı')).toEqual(['BZUSDT', 'CLUSDT', 'FX:USDCAD']);
+    expect(tagSymbols('Sterlin, BoE kararı sonrası geriledi')).toEqual(['FX:GBPUSD']);
+    expect(tagSymbols('Yen weakens as BoJ holds rates', 'en')).toEqual(['FX:USDJPY']);
+    expect(tagSymbols('Garanti BBVA 110,5 milyon euroluk kredi sağladı')).toEqual([]);
+  });
+
+  it('finds stocks, index funds, commodities and gram gold', () => {
+    expect(tagSymbols("Nvidia'nın geliri beklentiyi aştı, Intel geriledi")).toEqual(['NVDAUSDT', 'INTCUSDT']);
+    expect(tagSymbols('Nasdaq ve S&P 500 rekor tazeledi')).toEqual(['QQQUSDT', 'SPYUSDT']);
+    expect(tagSymbols("Gram altının fiyatı 6.200 TL'yi aştı")).toEqual(['XAUUSDT', 'CALC:GRAMALTIN']);
+    expect(tagSymbols('Brent petrolde sert düşüş')).toEqual(['BZUSDT', 'CLUSDT']);
+    expect(tagSymbols('Doğalgaz fiyatları yükseldi')).toEqual(['NATGASUSDT']);
+    expect(tagSymbols('Tencent and Xiaomi lead Hong Kong gains', 'en')).toEqual(['TENCENTUSDT', 'HK0700USDT', 'XIAOMIUSDT', 'HK1810USDT']);
+  });
+
+  it('reads tickers only in their own case, and not in all-caps titles', () => {
+    expect(tagSymbols('LINK and SOL rally as ETH holds', 'en')).toEqual(['ETHUSDT', 'SOLUSDT', 'LINKUSDT']);
+    expect(tagSymbols('Click the link to see the sol', 'en')).toEqual([]);
+    expect(tagSymbols('PİYASAYA BAKIŞ- SOL TARAF')).toEqual([]);
+    expect(tagSymbols('Oracle beats estimates; chainlink oracle network grows', 'en')).toEqual(['LINKUSDT', 'ORCLUSDT']);
   });
 });
 
@@ -73,7 +111,7 @@ describe('NewsPoller', () => {
         : new Response(null, { status: 304 });
     }) as unknown as typeof fetch;
     let pruned = 0;
-    const p = new NewsPoller({ feed: { source: 'Test', url: 'https://news.test/rss' }, save: async (i) => void saved.push([...i]), prune: async () => ++pruned, logger: silent, fetchImpl });
+    const p = new NewsPoller({ feed: { source: 'Test', url: 'https://news.test/rss', lang: 'tr' }, save: async (i) => void saved.push([...i]), prune: async () => ++pruned, logger: silent, fetchImpl });
     expect(await p.pollOnce()).toBe(1);
     expect(saved[0]![0]).toMatchObject({ source: 'Test', title: 'Bitcoin rekor kırdı', symbols: ['BTCUSDT'] });
     expect(await p.pollOnce()).toBe(0);
@@ -84,7 +122,7 @@ describe('NewsPoller', () => {
 
   it('throws on an HTTP error (the loop backs off)', async () => {
     const fetchImpl = (async () => new Response('busy', { status: 503 })) as unknown as typeof fetch;
-    const p = new NewsPoller({ feed: { source: 'Test', url: 'https://news.test/rss' }, save: async () => {}, prune: async () => 0, logger: silent, fetchImpl });
+    const p = new NewsPoller({ feed: { source: 'Test', url: 'https://news.test/rss', lang: 'tr' }, save: async () => {}, prune: async () => 0, logger: silent, fetchImpl });
     await expect(p.pollOnce()).rejects.toThrow('HTTP 503');
   });
 });

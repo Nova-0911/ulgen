@@ -14,6 +14,9 @@ const tr = lang === 'tr';
     <div class="tabs" role="group">
       <button type="button" data-tab="all" aria-pressed="true">{tr ? 'Tümü' : 'All'}</button>
       <button type="button" data-tab="crypto" aria-pressed="false">{tr ? 'Kripto' : 'Crypto'}</button>
+      <button type="button" data-tab="stocks" aria-pressed="false">{tr ? 'Hisse ve fonlar' : 'Stocks and funds'}</button>
+      <button type="button" data-tab="commodities" aria-pressed="false">{tr ? 'Emtia' : 'Commodities'}</button>
+      <button type="button" data-tab="forex" aria-pressed="false">{tr ? 'Döviz' : 'Forex'}</button>
     </div>
     <input class="filter" type="search" placeholder={tr ? 'Haberlerde ara…' : 'Search headlines…'} aria-label={tr ? 'Haberlerde ara' : 'Search headlines'} />
   </div>

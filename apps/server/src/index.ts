@@ -14,7 +14,7 @@ import { pgBarStore } from './collector/bar-store.ts';
 import { nodeBinance, toLogger } from './collector/binance.ts';
 import { Collector } from './collector/collector.ts';
 import { createDb, migrate } from './db.ts';
-import { FOREKS, NewsPoller } from './news/poller.ts';
+import { FOREKS, NewsPoller, OFFICIAL_FEEDS } from './news/poller.ts';
 import { NewsStore } from './news/store.ts';
 import { ScreenerService } from './screener/service.ts';
 import { DerivsCollector } from './derivs/collector.ts';
@@ -118,12 +118,10 @@ async function main(): Promise<void> {
   await app.listen({ host: config.HOST, port: config.PORT });
   screener.start();
   void derivs?.start();
-  let news: NewsPoller | undefined;
-  if (config.NEWS_FOREKS) {
-    const newsStore = new NewsStore(db);
-    news = new NewsPoller({ feed: FOREKS, save: (items) => newsStore.upsert(items), prune: () => newsStore.prune(), logger });
-    news.start();
-  }
+  const newsStore = new NewsStore(db);
+  const feeds = [...(config.NEWS_FOREKS ? [FOREKS] : []), ...(config.NEWS_OFFICIAL ? OFFICIAL_FEEDS : [])];
+  const news = feeds.map((feed) => new NewsPoller({ feed, save: (items) => newsStore.upsert(items), prune: () => newsStore.prune(), logger }));
+  for (const p of news) p.start();
 
   let closing = false;
   const stop = async (signal: string): Promise<void> => {
@@ -131,7 +129,7 @@ async function main(): Promise<void> {
     closing = true;
     app.log.info(`${signal}: shutting down`);
     await app.close();
-    news?.stop();
+    for (const p of news) p.stop();
     screener.stop();
     await derivs?.stop();
     service.stop();

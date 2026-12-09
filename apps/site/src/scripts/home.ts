@@ -253,7 +253,7 @@ async function loadHomeNews(root: ParentNode, lang: Lang): Promise<void> {
     grid.innerHTML = items
       .map(
         (n) => `<a class="nitem" href="${esc(n.url)}" target="_blank" rel="noopener">
-          <span class="nmeta">${n.symbols.slice(0, 2).map((s) => logoHtml(s.endsWith('USDT') ? s : `${s}USDT`, 18)).join('')}${when(n.publishedAt, lang)} · ${esc(n.source)}</span>
+          <span class="nmeta">${n.symbols.slice(0, 2).map((s) => logoHtml(s, 18)).join('')}${when(n.publishedAt, lang)} · ${esc(n.source)}</span>
           <b>${esc(n.title)}</b></a>`,
       )
       .join('');

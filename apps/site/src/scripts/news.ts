@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { z } from 'zod';
+import { assetClass } from '../lib/tradfi.ts';
 
 /** Headlines from our news API (apps/server): title, time, link to the source. */
 const newsSchema = z.object({
@@ -9,11 +10,28 @@ const newsSchema = z.object({
 
 export type NewsItem = z.infer<typeof newsSchema>['items'][number];
 
-/** Headlines from our news API; throws when the API is unreachable. */
+/** Headlines from our news API in the page's language; throws when the API is unreachable. */
 export async function fetchNews(params: URLSearchParams): Promise<NewsItem[]> {
+  if (!params.has('lang')) params.set('lang', document.documentElement.lang === 'en' ? 'en' : 'tr');
   const res = await fetch(`/api/news?${params}`, { headers: { accept: 'application/json' } });
   if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error(String(res.status));
   return newsSchema.parse(await res.json()).items;
+}
+
+/** The news tab a tagged symbol belongs to. */
+export type NewsTab = 'crypto' | 'stocks' | 'commodities' | 'forex';
+export function newsTab(symbol: string): NewsTab {
+  if (symbol.startsWith('FX:')) return 'forex';
+  if (symbol.startsWith('CALC:')) return 'commodities';
+  const c = assetClass(symbol);
+  return c === 'crypto' ? 'crypto' : c === 'commodity' ? 'commodities' : 'stocks';
+}
+
+/** A tag as a reader says it: 'BTC', 'NVDA', 'USD/TRY', 'Gram altın'. */
+export function tagLabel(symbol: string, lang: string): string {
+  if (symbol === 'CALC:GRAMALTIN') return lang === 'tr' ? 'Gram altın' : 'Gram gold';
+  if (symbol.startsWith('FX:')) return `${symbol.slice(3, 6)}/${symbol.slice(6)}`;
+  return symbol.replace(/^1000/, '').replace(/USDT$/, '');
 }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -36,7 +54,7 @@ export async function loadNews(): Promise<void> {
       const items = await fetchNews(params);
       if (!items.length) throw new Error('empty');
       el.innerHTML = items
-        .map((n) => `<a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener"><time>${when(n.publishedAt, lang)}</time><span><b>${esc(n.title)}</b><small>${esc(n.source)}${n.symbols.length ? ' · ' + n.symbols.map(esc).join(', ') : ''}</small></span></a>`)
+        .map((n) => `<a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener"><time>${when(n.publishedAt, lang)}</time><span><b>${esc(n.title)}</b><small>${esc(n.source)}${n.symbols.length ? ' · ' + n.symbols.map((s) => esc(tagLabel(s, lang))).join(', ') : ''}</small></span></a>`)
         .join('');
     } catch {
       el.innerHTML = `<p class="empty">${esc(el.dataset.empty ?? '')}</p>`;
@@ -79,13 +97,17 @@ export function startNewsPage(logo: (symbol: string) => string): void {
       return;
     }
     const q = search.value.trim().toLocaleLowerCase(lang);
-    const list = items.filter((n) => (tab === 'all' || n.symbols.length > 0) && (!q || n.title.toLocaleLowerCase(lang).includes(q) || n.symbols.some((s) => s.toLowerCase().includes(q))));
+    const list = items.filter(
+      (n) =>
+        (tab === 'all' || n.symbols.some((s) => newsTab(s) === tab)) &&
+        (!q || n.title.toLocaleLowerCase(lang).includes(q) || n.symbols.some((s) => s.toLowerCase().includes(q) || tagLabel(s, lang).toLocaleLowerCase(lang).includes(q))),
+    );
     body.innerHTML = list.length
       ? list
           .map(
             (n) => `<a class="nrow" href="${esc(n.url)}" target="_blank" rel="noopener">
         <time datetime="${new Date(n.publishedAt).toISOString()}" title="${new Date(n.publishedAt).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB')}">${ago(n.publishedAt, lang)}</time>
-        <span class="nrow-assets">${n.symbols.slice(0, 3).map((s) => `<span title="${esc(s)}">${logo(s)}</span>`).join('')}</span>
+        <span class="nrow-assets">${n.symbols.slice(0, 3).map((s) => `<span title="${esc(tagLabel(s, lang))}">${logo(s)}</span>`).join('')}</span>
         <b>${esc(n.title)}</b>
         <span class="nrow-src">${esc(n.source)}</span>
       </a>`,
@@ -95,7 +117,7 @@ export function startNewsPage(logo: (symbol: string) => string): void {
   };
   const load = async () => {
     try {
-      items = await fetchNews(new URLSearchParams({ limit: '50' }));
+      items = await fetchNews(new URLSearchParams({ limit: '50', lang }));
       failed = false;
     } catch {
       failed = !items.length;

@@ -35,8 +35,20 @@ export function decodeEntities(s: string): string {
 }
 
 const text = z.union([z.string(), z.number()]).transform(String);
-const itemSchema = z.object({ title: text, link: text, pubDate: text });
-const feedSchema = z.object({ rss: z.object({ channel: z.object({ item: z.array(z.unknown()).default([]) }) }) });
+// RSS 2.0 dates items with pubDate; RSS 1.0 (RDF, the BIS) with dc:date.
+const itemSchema = z
+  .object({ title: text, link: text, pubDate: text.optional(), 'dc:date': text.optional() })
+  .transform((i, ctx) => {
+    const date = i.pubDate ?? i['dc:date'];
+    if (date === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'no date' });
+      return z.NEVER;
+    }
+    return { title: i.title, link: i.link, date };
+  });
+const rss2 = z.object({ rss: z.object({ channel: z.object({ item: z.array(z.unknown()).default([]) }) }) }).transform((f) => f.rss.channel.item);
+const rss1 = z.object({ 'rdf:RDF': z.object({ item: z.array(z.unknown()).default([]) }) }).transform((f) => f['rdf:RDF'].item);
+const feedSchema = z.union([rss2, rss1]);
 
 const parser = new XMLParser({
   ignoreAttributes: true,
@@ -46,17 +58,17 @@ const parser = new XMLParser({
   isArray: (name) => name === 'item',
 });
 
-/** An RSS 2.0 document → its headlines (items without a valid https link or date are dropped). */
+/** An RSS 2.0 or 1.0 document → its headlines (items without a valid https link or date are dropped). */
 export function parseRss(xml: string): Headline[] {
   const feed = feedSchema.safeParse(parser.parse(xml));
-  if (!feed.success) throw new Error('not an RSS 2.0 feed');
+  if (!feed.success) throw new Error('not an RSS feed');
   const out: Headline[] = [];
-  for (const raw of feed.data.rss.channel.item.slice(0, MAX_ITEMS)) {
+  for (const raw of feed.data.slice(0, MAX_ITEMS)) {
     const item = itemSchema.safeParse(raw);
     if (!item.success) continue;
     const title = decodeEntities(item.data.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
     const url = item.data.link.trim();
-    const publishedAt = Date.parse(item.data.pubDate);
+    const publishedAt = Date.parse(item.data.date);
     if (!title || !Number.isFinite(publishedAt) || !isHttps(url)) continue;
     out.push({ id: createHash('sha256').update(url).digest('hex').slice(0, 32), title, url, publishedAt });
   }

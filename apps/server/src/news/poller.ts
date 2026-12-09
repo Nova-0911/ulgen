@@ -9,10 +9,25 @@ export interface NewsFeed {
   /** Shown beside each headline. */
   readonly source: string;
   readonly url: string;
+  /** The headlines' language: each page shows its own. */
+  readonly lang: 'tr' | 'en';
 }
 
-/** Foreks' public RSS. Use in production needs their written permission (ARCHITECTURE.md, Phase 4). */
-export const FOREKS: NewsFeed = { source: 'Foreks', url: 'https://www.foreks.com/rss' };
+/** Foreks' public RSS (Turkish markets and economy). Production use waits on their written permission. */
+export const FOREKS: NewsFeed = { source: 'Foreks', url: 'https://www.foreks.com/rss', lang: 'tr' };
+
+/**
+ * Official English sources: their own press releases (the CFTC's feed sits behind a bot check, so it is not read), free to show with a link back
+ * (US federal works are public domain; the ECB and BIS allow reuse with the source named).
+ * News outlets (CoinDesk, Cointelegraph, FXStreet, The Block) forbid reuse without written
+ * permission, so they are not read (checked 2026-12-10).
+ */
+export const OFFICIAL_FEEDS: readonly NewsFeed[] = [
+  { source: 'Federal Reserve', url: 'https://www.federalreserve.gov/feeds/press_all.xml', lang: 'en' },
+  { source: 'SEC', url: 'https://www.sec.gov/news/pressreleases.rss', lang: 'en' },
+  { source: 'ECB', url: 'https://www.ecb.europa.eu/rss/press.html', lang: 'en' },
+  { source: 'BIS', url: 'https://www.bis.org/doclist/all_pressrels.rss', lang: 'en' },
+];
 
 /** A larger response is refused (Foreks' 100 items are ~150 kB). */
 const MAX_BYTES = 2_000_000;
@@ -73,7 +88,8 @@ export class NewsPoller {
 
   /** One request; resolves to the number of headlines read (0 when unchanged). */
   async pollOnce(): Promise<number> {
-    const headers: Record<string, string> = { accept: 'application/rss+xml, application/xml;q=0.9' };
+    // sec.gov refuses requests without a descriptive User-Agent.
+    const headers: Record<string, string> = { accept: 'application/rss+xml, application/xml;q=0.9', 'user-agent': 'Ulgen news reader (open source charting; headlines with links)' };
     if (this.etag) headers['if-none-match'] = this.etag;
     if (this.lastModified) headers['if-modified-since'] = this.lastModified;
     const res = await (this.d.fetchImpl ?? fetch)(this.d.feed.url, { headers, signal: AbortSignal.timeout(15_000) });
@@ -83,7 +99,8 @@ export class NewsPoller {
     if (length > MAX_BYTES) throw new Error(`feed too large (${length} bytes)`);
     const xml = await res.text();
     if (xml.length > MAX_BYTES) throw new Error('feed too large');
-    const items: NewsItem[] = parseRss(xml).map((h) => ({ ...h, source: this.d.feed.source, symbols: tagSymbols(h.title) }));
+    const { source, lang } = this.d.feed;
+    const items: NewsItem[] = parseRss(xml).map((h) => ({ ...h, source, lang, symbols: tagSymbols(h.title, lang) }));
     await this.d.save(items);
     await this.d.prune();
     this.etag = res.headers.get('etag') ?? undefined;
