@@ -66,3 +66,45 @@ describe('sessionBars', () => {
     expect(bars.map((b) => [iso(b.time).slice(11), b.volume])).toEqual([['14:30', 8], ['18:30', 5]]);
   });
 });
+
+describe('Asian exchange calendars and lunch breaks', () => {
+  it('shuts each exchange on its own published holidays', () => {
+    // HK Christmas, KR Chuseok, TW Mid-Autumn, CN National Day: all weekdays
+    expect(sessionWindows('HK', utc('2026-12-25T00:00'), utc('2026-12-26T00:00'))).toHaveLength(0);
+    expect(sessionWindows('KR', utc('2026-09-24T00:00'), utc('2026-09-26T00:00'))).toHaveLength(0);
+    expect(sessionWindows('TW', utc('2026-09-25T00:00'), utc('2026-09-26T00:00'))).toHaveLength(0);
+    expect(sessionWindows('CN', utc('2026-10-01T00:00'), utc('2026-10-08T00:00'))).toHaveLength(0);
+    // a plain trading day still opens
+    expect(sessionWindows('KR', utc('2026-12-10T00:00'), utc('2026-12-11T00:00'))).toHaveLength(1);
+  });
+
+  it('breaks for lunch in Hong Kong and Shanghai', () => {
+    // HK 2026-12-10: 09:30-12:00 and 13:00-16:00 local (UTC+8)
+    const [hk] = sessionWindows('HK', utc('2026-12-10T00:00'), utc('2026-12-10T12:00'));
+    expect(hk!.parts.map(([a, b]) => [iso(a), iso(b)])).toEqual([
+      ['2026-12-10T01:30', '2026-12-10T04:00'],
+      ['2026-12-10T05:00', '2026-12-10T08:00'],
+    ]);
+    expect(inSession('HK', utc('2026-12-10T04:30'))).toBe(false); // 12:30 local
+    expect(inSession('CN', utc('2026-12-10T04:00'))).toBe(false); // 12:00 local
+    expect(inSession('CN', utc('2026-12-10T05:00'))).toBe(true); // 13:00 local
+  });
+
+  it('trades the morning only on a Hong Kong half-day', () => {
+    const [w] = sessionWindows('HK', utc('2026-12-24T00:00'), utc('2026-12-24T12:00'));
+    expect(w!.parts.map(([a, b]) => [iso(a), iso(b)])).toEqual([['2026-12-24T01:30', '2026-12-24T04:00']]);
+  });
+
+  it('restarts intraday bars after lunch, as TradingView anchors them', () => {
+    const bars = sessionBars('HK', thirties('2026-12-10T00:00', '2026-12-10T09:00'), 3_600_000);
+    // 09:30, 10:30, 11:30 (to 12:00), 13:00, 14:00, 15:00 local
+    expect(bars.map((b) => iso(b.time))).toEqual([
+      '2026-12-10T01:30',
+      '2026-12-10T02:30',
+      '2026-12-10T03:30',
+      '2026-12-10T05:00',
+      '2026-12-10T06:00',
+      '2026-12-10T07:00',
+    ]);
+  });
+});

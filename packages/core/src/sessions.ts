@@ -7,8 +7,9 @@
  * never had. A chart in the "regular" session shows only what traded inside it, with
  * bars anchored at the session open (as TradingView does: 1 h bars at 09:30, 10:30 …).
  *
- * Every session here opens and closes on a half hour, so regular bars of 30 m and up
- * build exactly from 30 m bars, and finer ones are a filter.
+ * Every session here opens, breaks and closes on a half hour, so regular bars build
+ * exactly from 30 m bars (15 m for 45 m bars), and finer ones are a filter. Hong Kong and
+ * Shanghai break for lunch: intraday bars restart at the afternoon open, as TradingView's do.
  *
  * Pure: Intl only (time zones and DST), no DOM, no clock.
  */
@@ -22,22 +23,29 @@ export interface MarketSession {
   /** Regular session, minutes after local midnight: [open, close). */
   readonly open: number;
   readonly close: number;
+  /** The lunch break, minutes after local midnight: [start, end), if the exchange has one. */
+  readonly lunch?: readonly [number, number];
   /** Vela's `session` string (`HHMM-HHMM` in the time zone). */
   readonly spec: string;
 }
 
-const session = (timezone: string, spec: string): MarketSession => {
+const session = (timezone: string, spec: string, lunch?: readonly [number, number]): MarketSession => {
   const m = /^(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(spec)!;
-  return { timezone, spec, open: Number(m[1]) * 60 + Number(m[2]), close: Number(m[3]) * 60 + Number(m[4]) };
+  return { timezone, spec, open: Number(m[1]) * 60 + Number(m[2]), close: Number(m[3]) * 60 + Number(m[4]), ...(lunch ? { lunch } : {}) };
 };
 
-/** Lunch breaks (Hong Kong, Shanghai, Tokyo-style) are not modelled: the session runs through. */
+/**
+ * Regular sessions. `spec` spans the whole day (Vela shades from it; a two-part spec
+ * would shade nothing): the lunch break is in the data and the calendar instead.
+ */
 export const MARKETS: Readonly<Record<Market, MarketSession>> = {
   US: session('America/New_York', '0930-1600'),
-  HK: session('Asia/Hong_Kong', '0930-1600'),
+  // HKEX: morning 09:30-12:00, afternoon 13:00-16:00.
+  HK: session('Asia/Hong_Kong', '0930-1600', [12 * 60, 13 * 60]),
   KR: session('Asia/Seoul', '0900-1530'),
   TW: session('Asia/Taipei', '0900-1330'),
-  CN: session('Asia/Shanghai', '0930-1500'),
+  // SSE: morning 09:30-11:30, afternoon 13:00-15:00.
+  CN: session('Asia/Shanghai', '0930-1500', [11 * 60 + 30, 13 * 60]),
 };
 
 const UNDERLYING: Readonly<Record<string, Market>> = {
@@ -54,17 +62,50 @@ export function marketOf(underlyingType: string): Market | undefined {
 }
 
 /**
- * Days the US exchanges (NYSE, Nasdaq) are closed, and days they close at 13:00, as
- * published by NYSE. Other markets' holidays are not listed: on those days their
- * perpetuals' bars still show in the regular session.
+ * Weekdays each exchange is shut, from its own published calendar (checked 2026-12-10):
+ * US from NYSE; Hong Kong from the government's general holidays (HKEX closes on them);
+ * Korea from KRX; Taiwan from TWSE (days with no trading, settlement-only days included);
+ * China from SSE's notices. Korea's and China's 2027 calendars were not published yet:
+ * add them when KRX and SSE do, and every market's 2028 before it starts.
  */
 const US_CLOSED = new Set([
   '2025-01-01', '2025-01-09', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26', '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25',
   '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
   '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
 ]);
-const US_EARLY_CLOSE = new Set(['2025-07-03', '2025-11-28', '2025-12-24', '2026-11-27', '2026-12-24', '2027-11-26']);
-const EARLY_CLOSE_MIN = 13 * 60;
+const HK_CLOSED = new Set([
+  '2025-01-01', '2025-01-29', '2025-01-30', '2025-01-31', '2025-04-04', '2025-04-18', '2025-04-21', '2025-05-01', '2025-05-05', '2025-07-01', '2025-10-01', '2025-10-07', '2025-10-29', '2025-12-25', '2025-12-26',
+  '2026-01-01', '2026-02-17', '2026-02-18', '2026-02-19', '2026-04-03', '2026-04-06', '2026-04-07', '2026-05-01', '2026-05-25', '2026-06-19', '2026-07-01', '2026-10-01', '2026-10-19', '2026-12-25',
+  '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-26', '2027-03-29', '2027-04-05', '2027-05-13', '2027-06-09', '2027-07-01', '2027-09-16', '2027-10-01', '2027-10-08', '2027-12-27',
+]);
+const KR_CLOSED = new Set([
+  '2025-01-01', '2025-01-27', '2025-01-28', '2025-01-29', '2025-01-30', '2025-03-03', '2025-05-01', '2025-05-05', '2025-05-06', '2025-06-03', '2025-06-06', '2025-08-15', '2025-10-03', '2025-10-06', '2025-10-07', '2025-10-08', '2025-10-09', '2025-12-25', '2025-12-31',
+  '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-02', '2026-05-01', '2026-05-05', '2026-05-25', '2026-06-03', '2026-07-17', '2026-08-17', '2026-09-24', '2026-09-25', '2026-10-05', '2026-10-09', '2026-12-25', '2026-12-31',
+]);
+const TW_CLOSED = new Set([
+  '2025-01-01', '2025-01-23', '2025-01-24', '2025-01-27', '2025-01-28', '2025-01-29', '2025-01-30', '2025-01-31', '2025-02-28', '2025-04-03', '2025-04-04', '2025-05-01', '2025-05-30', '2025-09-29', '2025-10-06', '2025-10-10', '2025-10-24', '2025-12-25',
+  '2026-01-01', '2026-02-12', '2026-02-13', '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20', '2026-02-27', '2026-04-03', '2026-04-06', '2026-05-01', '2026-06-19', '2026-09-25', '2026-09-28', '2026-10-09', '2026-10-26', '2026-12-25',
+  '2027-01-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10', '2027-03-01', '2027-04-05', '2027-04-06', '2027-04-30', '2027-06-09', '2027-09-15', '2027-09-28', '2027-10-11', '2027-10-25', '2027-12-24', '2027-12-31',
+]);
+const CN_CLOSED = new Set([
+  '2025-01-01', '2025-01-28', '2025-01-29', '2025-01-30', '2025-01-31', '2025-02-03', '2025-02-04', '2025-04-04', '2025-05-01', '2025-05-02', '2025-05-05', '2025-06-02', '2025-10-01', '2025-10-02', '2025-10-03', '2025-10-06', '2025-10-07', '2025-10-08',
+  '2026-01-01', '2026-01-02', '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20', '2026-02-23', '2026-04-06', '2026-05-01', '2026-05-04', '2026-05-05', '2026-06-19', '2026-09-25', '2026-10-01', '2026-10-02', '2026-10-05', '2026-10-06', '2026-10-07',
+]);
+
+const CLOSED: Readonly<Record<Market, ReadonlySet<string>>> = { US: US_CLOSED, HK: HK_CLOSED, KR: KR_CLOSED, TW: TW_CLOSED, CN: CN_CLOSED };
+
+/**
+ * Shortened days: the close, minutes after local midnight. NYSE closes at 13:00 on its
+ * early-close days; HKEX trades the morning only (to 12:00) on the eves of Christmas, New
+ * Year and Lunar New Year when they fall on a weekday.
+ */
+const SHORT_DAYS: Readonly<Record<Market, ReadonlyMap<string, number>>> = {
+  US: new Map(['2025-07-03', '2025-11-28', '2025-12-24', '2026-11-27', '2026-12-24', '2027-11-26'].map((d) => [d, 13 * 60])),
+  HK: new Map(['2025-01-28', '2025-12-24', '2025-12-31', '2026-02-16', '2026-12-24', '2026-12-31', '2027-02-05', '2027-12-24', '2027-12-31'].map((d) => [d, 12 * 60])),
+  KR: new Map(),
+  TW: new Map(),
+  CN: new Map(),
+};
 
 const DAY = 86_400_000;
 const MIN = 60_000;
@@ -86,11 +127,15 @@ function wall(tz: string, ms: number): number {
   return Date.UTC(p['year']!, p['month']! - 1, p['day']!, p['hour']! % 24, p['minute']!);
 }
 
-/** One trading day's regular session: [open, close) in epoch ms, and its local date (UTC midnight). */
+/**
+ * One trading day's regular session: [open, close) in epoch ms, its local date (UTC
+ * midnight), and the stretches it is open in (two around a lunch break, else one).
+ */
 export interface SessionWindow {
   readonly open: number;
   readonly close: number;
   readonly day: number;
+  readonly parts: ReadonlyArray<readonly [number, number]>;
 }
 
 const windowCache = new Map<string, SessionWindow | null>();
@@ -104,13 +149,19 @@ function windowOf(market: Market, day: number): SessionWindow | null {
   const weekday = new Date(day).getUTCDay();
   const iso = new Date(day).toISOString().slice(0, 10);
   let w: SessionWindow | null = null;
-  if (weekday !== 0 && weekday !== 6 && !(market === 'US' && US_CLOSED.has(iso))) {
+  if (weekday !== 0 && weekday !== 6 && !CLOSED[market].has(iso)) {
     // The zone's offset at local noon (DST changes happen at night, outside every session).
     const noon = day + 12 * 60 * MIN;
     const offset = wall(s.timezone, noon) - noon;
     const at = (minutes: number) => day + minutes * MIN - offset;
-    const close = market === 'US' && US_EARLY_CLOSE.has(iso) ? EARLY_CLOSE_MIN : s.close;
-    w = { open: at(s.open), close: at(close), day };
+    const close = SHORT_DAYS[market].get(iso) ?? s.close;
+    const parts: Array<readonly [number, number]> =
+      s.lunch && close > s.lunch[0]
+        ? close > s.lunch[1]
+          ? [[at(s.open), at(s.lunch[0])], [at(s.lunch[1]), at(close)]]
+          : [[at(s.open), at(s.lunch[0])]]
+        : [[at(s.open), at(close)]];
+    w = { open: parts[0]![0], close: parts[parts.length - 1]![1], day, parts };
   }
   if (windowCache.size > 20_000) windowCache.clear();
   windowCache.set(key, w);
@@ -153,9 +204,14 @@ export function tradingDays(market: Market, from: number, to: number): Array<rea
   return out;
 }
 
-/** The session holding `time`, if the exchange is open then. */
+/** The open stretch of `w` holding `time`, if any (none over the lunch break). */
+function partAt(w: SessionWindow, time: number): readonly [number, number] | undefined {
+  return w.parts.find(([open, close]) => time >= open && time < close);
+}
+
+/** The session holding `time`, if the exchange is open then (not over its lunch break). */
 export function sessionAt(market: Market, time: number): SessionWindow | undefined {
-  return sessionWindows(market, time, time + 1).find((w) => time >= w.open && time < w.close);
+  return sessionWindows(market, time, time + 1).find((w) => partAt(w, time) !== undefined);
 }
 
 export function inSession(market: Market, time: number): boolean {
@@ -164,12 +220,15 @@ export function inSession(market: Market, time: number): boolean {
 
 /**
  * Open time of the regular-session bar holding `time` (which must be in a session):
- * intraday bars count from the session open, so the last one may be shorter; a daily
- * bar is the whole session, keyed by its local date at UTC midnight.
+ * intraday bars count from the open of the stretch they are in (the session open, or the
+ * afternoon open after a lunch break), so the last one before a close may be shorter; a
+ * daily bar is the whole session, keyed by its local date at UTC midnight.
  */
 export function sessionBucket(w: SessionWindow, time: number, tfMs: number): number {
   if (tfMs >= DAY) return w.day;
-  return w.open + Math.floor((time - w.open) / tfMs) * tfMs;
+  let start = w.open;
+  for (const [open] of w.parts) if (open <= time) start = open;
+  return start + Math.floor((time - start) / tfMs) * tfMs;
 }
 
 /** A bar as `sessionBars` reads it: ours, or a chart library's OHLCV (the flow fields optional). */
@@ -213,7 +272,7 @@ export function sessionBars<B extends SessionBarInput>(market: Market, bars: rea
   for (const b of bars) {
     while (wi < windows.length && windows[wi]!.close <= b.time) wi++;
     const w = windows[wi];
-    if (!w || b.time < w.open) continue;
+    if (!w || !partAt(w, b.time)) continue;
     const t = sessionBucket(w, b.time, tfMs);
     if (cur && cur.time === t) {
       mergeBar(cur, b);
