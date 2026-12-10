@@ -14,7 +14,13 @@ const C = tr
       eyebrow: 'Hakkımızda',
       title: 'Grafik herkesin hakkı.',
       lead: 'Ulgen, kripto trader’lar için açık kaynaklı ve ücretsiz bir grafik terminali. Saniye mumları, emir akışı, sunucuda çalışan alarmlar, Paper Trading: başka yerlerde ücretli paketlerin arkasında duran araçlar burada herkese açık.',
-      nameH: 'Neden Ulgen?',
+      whyH: 'Neden Ulgen?',
+      why: [
+        'Çünkü başka yerde para verdiğin araçlar burada ücretsiz. Saniye mumları, emir defteri ve işlem akışı, tüm vadeli piyasayı tarayan tarayıcı, sınırsız indikatör: rakip platformların üst paketlerinde duran her şey, hesap açmadan bile elinin altında.',
+        'Çünkü hızlı. Veri araya hiçbir katman girmeden doğrudan borsadan gelir, grafik bir saniyeden kısa sürede açılır. Saniyelerle yarışan biri için bu bir lüks değil, gereklilik.',
+        'Çünkü seni ekrana bağlamaz. Alarmların tarayıcı kapalıyken de sunucuda çalışır ve Telegram’a gelir; grafik düzenlerin her cihazda seninle olur. Ve kod açık: neyin nasıl çalıştığını merak edersen GitHub’da.',
+      ],
+      nameH: 'Adımız',
       name: [
         'Ülgen, Altay ve eski Türk inançlarında göğün en yüksek katında oturan, ışığın ve iyiliğin tanrısıdır. Her şeyi yukarıdan, bir bakışta görür.',
         'Biz de piyasaya oradan bakmak istedik: gürültünün üstünden, her şeyi aynı anda gören bir yerden. Adı yazarken Ü’yü bıraktık; dünyanın her klavyesinde aynı yazılsın diye.',
@@ -36,7 +42,13 @@ const C = tr
       eyebrow: 'About us',
       title: 'Charts belong to everyone.',
       lead: 'Ulgen is a free, open source charting terminal for crypto traders. Second candles, order flow, server-side alerts, Paper Trading: tools that sit behind paid plans elsewhere are open to everyone here.',
-      nameH: 'Why Ulgen?',
+      whyH: 'Why Ulgen?',
+      why: [
+        'Because the tools you pay for elsewhere are free here. Second candles, the order book and time & sales, a screener over the whole futures market, unlimited indicators: everything rival platforms keep in their top plans, at hand without even opening an account.',
+        'Because it is fast. Data comes straight from the exchange with no layer in between, and the chart opens in under a second. For someone racing the seconds, that is not a luxury but a need.',
+        'Because it does not tie you to the screen. Your alerts run on the server with the browser closed and reach you on Telegram; your chart layouts follow you to every device. And the code is open: if you wonder how something works, it is on GitHub.',
+      ],
+      nameH: 'Our name',
       name: [
         'In Altai and old Turkic belief, Ülgen is the god of light and goodness who sits on the highest layer of the sky. He sees everything from above, at a glance.',
         'That is where we wanted to look at the market from: above the noise, seeing everything at once. We dropped the Ü from the name so it is spelled the same on every keyboard in the world.',
@@ -63,6 +75,11 @@ const C = tr
       <h1>{C.title}</h1>
       <p class="about-lead">{C.lead}</p>
     </div>
+  </section>
+
+  <section class="wrap about-row">
+    <h2>{C.whyH}</h2>
+    <div class="about-text">{C.why.map((p) => <p>{p}</p>)}</div>
   </section>
 
   <section class="wrap about-row">
