@@ -84,6 +84,7 @@ The value proposition, in priority order:
 
 apps/web          Frontend shell + Vela + workers
 
+apps/mt5-bridge   Ulgen Bridge: MT5 terminal (EA) to the browser, on the user's computer
 apps/server       API, collector, alert engine, notifier (Phase 2, stub only for now)
 
 packages/core     Shared types, timeframe math, tick→bar aggregator, brand constant
@@ -207,6 +208,22 @@ Decided 2026-12-10: a user who has an OANDA account can chart its instruments (c
 \- Data: mid-price candles (`/v3/accounts/{id}/instruments/{name}/candles`, up to 5000, days and hours aligned to UTC midnight; S5 to H12 and D, coarser timeframes resampled or grouped from days) on the forex path (`FxDesk`, `FxSession`), live from one price stream for every instrument shown (OANDA allows 20 streams per IP), each price a tick at the mid. Volume is OANDA's count of prices; its stream sends at most 4 a second, so a forming bar's count stays below the candle's until the next load, and the symbol card shows no 24 h volume for it. 1 s bars come from live prices only.
 
 \- Code: `packages/exchanges/src/oanda/` (`@ulgen/exchanges/oanda`, loaded by the worker only when connected), `apps/web/src/worker/oanda-link.ts`, `apps/web/src/oanda/`, `apps/web/src/provider/oanda-provider.ts`. No book, tape, footprint or derivatives; server alerts and the site do not carry it.
+
+\## MT5 bridge
+
+Decided 2026-12-10: a user with a MetaTrader 5 terminal (most Turkish brokers offer one) can chart its symbols. MQL5 sockets connect out only (no listening), so a small program on the user's computer sits between the terminal and the browser:
+
+```
+MT5 (EA UlgenBridge, MQL5) --TCP 127.0.0.1:47615--> Ulgen Bridge --WebSocket 127.0.0.1:47616--> Data Worker
+```
+
+\- The EA (`apps/mt5-bridge/mql5/UlgenBridge.mq5`) sends the terminal's symbols, its M1 to H1 bars (`CopyRates`) and the ticks MT5 builds its bars from (Bid, or Last on exchange instruments; `CopyTicks` every 100 ms), all converted from the broker's server time to UTC. Coarser timeframes are built from H1 in UTC, like every other source. The terminal must allow 127.0.0.1 (Tools → Options → Expert Advisors).
+
+\- Ulgen Bridge (`apps/mt5-bridge`, TypeScript, shipped as `ulgen-bridge.exe`, a Node single executable) listens on 127.0.0.1 only, accepts browser origins of the site (the tunnel's https host) and local development (`--origin` adds one), merges every chart's watch list and routes bar requests. It carries market data only: the broker's name, no account details, no orders.
+
+\- Browsers gate a public https page's requests to 127.0.0.1 behind the Local Network Access permission (checked in Edge 158: blocked without it, working in the page and in the dedicated worker with it), so the user allows it once.
+
+\- In the app: menu → MT5 bridge (steps, downloads, live status, a switch kept in this browser; switching reloads). The Vela provider is `mt5` (`mt5:EURUSD`, the broker's name with letters and digits only), keyed `MT5:EURUSD`, served on the forex path (`FxDesk`). Downloads (`/downloads/`) are built by `apps/mt5-bridge/scripts/build.mjs` on Windows (deploy/build.sh runs it), the EA compiled with MetaEditor when MT5 is installed.
 
 \## Calculated symbols
 

@@ -16,5 +16,13 @@ pnpm --filter @ulgen/web build --base /chart/
 mkdir -p "$OUT/chart"
 cp -R apps/site/dist/. "$OUT/"
 cp -R apps/web/dist/. "$OUT/chart/"
+# The MT5 bridge downloads (apps/mt5-bridge/scripts/build.mjs, which runs on Windows only).
+if node -e "process.exit(process.platform === 'win32' ? 0 : 1)"; then
+  pnpm --filter @ulgen/mt5-bridge build
+  mkdir -p "$OUT/downloads"
+  cp apps/mt5-bridge/dist/* "$OUT/downloads/"
+else
+  echo "warning: not on Windows, the MT5 bridge downloads are left out" >&2
+fi
 test -f "$OUT/404.html" || { echo "404.html missing from the site build" >&2; exit 1; }
 echo "built into $OUT"

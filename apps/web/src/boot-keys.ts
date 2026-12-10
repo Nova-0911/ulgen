@@ -18,8 +18,8 @@ export const CALENDAR_TIMEFRAME_KEY = 'ulgen:calendar-timeframe';
 /** localStorage key holding the last chart symbol (bare ticker, 'BTCUSDT'). */
 export const SYMBOL_KEY = 'ulgen:symbol';
 
-/** What a saved symbol must look like (the boot script checks it before using it); forex pairs carry `FX:`, calculated symbols `CALC:`, OANDA's `OANDA:`. */
-export const SYMBOL_PATTERN = /^(FX:|CALC:|OANDA:)?[A-Z0-9]{2,32}$/;
+/** What a saved symbol must look like (the boot script checks it before using it); forex pairs carry `FX:`, calculated symbols `CALC:`, OANDA's `OANDA:`, MT5's `MT5:`. */
+export const SYMBOL_PATTERN = /^(FX:|CALC:|OANDA:|MT5:)?[A-Z0-9]{2,32}$/;
 
 /**
  * The symbol a link asked for (`?symbol=ETHUSDT`, the site's "Open chart" links), or
@@ -37,7 +37,7 @@ export function symbolFromQuery(search: string): string | null {
   }
   // Accept the chart's own prefixed form too (binance:BTCUSDT).
   if (v.indexOf('BINANCE:') === 0) v = v.slice(8);
-  return /^(FX:|CALC:|OANDA:)?[A-Z0-9]{2,32}$/.test(v) ? v : null;
+  return /^(FX:|CALC:|OANDA:|MT5:)?[A-Z0-9]{2,32}$/.test(v) ? v : null;
 }
 
 /** A first visit opens on 1 minute: a full chart at once. Second candles are one click away. */

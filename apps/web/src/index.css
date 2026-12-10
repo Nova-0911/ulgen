@@ -261,6 +261,13 @@ html[data-theme='light'] .ulgen-wl-row[data-active] { background: rgb(0 0 0 / .0
 .ulgen-af-hint { color: var(--vela-fg-muted); font-size: 11px; }
 .ulgen-af-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .ulgen-af-actions button { padding: 6px 14px; border: 1px solid var(--vela-border); border-radius: 4px; background: none; color: var(--vela-fg); font: inherit; cursor: pointer; }
+/* OANDA and MT5 setup */
+.ulgen-mt5, .ulgen-oanda { max-width: 560px; line-height: 1.5; }
+.ulgen-mt5 p, .ulgen-oanda p { margin: 0; }
+.ulgen-mt5 ol { margin: 0; padding-left: 1.4em; list-style: decimal; }
+.ulgen-mt5 li { margin: 4px 0; }
+.ulgen-mt5 a { color: var(--vela-accent); text-decoration: underline; white-space: nowrap; }
+.ulgen-oanda-status { color: var(--vela-fg-muted); }
 .ulgen-af-actions .ulgen-af-primary { border-color: var(--vela-accent); background: var(--vela-accent); color: #111; font-weight: 600; }
 
 /* Alerts panel */

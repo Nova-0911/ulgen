@@ -8,6 +8,7 @@ import type { PriceAlert } from '@ulgen/alerts';
 import type { Bar, Timeframe } from '@ulgen/core';
 import type { FeedState, MarkPrice, OpenInterest, SymbolMeta, Ticker } from '@ulgen/exchanges';
 import type { OandaAuth, OandaInstrument } from '@ulgen/exchanges/oanda';
+import type { Mt5Status, Mt5Symbol } from '@ulgen/exchanges/mt5';
 
 /** Bars as one Float64Array per field: cheap to build, transferable without copying. */
 export interface BarColumns {
@@ -45,6 +46,8 @@ export type MainToWorker =
   | { readonly type: 'persist' }
   /** The user's OANDA connection (from their browser only), or none; sent once at start. */
   | { readonly type: 'oanda'; readonly auth: OandaAuth | null }
+  /** Whether to reach the user's MT5 terminal through Ulgen Bridge on this computer; sent once at start. */
+  | { readonly type: 'mt5'; readonly on: boolean }
   /** The symbol list (answered with `symbolList`). */
   | { readonly type: 'symbols'; readonly reqId: number }
   /** Binance 30 m klines, the newest `limit` (answered with `loaded`): a stock's session figures. */
@@ -112,6 +115,8 @@ export type WorkerToMain =
   | { readonly type: 'clock'; readonly offsetMs: number; readonly rttMs: number }
   | { readonly type: 'symbolList'; readonly reqId: number; readonly list: readonly SymbolMeta[] }
   /** OANDA: connected with these instruments, not set up, or the token refused / the link failed. */
+  /** MT5: the bridge and terminal status, and the terminal's symbols (on every change). */
+  | { readonly type: 'mt5State'; readonly on: boolean; readonly status: Mt5Status; readonly symbols: readonly Mt5Symbol[] }
   | { readonly type: 'oandaState'; readonly state: 'off' | 'ready' | 'refused' | 'failed'; readonly instruments: readonly OandaInstrument[]; readonly detail?: string }
   /** Latest 24h tickers of watched symbols, coalesced (one row per symbol). */
   | { readonly type: 'tickers'; readonly rows: readonly Ticker[] }

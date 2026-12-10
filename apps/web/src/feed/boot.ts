@@ -8,6 +8,8 @@ import { CalcProvider } from '../provider/calc-provider.ts';
 import { FxProvider } from '../provider/fx-provider.ts';
 import { OandaProvider } from '../provider/oanda-provider.ts';
 import { initOanda } from '../oanda/state.ts';
+import { initMt5 } from '../mt5/state.ts';
+import { Mt5Provider } from '../provider/mt5-provider.ts';
 import { SessionQuotes } from './session-quotes.ts';
 import { TickerBoard } from './tickers.ts';
 
@@ -50,6 +52,7 @@ if (reuse) client.replay(early.drain());
 else client.send({ type: 'start', symbol: START_SYMBOL, tf: savedTimeframe() });
 // The user's OANDA connection (or none): the worker holds OANDA symbols until it knows.
 initOanda(client);
+initMt5(client);
 
 // Save the reload cache when the page goes away (it is also saved every few seconds while it runs).
 const persist = (): void => client.send({ type: 'persist' });
@@ -64,6 +67,8 @@ export const provider = new WorkerProvider(client, batcher);
 export const fxProvider = new FxProvider(provider);
 /** The user's OANDA instruments (`oanda:EURUSD`), with their own token. */
 export const oandaProvider = new OandaProvider(provider);
+/** The user's MT5 terminal (`mt5:EURUSD`), through Ulgen Bridge on this computer. */
+export const mt5Provider = new Mt5Provider(provider);
 /** Calculated symbols (`calc:GRAMALTIN`), built from their legs in the worker. */
 export const calcProvider = new CalcProvider(provider);
 export const tickers = new TickerBoard(client);

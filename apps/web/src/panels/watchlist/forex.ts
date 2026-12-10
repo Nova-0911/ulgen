@@ -4,6 +4,7 @@ import { symbolKind, type SymbolMeta } from '@ulgen/exchanges';
 import { CALC_SYMBOLS, calcSymbolMeta } from '@ulgen/exchanges/calc/catalog';
 import { FX_PAIRS, fxSymbolMeta } from '@ulgen/exchanges/fx/catalog';
 import { oandaMetas } from '../../oanda/state.ts';
+import { mt5Metas } from '../../mt5/state.ts';
 
 let merged: { from: Promise<ReadonlyMap<string, SymbolMeta>>; to: Promise<ReadonlyMap<string, SymbolMeta>> } | undefined;
 
@@ -12,13 +13,14 @@ export function withForex(list: Promise<ReadonlyMap<string, SymbolMeta>>): Promi
   if (merged?.from !== list) {
     merged = {
       from: list,
-      to: Promise.all([list, oandaMetas()]).then(
-        ([m, oanda]) =>
+      to: Promise.all([list, oandaMetas(), mt5Metas()]).then(
+        ([m, oanda, mt5]) =>
           new Map([
             ...m,
             ...FX_PAIRS.map((p) => [fxSymbolMeta(p).symbol, fxSymbolMeta(p)] as const),
             ...CALC_SYMBOLS.map((c) => [calcSymbolMeta(c).symbol, calcSymbolMeta(c)] as const),
             ...oanda,
+            ...mt5,
           ]),
       ),
     };

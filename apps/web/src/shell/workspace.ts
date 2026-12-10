@@ -5,7 +5,7 @@ import type { Vela } from '@luxalgo/vela';
 import { clockCorrection } from '@luxalgo/vela';
 import { registerIcon, registerRendererDefaults, registerWidgetAttachment } from '@luxalgo/vela/plugin';
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
-import { LINK_SYMBOL, START_SYMBOL, calcProvider, client, fxProvider, latency, oandaProvider, provider } from '../feed/boot.ts';
+import { LINK_SYMBOL, START_SYMBOL, calcProvider, client, fxProvider, latency, mt5Provider, oandaProvider, provider } from '../feed/boot.ts';
 import { ORDERFLOW_PANEL, registerOrderFlow } from '../panels/orderflow/register.ts';
 import { PINE_EDITOR_ACTION, registerPineEditor } from '../editor/register.ts';
 import { registerPine } from '../pine/register.ts';
@@ -226,7 +226,7 @@ export function createWorkspace(container: HTMLElement): VelaWorkspace {
     formatters: numberFormatters,
     animations: { intro: false },
     // Each serves the calendar timeframes (1W … 12M) from its daily bars.
-    providers: { binance: once(() => withCalendar(provider)), fx: once(() => withCalendar(fxProvider)), calc: once(() => withCalendar(calcProvider)), oanda: once(() => withCalendar(oandaProvider)) },
+    providers: { binance: once(() => withCalendar(provider)), fx: once(() => withCalendar(fxProvider)), calc: once(() => withCalendar(calcProvider)), oanda: once(() => withCalendar(oandaProvider)), mt5: once(() => withCalendar(mt5Provider)) },
     // A right-edge rail of panel toggles, as traders expect: our panels on top, Vela's
     // inspection panels (object tree, data window) anchored at the bottom.
     sidebar: { top: [WATCHLIST_PANEL, ORDERFLOW_PANEL, PAPER_PANEL, ALERTS_PANEL, MOVERS_PANEL, NEWS_PANEL, '|', 'panels'], bottom: ['objects', 'dataWindow', '|', 'actions'] },

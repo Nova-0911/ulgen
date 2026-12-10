@@ -13,16 +13,16 @@ export function bareTicker(symbol: string): string {
   const i = symbol.lastIndexOf(':');
   const ticker = (i < 0 ? symbol : symbol.slice(i + 1)).trim().toUpperCase();
   const provider = i > 0 ? symbol.slice(0, i).trim().toLowerCase() : '';
-  return provider === 'fx' ? `FX:${ticker}` : provider === 'calc' ? `CALC:${ticker}` : provider === 'oanda' ? `OANDA:${ticker}` : ticker;
+  return provider === 'fx' ? `FX:${ticker}` : provider === 'calc' ? `CALC:${ticker}` : provider === 'oanda' ? `OANDA:${ticker}` : provider === 'mt5' ? `MT5:${ticker}` : ticker;
 }
 
 /** The chart symbol for a watchlist key. Always prefixed: a bare ticker would wait for Vela's symbol index. */
 export const chartSymbol = (key: string): string =>
-  key.startsWith('FX:') ? `fx:${key.slice(3)}` : key.startsWith('CALC:') ? `calc:${key.slice(5)}` : key.startsWith('OANDA:') ? `oanda:${key.slice(6)}` : `binance:${key}`;
+  key.startsWith('FX:') ? `fx:${key.slice(3)}` : key.startsWith('CALC:') ? `calc:${key.slice(5)}` : key.startsWith('OANDA:') ? `oanda:${key.slice(6)}` : key.startsWith('MT5:') ? `mt5:${key.slice(4)}` : `binance:${key}`;
 
 /** A watchlist key as people read it: `FX:EURUSD` → `EURUSD`. */
 export function displayTicker(key: string): string {
-  return key.startsWith('FX:') ? key.slice(3) : key.startsWith('CALC:') ? key.slice(5) : key.startsWith('OANDA:') ? key.slice(6) : key;
+  return key.startsWith('FX:') ? key.slice(3) : key.startsWith('CALC:') ? key.slice(5) : key.startsWith('OANDA:') ? key.slice(6) : key.startsWith('MT5:') ? key.slice(4) : key;
 }
 
 export { formatPrice };

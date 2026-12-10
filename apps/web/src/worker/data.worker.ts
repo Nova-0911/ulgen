@@ -16,6 +16,7 @@ import { FxDesk } from './fx-desk.ts';
 import { CalcDesk } from './calc-desk.ts';
 import type { BarVenue, FreeFxVenueId } from '@ulgen/exchanges/fx';
 import { OandaLink } from './oanda-link.ts';
+import { Mt5Link } from './mt5-link.ts';
 import { fetchArchive } from './archive.ts';
 import { PaperDesk } from './paper.ts';
 import { FootprintService, encodeFootprint } from './footprint.ts';
@@ -167,7 +168,7 @@ function tickerStream(): LiveTickers {
 
 /** Forex, OANDA and calculated symbols: none has a Binance futures book, tape or footprint. */
 function offExchange(key: string): boolean {
-  return FxDesk.owns(key) || OandaLink.owns(key) || CalcDesk.owns(key);
+  return FxDesk.owns(key) || OandaLink.owns(key) || Mt5Link.owns(key) || CalcDesk.owns(key);
 }
 
 let fxVenues: Promise<Readonly<Record<FreeFxVenueId, BarVenue>>> | undefined;
@@ -189,13 +190,17 @@ function venues(): Promise<Readonly<Record<FreeFxVenueId, BarVenue>>> {
 
 /** The user's OANDA instruments (ARCHITECTURE.md "OANDA"), served on the forex path. */
 const oanda = new OandaLink({ post, runtime, logger });
-/** OANDA subscriptions waiting for the connection (an unsubscribe meanwhile cancels them). */
-const oandaPending = new Set<number>();
+/** OANDA and MT5 subscriptions waiting for their connection (an unsubscribe meanwhile cancels them). */
+const accountPending = new Set<number>();
 
-/** Runs `fn` for an OANDA key once the connection is known; true when the key was OANDA's. */
-function viaOanda(key: string, fn: (ok: boolean) => void): boolean {
-  if (!OandaLink.owns(key)) return false;
-  void oanda.ready.then((ok) => fn(ok && fx.handles(key)));
+/** The user's MT5 terminal through Ulgen Bridge (ARCHITECTURE.md "MT5 bridge"), on the forex path too. */
+const mt5 = new Mt5Link({ post, socket, runtime, logger });
+
+/** Runs `fn` for an OANDA or MT5 key once its connection is known; true when the key was theirs. */
+function viaAccount(key: string, fn: (ok: boolean) => void): boolean {
+  const link = OandaLink.owns(key) ? oanda : Mt5Link.owns(key) ? mt5 : undefined;
+  if (!link) return false;
+  void link.ready.then((ok) => fn(ok && fx.handles(key)));
   return true;
 }
 
@@ -205,7 +210,7 @@ const fx = new FxDesk({
   now: () => Date.now(),
   schedule: (fn) => queueMicrotask(fn),
   venues,
-  extra: (key) => oanda.resolve(key),
+  extra: (key) => oanda.resolve(key) ?? mt5.resolve(key),
   onLiveTrade: (key, price, time) => {
     alerts.onTrade(key, price, time);
     paper.onPrice(key, price, time);
@@ -448,7 +453,7 @@ scope.addEventListener('message', (e) => {
   switch (m.type) {
     case 'start': {
       const tf = m.tf !== undefined && isTimeframe(m.tf) ? m.tf : undefined;
-      if (viaOanda(m.symbol, (ok) => ok && fx.start(m.symbol, tf))) break;
+      if (viaAccount(m.symbol, (ok) => ok && fx.start(m.symbol, tf))) break;
       if (FxDesk.owns(m.symbol)) {
         fx.start(m.symbol, m.tf !== undefined && isTimeframe(m.tf) ? m.tf : undefined);
         break;
@@ -462,7 +467,7 @@ scope.addEventListener('message', (e) => {
       break;
     }
     case 'load':
-      if (viaOanda(m.symbol, (ok) => (ok ? fx.load(m.symbol, m.reqId, m.tf) : post({ type: 'failed', reqId: m.reqId, message: `OANDA is not connected: ${m.symbol}` })))) break;
+      if (viaAccount(m.symbol, (ok) => (ok ? fx.load(m.symbol, m.reqId, m.tf) : post({ type: 'failed', reqId: m.reqId, message: `not connected: ${m.symbol}` })))) break;
       if (FxDesk.owns(m.symbol)) fx.load(m.symbol, m.reqId, m.tf);
       else if (CalcDesk.owns(m.symbol)) calc.load(m.symbol, m.reqId, m.tf);
       else void session(m.symbol).load(m.reqId, m.tf, m.immediate);
@@ -479,15 +484,15 @@ scope.addEventListener('message', (e) => {
       break;
     }
     case 'loadRange':
-      if (viaOanda(m.symbol, (ok) => (ok ? fx.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit) : post({ type: 'failed', reqId: m.reqId, message: `OANDA is not connected: ${m.symbol}` })))) break;
+      if (viaAccount(m.symbol, (ok) => (ok ? fx.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit) : post({ type: 'failed', reqId: m.reqId, message: `not connected: ${m.symbol}` })))) break;
       if (FxDesk.owns(m.symbol)) fx.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit);
       else if (CalcDesk.owns(m.symbol)) calc.loadRange(m.symbol, m.reqId, m.tf, m.to, m.limit);
       else void session(m.symbol).loadRange(m.reqId, m.tf, m.to, m.limit);
       break;
     case 'subscribe': {
       const subId = m.subId;
-      if (OandaLink.owns(m.symbol)) oandaPending.add(subId);
-      if (viaOanda(m.symbol, (ok) => oandaPending.delete(subId) && ok && fx.subscribe(subId, m.symbol, m.tf))) break;
+      if (OandaLink.owns(m.symbol) || Mt5Link.owns(m.symbol)) accountPending.add(subId);
+      if (viaAccount(m.symbol, (ok) => accountPending.delete(subId) && ok && fx.subscribe(subId, m.symbol, m.tf))) break;
       if (FxDesk.owns(m.symbol)) {
         fx.subscribe(m.subId, m.symbol, m.tf);
         break;
@@ -505,7 +510,7 @@ scope.addEventListener('message', (e) => {
       sessions.get(m.symbol)?.dropSocket();
       break;
     case 'unsubscribe': {
-      if (oandaPending.delete(m.subId) || fx.unsubscribe(m.subId) || calc.unsubscribe(m.subId)) break;
+      if (accountPending.delete(m.subId) || fx.unsubscribe(m.subId) || calc.unsubscribe(m.subId)) break;
       const s = owners.get(m.subId);
       owners.delete(m.subId);
       if (!s) break;
@@ -518,6 +523,9 @@ scope.addEventListener('message', (e) => {
         (list) => post({ type: 'symbolList', reqId: m.reqId, list }),
         (err: unknown) => post({ type: 'failed', reqId: m.reqId, message: String(err) }),
       );
+      break;
+    case 'mt5':
+      void mt5.configure(m.on).then(() => mt5.ready.then(() => fx.watchTickers([...watchedTickers])));
       break;
     case 'oanda':
       void oanda.configure(m.auth).then(() => fx.watchTickers([...watchedTickers]));
