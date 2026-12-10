@@ -21,7 +21,7 @@ export type OandaKind = OandaInstrument['type'];
 /** An instrument as the forex path carries it (quantities are counts of prices: no decimals). */
 export function oandaPair(i: OandaInstrument): FxPair {
   const [base = i.name, quote = ''] = i.name.split('_');
-  return { symbol: oandaTicker(i.name), base, quote, venue: 'oanda', coin: i.name, tickSize: 10 ** -i.displayPrecision, qtyDecimals: 0 };
+  return { symbol: oandaTicker(i.name), base, quote, venue: 'oanda', coin: i.name, tickSize: Number((10 ** -i.displayPrecision).toFixed(i.displayPrecision)), qtyDecimals: 0 };
 }
 
 /** The instruments by ticker; a ticker two names would share is dropped (none known). */

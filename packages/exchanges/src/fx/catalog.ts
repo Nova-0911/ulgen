@@ -78,7 +78,7 @@ export function fxPair(key: string): FreeFxPair | undefined {
 }
 
 /** Venue names as the legend and search show them. */
-const VENUE_NAME: Readonly<Record<FxVenueId, string>> = { kraken: 'Kraken', hyperliquid: 'Hyperliquid', 'binance-spot': 'Binance', oanda: 'OANDA' };
+const VENUE_NAME: Readonly<Record<FxVenueId, string>> = { kraken: 'Kraken', hyperliquid: 'Hyperliquid', 'binance-spot': 'Binance', oanda: 'OANDA', mt5: 'MT5' };
 
 /** "EUR/USD · Kraken", "USD/TRY · Binance USDT/TRY". */
 export function fxDescription(p: FxPair): string {

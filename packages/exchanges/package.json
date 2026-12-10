@@ -10,6 +10,8 @@
     "./fx/catalog": "./src/fx/catalog.ts",
     "./oanda": "./src/oanda/index.ts",
     "./oanda/symbols": "./src/oanda/symbols.ts",
+    "./mt5": "./src/mt5/index.ts",
+    "./mt5/symbols": "./src/mt5/symbols.ts",
     "./books": "./src/books/index.ts",
     "./calc/catalog": "./src/calc/catalog.ts"
   },

@@ -47,7 +47,7 @@ export class OandaProvider implements DataProvider {
       // OANDA's prices stop over the weekend and in daily breaks: there are simply no bars then.
       session: '24x7',
       timeframes: { finest: '1S', default: savedChartTimeframe() },
-      mintick: 10 ** -i.displayPrecision,
+      mintick: Number((10 ** -i.displayPrecision).toFixed(i.displayPrecision)),
     };
   }
 

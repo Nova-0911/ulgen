@@ -4,9 +4,9 @@ import { resampleSlice, type Bar, type Trade } from '@ulgen/core';
 import type { SocketState } from '../derivs/reconnecting-socket.ts';
 
 /** The venues forex comes from (ARCHITECTURE.md "Forex"). */
-export type FxVenueId = 'kraken' | 'hyperliquid' | 'binance-spot' | 'oanda';
-/** The venues read without a key (OANDA takes the user's own). */
-export type FreeFxVenueId = Exclude<FxVenueId, 'oanda'>;
+export type FxVenueId = 'kraken' | 'hyperliquid' | 'binance-spot' | 'oanda' | 'mt5';
+/** The venues read without the user's own account (OANDA takes their token, MT5 their terminal). */
+export type FreeFxVenueId = Exclude<FxVenueId, 'oanda' | 'mt5'>;
 
 export interface FxStreamHandlers {
   /** Live trades in arrival order, deduplicated; ids increase per coin. */
