@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { SymbolMeta } from '../adapter.ts';
 import type { FxPair } from '../fx/catalog.ts';
 import type { OandaInstrument } from './api.ts';
 
@@ -34,4 +35,29 @@ export function oandaPairs(list: readonly OandaInstrument[]): Map<string, { pair
   }
   for (const t of dup) out.delete(t);
   return out;
+}
+
+/** OANDA's commodity CFDs (the rest are stock indices and bonds). */
+const COMMODITY_CFDS = new Set(['BCO', 'WTICO', 'NATGAS', 'XCU', 'CORN', 'WHEAT', 'SOYBN', 'SUGAR']);
+
+/** Our asset class for an instrument: currencies are forex, metals and commodity CFDs commodities, other CFDs indices. */
+export function oandaKind(i: OandaInstrument): 'forex' | 'commodity' | 'index' {
+  if (i.type === 'CURRENCY') return 'forex';
+  if (i.type === 'METAL' || COMMODITY_CFDS.has(i.name.split('_')[0] ?? '')) return 'commodity';
+  return 'index';
+}
+
+/** The instrument as the watchlist and symbol list need it (ticker = the worker key). */
+export function oandaSymbolMeta(i: OandaInstrument): SymbolMeta {
+  const p = oandaPair(i);
+  return {
+    symbol: oandaKey(p.symbol),
+    base: p.base,
+    quote: p.quote,
+    kind: oandaKind(i),
+    tickSize: p.tickSize,
+    stepSize: 1,
+    priceDecimals: i.displayPrecision,
+    qtyDecimals: 0,
+  };
 }

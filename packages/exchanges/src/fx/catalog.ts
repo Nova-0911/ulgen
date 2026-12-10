@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { SymbolMeta } from '../adapter.ts';
-import type { FxVenueId } from './venue.ts';
+import type { FreeFxVenueId, FxVenueId } from './venue.ts';
 
 /**
  * The forex pairs the chart carries and where each is read from (measured live
@@ -23,7 +23,12 @@ export interface FxPair {
   readonly usdt?: true;
 }
 
-const kraken = (symbol: string, coin: string): FxPair => ({
+/** A pair of the free catalog (no key needed). */
+export interface FreeFxPair extends FxPair {
+  readonly venue: FreeFxVenueId;
+}
+
+const kraken = (symbol: string, coin: string): FreeFxPair => ({
   symbol,
   base: symbol.slice(0, 3),
   quote: symbol.slice(3),
@@ -33,7 +38,7 @@ const kraken = (symbol: string, coin: string): FxPair => ({
   qtyDecimals: 8,
 });
 
-const spot = (cur: string, tickSize: number): FxPair => ({
+const spot = (cur: string, tickSize: number): FreeFxPair => ({
   symbol: `USD${cur}`,
   base: 'USD',
   quote: cur,
@@ -44,7 +49,7 @@ const spot = (cur: string, tickSize: number): FxPair => ({
   usdt: true,
 });
 
-export const FX_PAIRS: readonly FxPair[] = [
+export const FX_PAIRS: readonly FreeFxPair[] = [
   kraken('EURUSD', 'EUR/USD'),
   kraken('GBPUSD', 'GBP/USD'),
   { symbol: 'USDJPY', base: 'USD', quote: 'JPY', venue: 'hyperliquid', coin: 'xyz:JPY', tickSize: 0.01, qtyDecimals: 2 },
@@ -65,10 +70,10 @@ export const FX_PAIRS: readonly FxPair[] = [
 /** The worker's key for a forex ticker, apart from every exchange symbol. */
 export const fxKey = (symbol: string): string => `FX:${symbol}`;
 
-const BY_KEY: ReadonlyMap<string, FxPair> = new Map(FX_PAIRS.map((p) => [fxKey(p.symbol), p]));
+const BY_KEY: ReadonlyMap<string, FreeFxPair> = new Map(FX_PAIRS.map((p) => [fxKey(p.symbol), p]));
 
 /** The pair a worker key names, or undefined for an exchange symbol. */
-export function fxPair(key: string): FxPair | undefined {
+export function fxPair(key: string): FreeFxPair | undefined {
   return BY_KEY.get(key.toUpperCase());
 }
 

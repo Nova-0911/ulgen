@@ -67,6 +67,7 @@ export interface OandaInstrument {
 export class OandaAuthError extends Error {
   constructor(status: number) {
     super(`oanda: the token was refused (${status})`);
+    this.name = 'OandaAuthError';
   }
 }
 

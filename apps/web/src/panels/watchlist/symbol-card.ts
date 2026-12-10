@@ -28,6 +28,9 @@ import { PERFORMANCE_PERIODS, type Overview, type PerformancePeriod, type Rating
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { calcDescription, calcSymbol } from '@ulgen/exchanges/calc/catalog';
 import { fxDescription, fxPair } from '@ulgen/exchanges/fx/catalog';
+import { isOandaKey } from '@ulgen/exchanges/oanda/symbols';
+import { oandaInstrument } from '../../oanda/state.ts';
+import { oandaDescription } from '../../provider/oanda-provider.ts';
 import { displayTicker, formatChange, formatCompact, formatCountdown, formatFunding, formatPrice, formatSignedPrice } from './format.ts';
 
 export interface SymbolCardDeps {
@@ -151,10 +154,11 @@ export class SymbolCard {
     // funding, open interest, nor the Binance-based performance and technicals; and a
     // calculated symbol has no volume.
     const calc = calcSymbol(symbol) !== undefined;
-    const offVenue = calc || fxPair(symbol) !== undefined;
+    const offVenue = calc || fxPair(symbol) !== undefined || isOandaKey(symbol);
     for (const el of this.perpOnly()) el.hidden = offVenue;
     const volume = this.cells.get('volume')?.closest<HTMLElement>('dl > div');
-    if (volume) volume.hidden = calc;
+    // OANDA's volume counts prices, not units traded: no 24 h volume in a currency.
+    if (volume) volume.hidden = calc || isOandaKey(symbol);
     this.overview = undefined;
     this.paintOverview();
     this.setMeta();
@@ -202,11 +206,13 @@ export class SymbolCard {
     const pair = fxPair(this.symbol);
     const calc = calcSymbol(this.symbol);
     const badge = this.el.querySelector<HTMLElement>('.ulgen-card-badge')!;
-    const badgeKey: MessageKey = calc ? 'sectionCalc' : pair ? 'sectionForex' : 'cardPerp';
+    const oanda = isOandaKey(this.symbol) ? oandaInstrument(this.symbol) : undefined;
+    const badgeKey: MessageKey = calc ? 'sectionCalc' : pair ? 'sectionForex' : isOandaKey(this.symbol) ? 'sectionOanda' : 'cardPerp';
     badge.dataset.t = badgeKey;
     badge.textContent = t(M[badgeKey]);
     if (calc) this.name.textContent = calcDescription(calc, currentLang() === 'tr' ? 'tr' : 'en');
     else if (pair) this.name.textContent = fxDescription(pair);
+    else if (isOandaKey(this.symbol)) this.name.textContent = oanda ? oandaDescription(oanda) : displayTicker(this.symbol);
     else this.name.textContent = m ? t(M.cardName, { base: assetName(m.base), quote: assetName(m.quote) }) : t(M.cardNameUnknown);
     // A TradFi perpetual is not the exchange's instrument: say so where its price is shown.
     const index = m ? INDEX_ETFS[m.base] : undefined;
@@ -234,7 +240,7 @@ export class SymbolCard {
    */
   private paintSessionNote(): void {
     const box = this.el.querySelector<HTMLElement>('.ulgen-card-session')!;
-    const market = calcSymbol(this.symbol) || fxPair(this.symbol) ? undefined : this.meta?.market;
+    const market = calcSymbol(this.symbol) || fxPair(this.symbol) || isOandaKey(this.symbol) ? undefined : this.meta?.market;
     box.hidden = market === undefined;
     if (market === undefined) return;
     box.querySelector('.ulgen-card-session-note')!.textContent = t(M.sessionNote, {

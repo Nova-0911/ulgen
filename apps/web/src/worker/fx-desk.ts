@@ -2,8 +2,8 @@
 
 import type { Timeframe } from '@ulgen/core';
 import type { Logger, Ticker } from '@ulgen/exchanges';
-import type { BarVenue, FxVenueId } from '@ulgen/exchanges/fx';
-import { fxPair } from '@ulgen/exchanges/fx/catalog';
+import type { BarVenue, FreeFxVenueId } from '@ulgen/exchanges/fx';
+import { fxPair, type FxPair } from '@ulgen/exchanges/fx/catalog';
 import type { WorkerToMain } from '../protocol.ts';
 import { FxSession } from './fx-session.ts';
 
@@ -13,7 +13,9 @@ export interface FxDeskDeps {
   readonly now: () => number;
   readonly schedule: (fn: () => void) => void;
   /** The venues, built on first use (their code loads only when a forex pair opens). */
-  readonly venues: () => Promise<Readonly<Record<FxVenueId, BarVenue>>>;
+  readonly venues: () => Promise<Readonly<Record<FreeFxVenueId, BarVenue>>>;
+  /** Pairs beyond the free catalog, with their own venue (the user's OANDA instruments). */
+  readonly extra?: (key: string) => { readonly pair: FxPair; readonly venue: BarVenue } | undefined;
   readonly onLiveTrade: (key: string, price: number, time: number) => void;
   readonly onTicker: (t: Ticker) => void;
   /** A pair nobody charts or watches keeps its session this long. */
@@ -30,7 +32,7 @@ export class FxDesk {
   private readonly owners = new Map<number, FxSession>();
   private readonly idle = new Map<string, ReturnType<typeof setTimeout>>();
   private watched = new Set<string>();
-  private venues: Promise<Readonly<Record<FxVenueId, BarVenue>>> | undefined;
+  private venues: Promise<Readonly<Record<FreeFxVenueId, BarVenue>>> | undefined;
 
   constructor(d: FxDeskDeps) {
     this.d = d;
@@ -39,6 +41,11 @@ export class FxDesk {
   /** Whether a worker key names a forex pair (`FX:EURUSD`). */
   static owns(key: string): boolean {
     return fxPair(key) !== undefined;
+  }
+
+  /** Whether this desk serves a key: a free pair, or an extra one (OANDA, once connected). */
+  handles(key: string): boolean {
+    return FxDesk.owns(key) || this.d.extra?.(key) !== undefined;
   }
 
   start(key: string, tf: Timeframe | undefined): void {
@@ -77,7 +84,7 @@ export class FxDesk {
 
   /** The forex keys among the watchlist's symbols get tickers from their sessions. */
   watchTickers(keys: readonly string[]): void {
-    const next = new Set(keys.map((k) => k.toUpperCase()).filter(FxDesk.owns));
+    const next = new Set(keys.map((k) => k.toUpperCase()).filter((k) => this.handles(k)));
     for (const k of this.watched) {
       if (next.has(k)) continue;
       this.sessions.get(k)?.watchTicker(false);
@@ -89,7 +96,9 @@ export class FxDesk {
 
   private session(key: string): FxSession | undefined {
     const k = key.toUpperCase();
-    const pair = fxPair(k);
+    const free = fxPair(k);
+    const extra = free ? undefined : this.d.extra?.(k);
+    const pair = free ?? extra?.pair;
     if (!pair) return undefined;
     const t = this.idle.get(k);
     if (t !== undefined) {
@@ -98,11 +107,10 @@ export class FxDesk {
     }
     let s = this.sessions.get(k);
     if (!s) {
-      this.venues ??= this.d.venues();
       s = new FxSession({
         key: k,
         pair,
-        venue: this.venues.then((v) => v[pair.venue]),
+        venue: free ? (this.venues ??= this.d.venues()).then((v) => v[free.venue]) : Promise.resolve(extra!.venue),
         post: this.d.post,
         now: this.d.now,
         logger: this.d.logger,

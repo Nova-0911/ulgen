@@ -13,12 +13,15 @@ import { t } from '../../i18n/t.ts';
 const tr = t;
 import { symbolLogo } from '../../ui/symbol-logo.ts';
 import { keyKind } from './forex.ts';
+import { isOandaKey } from '@ulgen/exchanges/oanda/symbols';
 
-type Kind = SymbolMeta['kind'];
-const SECTION_ORDER: readonly Kind[] = ['crypto', 'forex', 'index', 'stock', 'commodity', 'calc'];
+/** OANDA's instruments keep their own section: the user's account, not our venues. */
+type Kind = SymbolMeta['kind'] | 'oanda';
+const SECTION_ORDER: readonly Kind[] = ['crypto', 'forex', 'index', 'stock', 'commodity', 'calc', 'oanda'];
 const SECTION_LABEL = {
   crypto: M.sectionCrypto,
   forex: M.sectionForex,
+  oanda: M.sectionOanda,
   index: M.sectionIndices,
   stock: M.sectionStocks,
   commodity: M.sectionCommodities,
@@ -113,7 +116,7 @@ export function Watchlist({ tickers, quotes, symbols, active, onPick }: Watchlis
   // The list knows each symbol's class (a stock from its underlying); before it loads,
   // the ticker alone gives a first guess. `all` changes when the list arrives.
   const sections = useMemo(
-    () => groupSections(list, (s) => meta.current.get(s)?.kind ?? keyKind(s), SECTION_ORDER),
+    () => groupSections(list, (s): Kind => (isOandaKey(s) ? 'oanda' : (meta.current.get(s)?.kind ?? keyKind(s))), SECTION_ORDER),
     [list, all],
   );
   const matches = useMemo(() => matchSymbols(query, all, 8, listed), [query, all, listed]);

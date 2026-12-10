@@ -196,6 +196,18 @@ The catalog is `packages/exchanges/src/fx/catalog.ts` (a pair whose venues all t
 
 
 
+\## OANDA (bring your own key)
+
+Decided 2026-12-10: a user who has an OANDA account can chart its instruments (currencies, metals, index and commodity CFDs) with their own personal access token. The browser calls OANDA directly (CORS allowed on the REST and stream hosts, checked 2026-12-10); the token is kept in that browser's localStorage (`ulgen:oanda`), goes only to OANDA and to our Data Worker, never to our server, and layout sync does not carry it.
+
+\- Connect: app menu → OANDA connection. The token is tried on fxTrade (live), then practice; with several accounts the user picks one; the app then reloads so the search, watchlist and charts pick the instruments up (disconnecting reloads too).
+
+\- Symbols: the Vela provider `oanda` (`oanda:EURUSD`, OANDA's name without its underscore), keyed `OANDA:EURUSD` in the worker and the watchlist (its own section). The worker holds `OANDA:` messages until the connection is known.
+
+\- Data: mid-price candles (`/v3/accounts/{id}/instruments/{name}/candles`, up to 5000, days and hours aligned to UTC midnight; S5 to H12 and D, coarser timeframes resampled or grouped from days) on the forex path (`FxDesk`, `FxSession`), live from one price stream for every instrument shown (OANDA allows 20 streams per IP), each price a tick at the mid. Volume is OANDA's count of prices; its stream sends at most 4 a second, so a forming bar's count stays below the candle's until the next load, and the symbol card shows no 24 h volume for it. 1 s bars come from live prices only.
+
+\- Code: `packages/exchanges/src/oanda/` (`@ulgen/exchanges/oanda`, loaded by the worker only when connected), `apps/web/src/worker/oanda-link.ts`, `apps/web/src/oanda/`, `apps/web/src/provider/oanda-provider.ts`. No book, tape, footprint or derivatives; server alerts and the site do not carry it.
+
 \## Calculated symbols
 
 

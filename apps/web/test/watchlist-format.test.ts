@@ -21,6 +21,9 @@ describe('watchlist format', () => {
 
   it('keeps forex and calculated symbols on their own providers', () => {
     expect(['fx:eurusd', 'calc:gramaltin'].map(bareTicker)).toEqual(['FX:EURUSD', 'CALC:GRAMALTIN']);
+    expect(bareTicker('oanda:spx500usd')).toBe('OANDA:SPX500USD');
+    expect(chartSymbol('OANDA:SPX500USD')).toBe('oanda:SPX500USD');
+    expect(displayTicker('OANDA:EURUSD')).toBe('EURUSD');
     expect(['FX:EURUSD', 'CALC:GRAMALTIN', 'BTCUSDT'].map(chartSymbol)).toEqual(['fx:EURUSD', 'calc:GRAMALTIN', 'binance:BTCUSDT']);
     expect(displayTicker('CALC:GRAMALTIN')).toBe('GRAMALTIN');
   });

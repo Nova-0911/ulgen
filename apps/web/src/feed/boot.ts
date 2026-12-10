@@ -6,6 +6,8 @@ import { WorkerClient } from './worker-client.ts';
 import { WorkerProvider } from '../provider/worker-provider.ts';
 import { CalcProvider } from '../provider/calc-provider.ts';
 import { FxProvider } from '../provider/fx-provider.ts';
+import { OandaProvider } from '../provider/oanda-provider.ts';
+import { initOanda } from '../oanda/state.ts';
 import { SessionQuotes } from './session-quotes.ts';
 import { TickerBoard } from './tickers.ts';
 
@@ -46,6 +48,8 @@ if (!reuse) {
 }
 if (reuse) client.replay(early.drain());
 else client.send({ type: 'start', symbol: START_SYMBOL, tf: savedTimeframe() });
+// The user's OANDA connection (or none): the worker holds OANDA symbols until it knows.
+initOanda(client);
 
 // Save the reload cache when the page goes away (it is also saved every few seconds while it runs).
 const persist = (): void => client.send({ type: 'persist' });
@@ -58,6 +62,8 @@ export const batcher = new FrameBatcher();
 export const provider = new WorkerProvider(client, batcher);
 /** Forex pairs (`fx:EURUSD`), on the same worker path. */
 export const fxProvider = new FxProvider(provider);
+/** The user's OANDA instruments (`oanda:EURUSD`), with their own token. */
+export const oandaProvider = new OandaProvider(provider);
 /** Calculated symbols (`calc:GRAMALTIN`), built from their legs in the worker. */
 export const calcProvider = new CalcProvider(provider);
 export const tickers = new TickerBoard(client);

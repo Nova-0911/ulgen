@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BinanceSpotFx, FX_PAIRS, fxHistory, HyperliquidFx, KrakenFx, type BarVenue, type FxPair, type FxVenueId } from '@ulgen/exchanges/fx';
+import { BinanceSpotFx, FX_PAIRS, fxHistory, HyperliquidFx, KrakenFx, type BarVenue, type FreeFxPair as FxPair, type FreeFxVenueId as FxVenueId } from '@ulgen/exchanges/fx';
 import type { Candle, Ticker } from './market.ts';
 
 /**

@@ -46,6 +46,7 @@ export class WorkerClient {
     paperResult: new Set<(m: Extract<WorkerToMain, { type: 'paperResult' }>) => void>(),
     alertFired: new Set<(m: AlertFiredMessage) => void>(),
     alertExpired: new Set<(id: string) => void>(),
+    oandaState: new Set<(m: Extract<WorkerToMain, { type: 'oandaState' }>) => void>(),
   };
   /** The latest Binance clock offset (exchange time − local time), 0 until measured. */
   clockOffsetMs = 0;
@@ -122,6 +123,9 @@ export class WorkerClient {
         this.loads.delete(m.reqId);
         this.symbolReqs.get(m.reqId)?.reject(new Error(m.message));
         this.symbolReqs.delete(m.reqId);
+        break;
+      case 'oandaState':
+        for (const fn of this.listeners.oandaState) fn(m);
         break;
       case 'symbolList':
         this.symbolReqs.get(m.reqId)?.resolve(m.list);
