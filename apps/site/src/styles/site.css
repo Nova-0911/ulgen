@@ -293,22 +293,58 @@ html.sheet-open .top .btn-primary { background: var(--bright); color: var(--bg);
 .login-me b { color: var(--bright); font: 800 28px/1.1 var(--font-display); letter-spacing: -.02em; }
 [data-view='in'] .login-guest { margin-top: 10px; }
 /* profile: the login page's frame, a longer card */
-.profile-card { width: min(480px, 100%); }
-.profile .login-me small { margin-top: 2px; }
-.pf-sec { padding: 20px 0; border-top: 1px solid var(--border); }
-.pf-sec h2 { margin: 0 0 4px; color: var(--bright); font: 700 17px/1.3 var(--font-display); }
-.pf-note { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.45; }
-.pf-warn { color: var(--down); }
-.pf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.profile { padding-top: 64px; }
+.pf-alert { margin: 0 0 24px; }
+.pf-after { margin-bottom: 24px; }
+.pf-top { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'pic name gear' 'pic stats gear' 'pic since gear'; align-items: start; gap: 0 40px; padding-bottom: 44px; }
+.pf-me { display: contents; }
+.pf-me .avatar { grid-area: pic; width: 168px; height: 168px; font: 800 56px/1 var(--font-display); letter-spacing: -.02em; }
+.pf-me > span:not(.avatar) { grid-area: name; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding-top: 14px; }
+.pf-me b { color: var(--bright); font: 800 clamp(32px, 3.4vw, 48px)/1.05 var(--font-display); letter-spacing: -.03em; }
+.pf-me small { color: var(--muted); font-size: 16px; }
+.pf-stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: 8px 48px; margin: 26px 0 0; }
+.pf-stats dt { color: var(--muted); font: 600 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+.pf-stats dd { margin: 8px 0 0; color: var(--bright); font: 700 26px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.pf-since { grid-area: since; margin: 24px 0 0; color: var(--muted); font-size: 14.5px; }
+.pf-gear { grid-area: gear; display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; }
+.pf-tabs { display: flex; gap: 32px; border-bottom: 1px solid var(--border); }
+.pf-tabs button { position: relative; padding: 0 0 14px; border: 0; background: none; color: var(--muted); font: 700 17px/1.2 var(--font-display); letter-spacing: -.01em; cursor: pointer; transition: color .12s; }
+.pf-tabs button:hover { color: var(--bright); }
+.pf-tabs button[aria-selected='true'] { color: var(--bright); }
+.pf-tabs button[aria-selected='true']::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--bright); }
+.pf-empty { display: grid; justify-items: center; gap: 10px; padding: 96px 24px 40px; text-align: center; }
+.pf-empty-ic { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 50%; color: var(--bright); }
+.pf-empty h2 { margin: 0; color: var(--bright); font: 700 21px/1.3 var(--font-ui); letter-spacing: -.015em; }
+.pf-empty p { max-width: 500px; margin: 0 0 14px; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+.pf-settings { max-width: 1040px; }
+.pf-sec { display: grid; grid-template-columns: minmax(180px, 1fr) 2.4fr; gap: 12px 56px; padding: 36px 0; border-bottom: 1px solid var(--border); }
+.pf-sec h2 { margin: 0; color: var(--bright); font: 700 13px/1.6 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; }
+.pf-note { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.pf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .pf-row .pf-note { margin: 0; }
-.pf-btn { height: 40px; padding: 0 18px; font-size: 14px; }
-.pf-select { height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--fg); font: inherit; }
-.pf-sessions { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
-.pf-sessions li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 14px; }
-.pf-sessions li.on { border-color: var(--fg); }
-.pf-sessions small { color: var(--muted); }
-.pf-del, .pf-danger h2 { color: var(--down); }
-.pf-del-yes { background: var(--down); color: #fff; }
+.pf-btn { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 18px; font-size: 14px; }
+.pf-select { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pf-status { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; color: var(--bright); font-size: 15.5px; line-height: 1.5; }
+.pf-status.is-off { align-items: flex-start; }
+.pf-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bright); }
+.pf-status.is-off .pf-dot { margin-top: 8px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.pf-sessions { margin: 0 0 18px; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.pf-sessions li { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); color: var(--fg); font-size: 14.5px; }
+.pf-sessions li b { font-weight: 500; }
+.pf-sessions li.on b { color: var(--bright); font-weight: 700; }
+.pf-sessions li.on b::after { content: '●'; margin-left: 8px; font-size: 9px; vertical-align: 2px; }
+.pf-sessions small { color: var(--muted); font-size: 13.5px; }
+.pf-danger { border-bottom: 0; }
+.pf-sure { margin: 0 0 14px; color: var(--bright); font-weight: 600; }
+.btn.pf-del-yes { color: var(--down); border-color: var(--down); }
+.btn.pf-del-yes:hover { border-color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); }
+@media (max-width: 800px) {
+  .pf-top { grid-template-columns: auto 1fr; grid-template-areas: 'pic name' 'stats stats' 'since since' 'gear gear'; gap: 0 20px; }
+  .pf-me .avatar { width: 88px; height: 88px; font-size: 30px; }
+  .pf-me > span:not(.avatar) { padding-top: 8px; }
+  .pf-gear { justify-self: start; margin-top: 22px; }
+  .pf-sec { grid-template-columns: 1fr; padding: 28px 0; }
+}
 .login-legal { margin: 36px 0 0; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }
 @media (max-width: 900px) {
   .login { grid-template-columns: 1fr; }

@@ -9,15 +9,26 @@ interface Props {
 const { lang } = Astro.props;
 
 /**
- * The signed-in user's page: who they are, whether Telegram can reach them, the language of
- * their alerts, their sessions, a copy of their data and deleting the account (KVKK / GDPR).
- * Filled by scripts/profile.ts from /api/auth/account; signed out, it sends to the login page.
+ * The signed-in user's page. On top who they are and their numbers; below, tabs for their
+ * ideas, their scripts and the account settings: whether Telegram can reach them, the
+ * language of their alerts, their sessions, a copy of their data and deleting the account
+ * (KVKK / GDPR). Filled by scripts/profile.ts from /api/auth/account; signed out, it sends
+ * to the login page. The tabs and the language switch are scripts/profile-view.ts.
  */
 const L = {
   tr: {
-    member: 'Üyelik',
-    notify: 'Telegram bildirimleri',
-    notifyOn: 'Alarmların Telegram’a gelir.',
+    member: 'Katıldı',
+    settings: 'Hesap ayarları',
+    stats: ['Fikir', 'Script', 'Takipçi', 'Takip'],
+    tabs: { ideas: 'Fikirler', scripts: 'Scriptler', settings: 'Ayarlar' },
+    ideasH: 'Henüz yayınlanmış fikrin yok.',
+    ideasP: 'Fikir paylaşımı açıldığında, grafiğinde çizdiğin ve gerekçesini yazdığın fikirler burada görünecek.',
+    ideasA: 'İşlem fikirleri',
+    scriptsH: 'Henüz yayınlanmış scriptin yok.',
+    scriptsP: 'Pine Script ile yazdığın göstergeler şimdilik tarayıcında saklanıyor. Topluluk kütüphanesi açıldığında yayınladıkların burada olacak.',
+    scriptsA: 'Pine Editörü’nü aç',
+    notify: 'Telegram',
+    notifyOn: 'Bağlı. Alarmların Telegram’a geliyor.',
     notifyOff: 'Bot sana yazamıyor: botu engellemiş ya da durdurmuş olabilirsin. Botu açıp Başlat’a bas.',
     openBot: 'Botu aç',
     lang: 'Bildirim dili',
@@ -44,9 +55,18 @@ const L = {
     open: 'Grafiği aç',
   },
   en: {
-    member: 'Member since',
-    notify: 'Telegram notifications',
-    notifyOn: 'Your alerts reach Telegram.',
+    member: 'Joined',
+    settings: 'Account settings',
+    stats: ['Ideas', 'Scripts', 'Followers', 'Following'],
+    tabs: { ideas: 'Ideas', scripts: 'Scripts', settings: 'Settings' },
+    ideasH: 'No published ideas yet.',
+    ideasP: 'Once idea sharing opens, the ideas you draw on your chart and write up will show here.',
+    ideasA: 'Trade ideas',
+    scriptsH: 'No published scripts yet.',
+    scriptsP: 'Indicators you write in Pine Script are kept in your browser for now. Once the community library opens, the ones you publish will be here.',
+    scriptsA: 'Open the Pine Editor',
+    notify: 'Telegram',
+    notifyOn: 'Connected. Your alerts reach Telegram.',
     notifyOff: 'The bot cannot message you: you may have blocked or stopped it. Open the bot and press Start.',
     openBot: 'Open the bot',
     lang: 'Alert language',
@@ -84,69 +104,111 @@ const text = {
   noServer: L.noServer,
 };
 ---
-<section class="login profile" data-lang={lang} data-login={ROUTES.login[lang]} data-text={JSON.stringify(text)}>
-  <div class="login-art" aria-hidden="true">
-    <img class="login-plate" src="/login/atam-1600.webp" srcset="/login/atam-1600.webp 1600w, /login/atam-2752.webp 2752w" sizes="(max-width: 900px) 100vw, 120vw" width="2752" height="1536" alt="" decoding="async" />
-  </div>
+<section class="wrap profile" data-lang={lang} data-login={ROUTES.login[lang]} data-text={JSON.stringify(text)}>
+  <p class="login-alert pf-alert" data-msg hidden></p>
+  <a class="btn btn-primary btn-lg pf-after" href={chartLink()} data-open hidden>{L.open}</a>
 
-  <div class="login-side">
-    <div class="login-card profile-card">
-      <p class="login-alert" data-msg hidden></p>
-      <div data-body hidden>
-        <div class="login-me" data-me></div>
-        <p class="login-sub" data-since></p>
+  <div data-body hidden>
+    <header class="pf-top">
+      <div class="pf-me" data-me></div>
+      <dl class="pf-stats">
+        {L.stats.map((s) => <div><dt>{s}</dt><dd>0</dd></div>)}
+      </dl>
+      <p class="pf-since" data-since></p>
+      <button class="btn btn-line pf-gear" type="button" data-pf-go="settings"><Fragment set:html={icon('gear', 18)} />{L.settings}</button>
+    </header>
 
-        <section class="pf-sec">
-          <h2>{L.notify}</h2>
-          <p class="pf-note" data-notify-on hidden>{L.notifyOn}</p>
-          <p class="pf-note pf-warn" data-notify-off hidden>{L.notifyOff}</p>
-          <a class="btn btn-ghost pf-btn" data-bot hidden target="_blank" rel="noopener noreferrer"><Fragment set:html={icon('send', 18)} />{L.openBot}</a>
-        </section>
+    <div class="pf-tabs" role="tablist">
+      {(['ideas', 'scripts', 'settings'] as const).map((k, i) => (
+        <button type="button" role="tab" id={`pf-tab-${k}`} aria-controls={`pf-${k}`} aria-selected={String(i === 0)} data-pf-tab={k}>{L.tabs[k]}</button>
+      ))}
+    </div>
 
-        <section class="pf-sec">
-          <h2><label for="pf-lang">{L.lang}</label></h2>
+    <section class="pf-panel" id="pf-ideas" role="tabpanel" aria-labelledby="pf-tab-ideas" data-pf-panel="ideas">
+      <div class="pf-empty">
+        <span class="pf-empty-ic" aria-hidden="true"><Fragment set:html={icon('bulb', 30)} /></span>
+        <h2>{L.ideasH}</h2>
+        <p>{L.ideasP}</p>
+        <a class="btn btn-line" href={ROUTES.ideas[lang]}>{L.ideasA}</a>
+      </div>
+    </section>
+
+    <section class="pf-panel" id="pf-scripts" role="tabpanel" aria-labelledby="pf-tab-scripts" data-pf-panel="scripts" hidden>
+      <div class="pf-empty">
+        <span class="pf-empty-ic" aria-hidden="true"><Fragment set:html={icon('code', 30)} /></span>
+        <h2>{L.scriptsH}</h2>
+        <p>{L.scriptsP}</p>
+        <a class="btn btn-line" href={chartLink(undefined, 'pine')}>{L.scriptsA}</a>
+      </div>
+    </section>
+
+    <section class="pf-panel pf-settings" id="pf-settings" role="tabpanel" aria-labelledby="pf-tab-settings" data-pf-panel="settings" hidden>
+      <div class="pf-sec">
+        <h2>{L.notify}</h2>
+        <div>
+          <p class="pf-status" data-notify-on hidden><span class="pf-dot" aria-hidden="true"></span>{L.notifyOn}</p>
+          <p class="pf-status is-off" data-notify-off hidden><span class="pf-dot" aria-hidden="true"></span>{L.notifyOff}</p>
+          <a class="btn btn-line pf-btn" data-bot hidden target="_blank" rel="noopener noreferrer"><Fragment set:html={icon('send', 18)} />{L.openBot}</a>
+        </div>
+      </div>
+
+      <div class="pf-sec">
+        <h2><label for="pf-lang">{L.lang}</label></h2>
+        <div>
           <p class="pf-note">{L.langNote}</p>
           <div class="pf-row">
-            <select id="pf-lang" class="pf-select" data-lang-select>
+            <div class="learn-chips" role="group" aria-label={L.lang}>
+              <button type="button" data-pf-lang="tr" aria-pressed="false">Türkçe</button>
+              <button type="button" data-pf-lang="en" aria-pressed="false">English</button>
+            </div>
+            <select id="pf-lang" class="pf-select" data-lang-select tabindex="-1" aria-hidden="true">
               <option value="tr">Türkçe</option>
               <option value="en">English</option>
             </select>
             <span class="pf-note" data-lang-saved aria-live="polite"></span>
           </div>
-        </section>
+        </div>
+      </div>
 
-        <section class="pf-sec">
-          <h2>{L.sessions}</h2>
+      <div class="pf-sec">
+        <h2>{L.sessions}</h2>
+        <div>
           <p class="pf-note">{L.sessionsNote}</p>
           <ul class="pf-sessions" data-sessions></ul>
-          <button class="btn btn-ghost pf-btn" type="button" data-logout-all><Fragment set:html={icon('logout', 18)} />{L.logoutAll}</button>
-        </section>
+          <button class="btn btn-line pf-btn" type="button" data-logout-all><Fragment set:html={icon('logout', 18)} />{L.logoutAll}</button>
+        </div>
+      </div>
 
-        <section class="pf-sec">
-          <h2>{L.data}</h2>
+      <div class="pf-sec">
+        <h2>{L.data}</h2>
+        <div>
           <p class="pf-note">{L.dataNote}</p>
-          <a class="btn btn-ghost pf-btn" href="/api/auth/export" download>{L.download}</a>
-        </section>
+          <a class="btn btn-line pf-btn" href="/api/auth/export" download>{L.download}</a>
+        </div>
+      </div>
 
-        <section class="pf-sec pf-danger">
-          <h2>{L.danger}</h2>
+      <div class="pf-sec pf-danger">
+        <h2>{L.danger}</h2>
+        <div>
           <p class="pf-note">{L.dangerNote}</p>
-          <button class="btn btn-ghost pf-btn pf-del" type="button" data-del>{L.del}</button>
+          <button class="btn btn-line pf-btn" type="button" data-del>{L.del}</button>
           <div class="pf-confirm" data-del-confirm hidden>
-            <p class="pf-warn">{L.delSure}</p>
+            <p class="pf-sure">{L.delSure}</p>
             <div class="pf-row">
-              <button class="btn pf-btn pf-del-yes" type="button" data-del-yes>{L.delYes}</button>
-              <button class="btn btn-ghost pf-btn" type="button" data-del-no>{L.cancel}</button>
+              <button class="btn btn-line pf-btn pf-del-yes" type="button" data-del-yes>{L.delYes}</button>
+              <button class="btn btn-line pf-btn" type="button" data-del-no>{L.cancel}</button>
             </div>
           </div>
-        </section>
+        </div>
       </div>
-      <a class="btn btn-primary btn-lg login-tg" href={chartLink()} data-open hidden>{L.open}</a>
-    </div>
+    </section>
   </div>
+  <div style="height:96px"></div>
 </section>
 
 <script>
   import { startProfile } from '../scripts/profile.ts';
+  import { startProfileView } from '../scripts/profile-view.ts';
   startProfile();
+  startProfileView();
 </script>
