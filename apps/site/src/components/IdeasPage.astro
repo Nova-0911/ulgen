@@ -1,0 +1,120 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { PAGE_META } from '../lib/community.ts';
+import { chartLink, type Lang } from '../lib/i18n.ts';
+import type { LearnChartSpec } from '../lib/learnchart.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = lang === 'tr';
+const meta = PAGE_META.ideas[lang];
+const chart: LearnChartSpec = { symbol: 'BTCUSDT', interval: '1h', show: ['cross', 'volume'] };
+
+const C = tr
+  ? {
+      eyebrow: 'Topluluk',
+      lead: 'Grafiğin üstünde çizilmiş, gerekçesiyle yazılmış fikirler. Her fikir canlı grafiğe açılır; sonrasında ne olduğunu herkes görür.',
+      open: 'Grafiği aç',
+      sample: 'Örnek fikir',
+      by: 'Ulgen',
+      title: 'EMA kesişimiyle trend takibi',
+      text: '9 EMA, 21 EMA’nın üstündeyken yalnızca long ara. Fiyat 21 EMA’nın altında kapanırsa fikir geçersiz, çık.',
+      fields: [['Yön', 'Long'], ['Zaman dilimi', '1 saat'], ['Gösterge', 'EMA 9 / 21']],
+      openIdea: 'Grafikte aç',
+      howH: 'Nasıl çalışacak',
+      how: [
+        ['Grafikte çiz', 'Seviyelerini, trend çizgilerini ve göstergelerini terminalde, her zamanki gibi çiz.'],
+        ['Gerekçeni yaz', 'Yönünü, zaman dilimini ve neden öyle düşündüğünü birkaç cümleyle anlat.'],
+        ['Paylaş', 'Fikir grafiğinle birlikte yayınlanır. Okuyan herkes onu kendi canlı grafiğinde açar.'],
+      ],
+      feedH: 'Son fikirler',
+      tabs: ['Popüler', 'Yeni', 'Takip ettiklerin'],
+      emptyH: 'İlk fikirler yakında burada.',
+      empty: 'Fikir paylaşımı açıldığında topluluğun fikirleri bu akışta görünecek. O zamana kadar grafikte çalışmaya başlayabilirsin.',
+      noAdvice: 'Fikirler kullanıcıların kişisel görüşüdür, yatırım tavsiyesi değildir.',
+    }
+  : {
+      eyebrow: 'Community',
+      lead: 'Ideas drawn on the chart and written up with their reasoning. Every idea opens on a live chart, so everyone sees what happened next.',
+      open: 'Open the chart',
+      sample: 'Sample idea',
+      by: 'Ulgen',
+      title: 'Following the trend with an EMA cross',
+      text: 'While the 9 EMA is above the 21 EMA, only look for longs. If price closes below the 21 EMA, the idea is off: get out.',
+      fields: [['Direction', 'Long'], ['Timeframe', '1 hour'], ['Indicator', 'EMA 9 / 21']],
+      openIdea: 'Open on the chart',
+      howH: 'How it will work',
+      how: [
+        ['Draw on the chart', 'Mark your levels, trend lines and indicators in the terminal, as you always do.'],
+        ['Write your reasoning', 'State the direction, the timeframe and why, in a few sentences.'],
+        ['Share it', 'The idea is published with your chart. Anyone reading it opens it on their own live chart.'],
+      ],
+      feedH: 'Latest ideas',
+      tabs: ['Popular', 'New', 'Following'],
+      emptyH: 'The first ideas will be here soon.',
+      empty: 'Once sharing opens, the community’s ideas will show up in this feed. Until then, you can start working on the chart.',
+      noAdvice: 'Ideas are users’ personal views, not investment advice.',
+    };
+---
+<div class="wrap learn idea-page">
+  <div class="learn-head">
+    <div>
+      <p class="learn-eyebrow">{C.eyebrow}</p>
+      <h1>{meta.title}</h1>
+      <p>{C.lead}</p>
+    </div>
+    <a class="btn btn-primary" href={chartLink()}>{C.open}</a>
+  </div>
+
+  <article class="idea-hero">
+    <a class="idea-chart" href={chartLink(chart.symbol)} aria-label={C.openIdea}>
+      <canvas class="lchart" data-learn-chart={JSON.stringify(chart)} data-mode="full" aria-hidden="true"></canvas>
+    </a>
+    <div class="idea-body">
+      <div class="idea-meta">
+        <span class="lcard-tag is-inline">{C.sample}</span>
+        <span>{chart.symbol} · {chart.interval}</span>
+      </div>
+      <h2>{C.title}</h2>
+      <p>{C.text}</p>
+      <dl class="idea-fields">
+        {C.fields.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <div class="idea-foot">
+        <span class="idea-author"><span class="idea-avatar" aria-hidden="true">U</span>{C.by}</span>
+        <a class="btn btn-line" href={chartLink(chart.symbol)}>{C.openIdea}</a>
+      </div>
+    </div>
+  </article>
+
+  <section class="lib-soon">
+    <h2 class="lib-h">{C.howH}</h2>
+    <div class="lib-soon-grid">
+      {C.how.map(([h, p], i) => (
+        <div><span class="about-num">{String(i + 1).padStart(2, '0')}</span><h3>{h}</h3><p>{p}</p></div>
+      ))}
+    </div>
+  </section>
+
+  <section class="idea-feed">
+    <div class="lib-all-head">
+      <h2 class="lib-h">{C.feedH}</h2>
+      <div class="learn-chips" role="group" aria-label={C.feedH}>
+        {C.tabs.map((t, i) => <button type="button" aria-pressed={String(i === 0)} disabled>{t}</button>)}
+      </div>
+    </div>
+    <div class="idea-empty">
+      <h3>{C.emptyH}</h3>
+      <p>{C.empty}</p>
+      <a class="btn btn-line" href={chartLink()}>{C.open}</a>
+    </div>
+    <p class="idea-note">{C.noAdvice}</p>
+  </section>
+  <div style="height:80px"></div>
+</div>
+<script>
+  import { startLearn } from '../scripts/learn.ts';
+  startLearn();
+</script>

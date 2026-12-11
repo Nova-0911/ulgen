@@ -20,6 +20,8 @@ export const ROUTES = {
   nova: { tr: '/nova/', en: '/en/nova/' },
   cryptowizard: { tr: '/cryptowizard/', en: '/en/cryptowizard/' },
   novacont: { tr: '/novacont/', en: '/en/novacont/' },
+  ideas: { tr: '/fikirler/', en: '/en/ideas/' },
+  scripts: { tr: '/gostergeler/', en: '/en/indicators/' },
 } as const;
 export type Route = keyof typeof ROUTES;
 
