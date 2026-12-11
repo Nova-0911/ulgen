@@ -306,6 +306,10 @@ html.sheet-open .top .btn-primary { background: var(--bright); color: var(--bg);
 .pf-stats dt { color: var(--muted); font: 600 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
 .pf-stats dd { margin: 8px 0 0; color: var(--bright); font: 700 26px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .pf-since { grid-area: since; margin: 24px 0 0; color: var(--muted); font-size: 14.5px; }
+/* Without the numbers (community not open yet): name and join date centered beside the picture. */
+.pf-top.is-solo { grid-template-columns: auto 1fr; grid-template-rows: 1fr auto auto 1fr; grid-template-areas: 'pic .' 'pic name' 'pic since' 'pic .'; }
+.pf-top.is-solo .pf-me > span:not(.avatar) { padding-top: 0; }
+.pf-top.is-solo .pf-since { margin-top: 12px; }
 .pf-gear { grid-area: gear; display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; }
 .pf-tabs { display: flex; gap: 32px; border-bottom: 1px solid var(--border); }
 .pf-tabs button { position: relative; padding: 0 0 14px; border: 0; background: none; color: var(--muted); font: 700 17px/1.2 var(--font-display); letter-spacing: -.01em; cursor: pointer; transition: color .12s; }
@@ -343,6 +347,8 @@ html.sheet-open .top .btn-primary { background: var(--bright); color: var(--bg);
   .pf-me .avatar { width: 88px; height: 88px; font-size: 30px; }
   .pf-me > span:not(.avatar) { padding-top: 8px; }
   .pf-gear { justify-self: start; margin-top: 22px; }
+  .pf-top.is-solo { grid-template-rows: none; grid-template-areas: 'pic name' 'since since'; align-items: center; }
+  .pf-top.is-solo .pf-since { margin-top: 20px; }
   .pf-sec { grid-template-columns: 1fr; padding: 28px 0; }
 }
 .login-legal { margin: 36px 0 0; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }

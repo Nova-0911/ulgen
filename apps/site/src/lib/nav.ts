@@ -139,8 +139,9 @@ export function navMenus(lang: Lang): { products: NavMenu; community: NavMenu; m
         {
           label: tr ? 'Yatırımcılardan' : 'From traders',
           items: [
-            { icon: 'bulb', title: tr ? 'İşlem fikirleri' : 'Trade ideas', sub: tr ? 'Grafik üstünde paylaşılan fikirler' : 'Ideas shared on the chart', href: ROUTES.ideas[lang] },
-            { icon: 'code', title: tr ? 'Göstergeler ve stratejiler' : 'Indicators and strategies', sub: tr ? '101 yerleşik gösterge ve Pine Script' : '101 built-in indicators and Pine Script', href: ROUTES.scripts[lang] },
+            // Pages not open yet (ideas, the indicator library): "soon" until they are.
+            { icon: 'bulb', title: tr ? 'İşlem fikirleri' : 'Trade ideas', sub: tr ? 'Grafik üstünde paylaşılan fikirler' : 'Ideas shared on the chart', soon: true },
+            { icon: 'code', title: tr ? 'Göstergeler ve stratejiler' : 'Indicators and strategies', sub: tr ? 'Topluluğun Pine Script kütüphanesi' : 'The community’s Pine Script library', soon: true },
             { icon: 'users', title: tr ? 'Sohbet' : 'Discussions', sub: tr ? 'Her sembolün altında yorumlar' : 'Comments under every symbol', soon: true },
           ],
         },

@@ -93,6 +93,8 @@ const L = {
     open: 'Open the chart',
   },
 }[lang];
+/** Ideas and published scripts are not open yet: until then the profile is its settings alone. */
+const COMMUNITY = false;
 const text = {
   member: L.member,
   thisDevice: L.thisDevice,
@@ -109,15 +111,19 @@ const text = {
   <a class="btn btn-primary btn-lg pf-after" href={chartLink()} data-open hidden>{L.open}</a>
 
   <div data-body hidden>
-    <header class="pf-top">
+    <header class:list={['pf-top', { 'is-solo': !COMMUNITY }]}>
       <div class="pf-me" data-me></div>
-      <dl class="pf-stats">
-        {L.stats.map((s) => <div><dt>{s}</dt><dd>0</dd></div>)}
-      </dl>
+      {COMMUNITY && (
+        <dl class="pf-stats">
+          {L.stats.map((s) => <div><dt>{s}</dt><dd>0</dd></div>)}
+        </dl>
+      )}
       <p class="pf-since" data-since></p>
-      <button class="btn btn-line pf-gear" type="button" data-pf-go="settings"><Fragment set:html={icon('gear', 18)} />{L.settings}</button>
+      {COMMUNITY && <button class="btn btn-line pf-gear" type="button" data-pf-go="settings"><Fragment set:html={icon('gear', 18)} />{L.settings}</button>}
     </header>
 
+    {COMMUNITY && (
+      <Fragment>
     <div class="pf-tabs" role="tablist">
       {(['ideas', 'scripts', 'settings'] as const).map((k, i) => (
         <button type="button" role="tab" id={`pf-tab-${k}`} aria-controls={`pf-${k}`} aria-selected={String(i === 0)} data-pf-tab={k}>{L.tabs[k]}</button>
@@ -142,7 +148,10 @@ const text = {
       </div>
     </section>
 
-    <section class="pf-panel pf-settings" id="pf-settings" role="tabpanel" aria-labelledby="pf-tab-settings" data-pf-panel="settings" hidden>
+      </Fragment>
+    )}
+
+    <section class="pf-panel pf-settings" id="pf-settings" role={COMMUNITY ? "tabpanel" : undefined} aria-labelledby={COMMUNITY ? "pf-tab-settings" : undefined} data-pf-panel="settings" hidden={COMMUNITY}>
       <div class="pf-sec">
         <h2>{L.notify}</h2>
         <div>
@@ -153,7 +162,7 @@ const text = {
       </div>
 
       <div class="pf-sec">
-        <h2><label for="pf-lang">{L.lang}</label></h2>
+        <h2>{L.lang}</h2>
         <div>
           <p class="pf-note">{L.langNote}</p>
           <div class="pf-row">
