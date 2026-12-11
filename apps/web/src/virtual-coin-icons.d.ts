@@ -13,3 +13,9 @@ declare module 'virtual:stock-icons' {
   /** Every stock and index ETF perpetual (`AAPLUSDT`), with a logo or not. */
   export const STOCK_SYMBOLS: ReadonlySet<string>;
 }
+
+declare module 'virtual:pine-worker-url' {
+  /** The Pine worker's own file in production builds (vite.config.ts); undefined in dev. */
+  const url: string | undefined;
+  export default url;
+}

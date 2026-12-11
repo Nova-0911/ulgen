@@ -406,6 +406,15 @@ Decided 2026-12-08, replacing Caddy (the shared host's nginx already owns ports 
 \## Security notes
 
 
+\- Headers (decided 2026-12-11): every response carries a Content-Security-Policy, nosniff, SAMEORIGIN framing, a strict referrer policy, HSTS and COOP. `deploy/csp.mjs` writes them for each build (`_nginx/security-headers.conf`, included by nginx): scripts only from our origin plus the build's three inline scripts by SHA-256, `connect-src` only to the exchanges listed there (a new venue must be added, or the browser refuses it), no eval. The Pine worker is the one exception: PineTS compiles scripts with `new Function`, so it is emitted as its own file (`pineWorkerFile` in `apps/web/vite.config.ts`) and nginx gives that file alone `'unsafe-eval'`. zod runs `jitless` (`zod-jitless.ts`) so it never probes eval.
+
+\- Client address: nginx sets X-Forwarded-For to Cloudflare's `CF-Connecting-IP`, and the server trusts only loopback and private peers (`proxyTrust`), so a client cannot pick its own address to dodge rate limits.
+
+\- The server: SSH by key only (no passwords, root by key), only the tunnel, nginx and SSH face the network; no other project runs there.
+
+\- The site needs Node 22.23.4 or newer (Astro 7).
+
+
 
 \- User-written Pine executed on the server is \*\*remote code execution\*\*. Server-side alerts in Phase 2 use only price rules and our built-in indicators. User Pine runs in the browser only until a proper sandbox exists.
 

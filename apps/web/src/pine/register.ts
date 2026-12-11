@@ -15,8 +15,9 @@ export const PINE_CAPABILITIES: EngineCapabilities = { streaming: true, visibleR
  */
 export async function loadPineEngine(): Promise<import('@luxalgo/vela/plugin').ScriptingEngine> {
   await afterFirstPaint();
-  const { PineWorkerEngine } = await import('@luxalgo/vela-pinets');
-  return new PineWorkerEngine();
+  const [{ PineWorkerEngine }, { default: workerUrl }] = await Promise.all([import('@luxalgo/vela-pinets'), import('virtual:pine-worker-url')]);
+  // Production: the worker's own file, which alone may eval (see vite.config.ts).
+  return new PineWorkerEngine(workerUrl ? { workerUrl } : {});
 }
 
 /**

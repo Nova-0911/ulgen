@@ -15,7 +15,8 @@
     "@ulgen/core": "workspace:*",
     "@ulgen/exchanges": "workspace:*",
     "@web3icons/core": "^4.0.62",
-    "astro": "6.4.8",
+    "astro": "7.5.0",
+    "cookie": "^2.0.2",
     "cryptocurrency-icons": "0.18.1",
     "simple-icons": "^16.40.0",
     "zod": "^4.6.7"

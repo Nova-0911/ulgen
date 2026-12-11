@@ -4,7 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { coinIcons } from '../../tools/coin-icons.ts';
 import { stockIcons } from '../../tools/stock-icons.ts';
-import { type Plugin, defineConfig, loadEnv } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { type Plugin, defineConfig, loadEnv, parseAst } from 'vite';
 import { DEFAULT_TIMEFRAME, SYMBOL_KEY, SYMBOL_PATTERN, TIMEFRAME_KEY, migrateLegacyStorage, symbolFromQuery } from './src/boot-keys.ts';
 
 /**
@@ -55,13 +57,51 @@ function earlyWorker(symbol: string, restBase: string, wsBase: string): Plugin {
   };
 }
 
+/**
+ * The Pine worker as a file of its own (`virtual:pine-worker-url`), not the Blob URL
+ * vela-pinets spawns by default: PineTS compiles scripts with `new Function`, so that
+ * worker needs 'unsafe-eval', and a worker from a file gets its own Content-Security-Policy
+ * (deploy/nginx/ulgen.conf) while the page keeps a policy without eval. The source is the
+ * string vela-pinets inlines (`worker_default`), read from its build with a parser, never
+ * evaluated. In dev the URL is undefined and the Blob worker runs.
+ */
+function pineWorkerFile(): Plugin {
+  const ID = 'virtual:pine-worker-url';
+  let base = '/';
+  let build = false;
+  return {
+    name: 'ulgen-pine-worker-file',
+    configResolved(c) {
+      base = c.base;
+      build = c.command === 'build';
+    },
+    resolveId: (id) => (id === ID ? `\0${ID}` : undefined),
+    async load(id) {
+      if (id !== `\0${ID}`) return undefined;
+      if (!build) return 'export default undefined;';
+      const entry = await this.resolve('@luxalgo/vela-pinets', undefined);
+      if (!entry) throw new Error('pine worker: @luxalgo/vela-pinets not found');
+      const code = await readFile(entry.id.replace(/\.cjs$/, '.js'), 'utf8');
+      const line = code.split('\n').find((l) => l.startsWith('var worker_default = '));
+      if (!line) throw new Error('pine worker: worker_default not found in vela-pinets (did the package change?)');
+      const decl = parseAst(line).body[0];
+      const init = decl?.type === 'VariableDeclaration' ? decl.declarations[0]?.init : undefined;
+      if (init?.type !== 'Literal' || typeof init.value !== 'string') throw new Error('pine worker: worker_default is not a string literal');
+      const hash = createHash('sha256').update(init.value).digest('hex').slice(0, 10);
+      const fileName = `assets/pine-worker-${hash}.js`;
+      this.emitFile({ type: 'asset', fileName, source: init.value });
+      return `export default ${JSON.stringify(base + fileName)};`;
+    },
+  };
+}
+
 const API_PROXY = { target: process.env.ULGEN_API ?? 'http://127.0.0.1:8080', changeOrigin: false };
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const symbol = (env.VITE_DEFAULT_SYMBOL ?? 'BTCUSDT').toUpperCase();
   return {
-    plugins: [react(), tailwindcss(), coinIcons(import.meta.url), stockIcons(import.meta.url), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
+    plugins: [react(), tailwindcss(), pineWorkerFile(), coinIcons(import.meta.url), stockIcons(import.meta.url), earlyWorker(symbol, env.VITE_BINANCE_REST || BINANCE_FAPI, env.VITE_BINANCE_WS || BINANCE_FSTREAM)],
     worker: { format: 'es' },
     // The API server (apps/server) in development; in production Caddy serves both on one origin.
     // Fixed port: the site links to the chart by it (PUBLIC_CHART_URL), so never drift to 5174.

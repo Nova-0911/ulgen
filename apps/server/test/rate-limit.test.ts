@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { proxyTrust } from '../src/app.ts';
 import { RateLimiter, bucketOf, registerRateLimit } from '../src/rate-limit.ts';
 
 const limits = {
@@ -53,5 +54,16 @@ describe('registerRateLimit', () => {
     for (let i = 0; i < 10; i++) expect((await app.inject({ url: '/health' })).statusCode).toBe(200);
     // Another address is not affected.
     expect((await app.inject({ url: '/api/news', remoteAddress: '10.0.0.2' })).statusCode).toBe(200);
+  });
+});
+
+describe('client address behind the proxy', () => {
+  it('takes the address nginx added, never one the client wrote', async () => {
+    const app = Fastify({ trustProxy: proxyTrust({ NODE_ENV: 'production' }) });
+    app.get('/ip', async (req) => req.ip);
+    const ip = async (xff: string) => (await app.inject({ url: '/ip', remoteAddress: '172.18.0.1', headers: { 'x-forwarded-for': xff } })).body;
+    expect(await ip('203.0.113.7')).toBe('203.0.113.7');
+    expect(await ip('6.6.6.6, 203.0.113.7')).toBe('203.0.113.7');
+    expect(proxyTrust({ NODE_ENV: 'development' })).toBe(false);
   });
 });

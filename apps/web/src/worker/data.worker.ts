@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference lib="webworker" />
 
+import '../zod-jitless.ts';
 import { type Bar, type Market, isTimeframe, sessionBars } from '@ulgen/core';
 import { BinanceFuturesAdapter, type KlineInterval, type LiveTickers, type Logger, type MarkPrice, type Runtime, type SocketFactory, type Ticker } from '@ulgen/exchanges';
 import { type MainToWorker, type WorkerToMain, columnBuffers, toColumns } from '../protocol.ts';

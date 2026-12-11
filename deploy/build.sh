@@ -16,5 +16,8 @@ pnpm --filter @ulgen/web build --base /chart/
 mkdir -p "$OUT/chart"
 cp -R apps/site/dist/. "$OUT/"
 cp -R apps/web/dist/. "$OUT/chart/"
+# Security headers and the Content-Security-Policy for this build's inline scripts
+# (nginx includes $OUT/_nginx/security-headers.conf: reload nginx after copying).
+node deploy/csp.mjs "$OUT"
 test -f "$OUT/404.html" || { echo "404.html missing from the site build" >&2; exit 1; }
 echo "built into $OUT"

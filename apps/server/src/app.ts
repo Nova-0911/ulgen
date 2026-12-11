@@ -38,11 +38,19 @@ export interface AppDeps {
 }
 
 /** The HTTP API. Every route lives under /api (Caddy serves the web app beside it). */
+/**
+ * Which proxies to believe about the client's address. In production the only peer is
+ * nginx on the host (reaching the container from loopback or Docker's private network),
+ * and it sets X-Forwarded-For to Cloudflare's view of the visitor (deploy/nginx/ulgen.conf).
+ * Trusting those private addresses alone, the client is the last public entry: `true`
+ * would take the first, which a client can write itself and so dodge every rate limit.
+ */
+export const proxyTrust = (config: Pick<Config, 'NODE_ENV'>): string | false => (config.NODE_ENV === 'production' ? 'loopback, uniquelocal' : false);
+
 export function buildApp({ config, db, auth, alerts, events, bars, screener, derivs, rateLimits }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
-    // Behind Caddy: the client address comes from X-Forwarded-For.
-    trustProxy: config.NODE_ENV === 'production',
+    trustProxy: proxyTrust(config),
     // A layout may be 1 MB of JSON, plus its envelope.
     bodyLimit: 1_100_000,
   });
