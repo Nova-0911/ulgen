@@ -10,8 +10,6 @@ import { LANG_NAME, M } from '../i18n/messages.ts';
 import { currentLang, onLangChange, setLang, t } from '../i18n/t.ts';
 import { applyThemeMode, savedTheme, themeFor } from './theme.ts';
 import { siteUrl, type SitePage } from '../panels/market/site.ts';
-import { openOandaDialog } from '../oanda/dialog.ts';
-import { openMt5Dialog } from '../mt5/dialog.ts';
 
 export const APP_MENU_ACTION = 'ulgen.menu';
 export const SETTINGS_ACTION = 'ulgen.settings';
@@ -24,7 +22,7 @@ const SETTINGS_ICON =
   '<circle cx="12" cy="12" r="6.6"/>' +
   '</svg>';
 
-type MenuId = 'about' | 'shortcuts' | 'settings' | 'notices' | 'theme' | 'oanda' | 'mt5';
+type MenuId = 'about' | 'shortcuts' | 'settings' | 'notices' | 'theme';
 const SITE_PAGES: ReadonlyArray<[SitePage, keyof typeof M]> = [
   ['home', 'menuSite'],
   ['markets', 'menuMarkets'],
@@ -116,8 +114,6 @@ export function registerAppMenu(logoIcon: string): void {
         settings: () => openChartSettings(ctx),
         notices: () => window.open('/THIRD_PARTY_NOTICES.txt', '_blank', 'noopener'),
         theme: toggleTheme,
-        oanda: () => openOandaDialog(ctx.host),
-        mt5: () => openMt5Dialog(ctx.host),
       };
       if (menuStale) {
         menu?.destroy();
@@ -134,8 +130,6 @@ export function registerAppMenu(logoIcon: string): void {
           { id: 'about', label: t(M.menuAbout, { name: BRAND.name }), separatorBefore: true },
           { id: 'settings', label: t(M.menuChartSettings), separatorBefore: true },
           { id: 'shortcuts', label: t(M.menuShortcuts), hint: '?' },
-          { id: 'mt5', label: t(M.menuMt5) },
-          { id: 'oanda', label: t(M.menuOanda) },
           { id: 'theme', label: t(M.menuDarkTheme), toggle: true, checked: savedTheme() === 'dark', separatorBefore: true },
           {
             id: 'language',

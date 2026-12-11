@@ -199,6 +199,8 @@ The catalog is `packages/exchanges/src/fx/catalog.ts` (a pair whose venues all t
 
 \## OANDA (bring your own key)
 
+Shelved 2026-12-11: OANDA does not take Turkish residents, so the menu entry is removed; the code stays.
+
 Decided 2026-12-10: a user who has an OANDA account can chart its instruments (currencies, metals, index and commodity CFDs) with their own personal access token. The browser calls OANDA directly (CORS allowed on the REST and stream hosts, checked 2026-12-10); the token is kept in that browser's localStorage (`ulgen:oanda`), goes only to OANDA and to our Data Worker, never to our server, and layout sync does not carry it.
 
 \- Connect: app menu → OANDA connection. The token is tried on fxTrade (live), then practice; with several accounts the user picks one; the app then reloads so the search, watchlist and charts pick the instruments up (disconnecting reloads too).
@@ -210,6 +212,8 @@ Decided 2026-12-10: a user who has an OANDA account can chart its instruments (c
 \- Code: `packages/exchanges/src/oanda/` (`@ulgen/exchanges/oanda`, loaded by the worker only when connected), `apps/web/src/worker/oanda-link.ts`, `apps/web/src/oanda/`, `apps/web/src/provider/oanda-provider.ts`. No book, tape, footprint or derivatives; server alerts and the site do not carry it.
 
 \## MT5 bridge
+
+Shelved 2026-12-11: users will not download and run a program, and MT5 refused the EA's socket to 127.0.0.1 (error 4014) even with the address allowed. The menu entry and the downloads are removed; the code stays. Forex for everyone needs a licensed server-side feed.
 
 Decided 2026-12-10: a user with a MetaTrader 5 terminal (most Turkish brokers offer one) can chart its symbols. MQL5 sockets connect out only (no listening), so a small program on the user's computer sits between the terminal and the browser:
 

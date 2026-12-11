@@ -22,6 +22,7 @@ string   inbuf = "";
 datetime lastTry = 0;
 datetime offsetAt = 0;
 int      serverOffset = 0;          // seconds: server time - UTC
+int      lastError = 0;             // the last connect failure printed
 string   watched[];
 long     lastMsc[];                 // newest tick sent per watched symbol (server ms)
 bool     byLast[];                  // chart by Last (exchange instruments) instead of Bid
@@ -69,17 +70,26 @@ void UpdateOffset()
 
 void Connect()
   {
+   ResetLastError();
    sock = SocketCreate();
    if(sock == INVALID_HANDLE) { Print("Ulgen: SocketCreate failed ", GetLastError()); return; }
+   ResetLastError();
    if(!SocketConnect(sock, BridgeHost, BridgePort, 1000))
      {
       int err = GetLastError();
-      if(err == 4014) Print("Ulgen: add ", BridgeHost, " to Tools > Options > Expert Advisors > Allow WebRequest for listed URL");
+      // Once per kind of failure: the EA retries every 2 s.
+      if(err != lastError)
+        {
+         lastError = err;
+         if(err == 4014) Print("Ulgen: add ", BridgeHost, " to Tools > Options > Expert Advisors > Allow WebRequest for listed URL (error 4014)");
+         else Print("Ulgen: cannot reach Ulgen Bridge at ", BridgeHost, ":", BridgePort, " (error ", err, "). Is it running?");
+        }
       SocketClose(sock);
       sock = INVALID_HANDLE;
       return;
      }
    inbuf = "";
+   lastError = 0;
    ArrayResize(watched, 0); ArrayResize(lastMsc, 0); ArrayResize(byLast, 0); ArrayResize(pending, 0);
    UpdateOffset();
    Print("Ulgen: connected to the bridge");
