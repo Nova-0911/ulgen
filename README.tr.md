@@ -6,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-ffffff?style=flat-square&labelColor=000000" alt="License: AGPL-3.0" /></a>
   <img src="https://img.shields.io/badge/TypeScript-strict-ffffff?style=flat-square&labelColor=000000" alt="TypeScript" />
   <img src="https://img.shields.io/badge/price-free-ffffff?style=flat-square&labelColor=000000" alt="Free" />
-  <a href="https://github.com/Nova-0911/ulgen/issues"><img src="https://img.shields.io/badge/feedback-issues-ffffff?style=flat-square&labelColor=000000" alt="Feedback" /></a>
+  <a href="https://github.com/nova-cyber-and-technology/ulgen/issues"><img src="https://img.shields.io/badge/feedback-issues-ffffff?style=flat-square&labelColor=000000" alt="Feedback" /></a>
 </p>
 
 <p align="center">
@@ -125,7 +125,7 @@ npx pnpm@10 test
 
 ## Katkı
 
-Hata bildirimleri, fikirler ve pull request’ler [issues](https://github.com/Nova-0911/ulgen/issues) sayfasında. Güvenlik açıklarını [`SECURITY.md`](SECURITY.md) dosyasında anlatıldığı gibi gizli bildir.
+Hata bildirimleri, fikirler ve pull request’ler [issues](https://github.com/nova-cyber-and-technology/ulgen/issues) sayfasında. Güvenlik açıklarını [`SECURITY.md`](SECURITY.md) dosyasında anlatıldığı gibi gizli bildir.
 
 ## Lisans
 
