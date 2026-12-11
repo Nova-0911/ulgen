@@ -6,6 +6,7 @@ import { BRAND } from '@ulgen/core';
 import { type EventHub, registerEventRoutes } from './alerts/events.ts';
 import { type AlertRoutesDeps, registerAlertRoutes } from './alerts/routes.ts';
 import { type BarRoutesDeps, registerBarRoutes } from './bars/routes.ts';
+import { registerAccountRoutes } from './auth/account.ts';
 import { registerAuth, sameOriginOnly } from './auth/routes.ts';
 import { registerLayoutRoutes } from './layouts/routes.ts';
 import { LayoutStore } from './layouts/store.ts';
@@ -60,6 +61,7 @@ export function buildApp({ config, db, auth, alerts, events, bars, screener, der
   void app.register(cookie);
   app.addHook('onRequest', sameOriginOnly(config));
   registerAuth(app, { config, db, ...auth });
+  registerAccountRoutes(app, { config, db, ...(alerts ? { alerts: alerts.service } : {}), ...(events ? { events } : {}) });
   if (alerts) registerAlertRoutes(app, { db, ...alerts });
   if (events) registerEventRoutes(app, { db, hub: events });
   registerLayoutRoutes(app, { db, store: new LayoutStore(db) });

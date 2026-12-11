@@ -161,6 +161,7 @@ const keys = lang === 'tr' ? { move: 'gezin', open: 'aç', close: 'kapat', cance
         <div class="menu menu-end menu-account" id="menu-account" hidden>
           <div class="acc-head" data-acc-head></div>
           <a class="mi" href={chartLink()}><span class="mi-ic" set:html={icon('candles', 22)} /><span class="mi-txt"><b>{t.openChart}</b></span></a>
+          <a class="mi" href={ROUTES.profile[lang]}><span class="mi-ic" set:html={icon('user', 22)} /><span class="mi-txt"><b>{n.profile}</b></span></a>
           <button class="mi" type="button" data-logout><span class="mi-ic" set:html={icon('logout', 22)} /><span class="mi-txt"><b>{n.logout}</b></span></button>
         </div>
       </div>

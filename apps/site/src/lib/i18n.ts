@@ -10,6 +10,7 @@ export const ROUTES = {
   news: { tr: '/haberler/', en: '/en/news/' },
   learn: { tr: '/egitim/', en: '/en/learn/' },
   login: { tr: '/giris/', en: '/en/login/' },
+  profile: { tr: '/profil/', en: '/en/profile/' },
   about: { tr: '/hakkimizda/', en: '/en/about/' },
   features: { tr: '/ozellikler/', en: '/en/features/' },
   terms: { tr: '/kullanim-kosullari/', en: '/en/terms/' },

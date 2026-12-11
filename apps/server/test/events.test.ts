@@ -28,4 +28,17 @@ describe('EventHub', () => {
     for (const r of removes) r();
     expect(hub.count()).toBe(0);
   });
+
+  it('closes every stream of one user, and only theirs', () => {
+    const hub = new EventHub();
+    const closed: string[] = [];
+    for (const id of ['a', 'b']) {
+      const remove = hub.add('u1', { send: () => {}, close: () => (closed.push(id), remove()) });
+    }
+    hub.add('u2', { send: () => {}, close: () => closed.push('other') });
+    hub.closeUser('u1');
+    expect(closed).toEqual(['a', 'b']);
+    expect(hub.count('u1')).toBe(0);
+    expect(hub.count('u2')).toBe(1);
+  });
 });

@@ -19,8 +19,10 @@ interface Props {
   over?: boolean;
   /** The share card (public/og/, made by tools/og/render.mjs); by default the route's. */
   og?: string;
+  /** Keeps the page out of search engines (a signed-in user's own page). */
+  noindex?: boolean;
 }
-const { lang, title, description, route, alternate, over = false } = Astro.props;
+const { lang, title, description, route, alternate, over = false, noindex = false } = Astro.props;
 const CARDS = new Set(['markets', 'news', 'learn', 'login', 'about', 'nova', 'cryptowizard', 'novacont']);
 const ogImage = new URL(Astro.props.og ?? `/og/${lang}/${route && CARDS.has(route) ? route : 'home'}.jpg`, Astro.site).href;
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
@@ -33,6 +35,7 @@ const full = title === BRAND.name ? title : `${title} · ${BRAND.name}`;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{full}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#000000" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={BRAND.name} />

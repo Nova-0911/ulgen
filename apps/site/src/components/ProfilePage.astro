@@ -1,0 +1,152 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { chartLink, type Lang, ROUTES } from '../lib/i18n.ts';
+import { icon } from '../lib/ui-icons.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+/**
+ * The signed-in user's page: who they are, whether Telegram can reach them, the language of
+ * their alerts, their sessions, a copy of their data and deleting the account (KVKK / GDPR).
+ * Filled by scripts/profile.ts from /api/auth/account; signed out, it sends to the login page.
+ */
+const L = {
+  tr: {
+    member: 'Üyelik',
+    notify: 'Telegram bildirimleri',
+    notifyOn: 'Alarmların Telegram’a gelir.',
+    notifyOff: 'Bot sana yazamıyor: botu engellemiş ya da durdurmuş olabilirsin. Botu açıp Başlat’a bas.',
+    openBot: 'Botu aç',
+    lang: 'Bildirim dili',
+    langNote: 'Telegram’a gelen alarmların dili.',
+    saved: 'Kaydedildi.',
+    sessions: 'Oturumlar',
+    sessionsNote: 'Hesabının açık olduğu tarayıcılar.',
+    thisDevice: 'Bu tarayıcı',
+    otherDevice: 'Başka bir tarayıcı',
+    opened: 'açıldı',
+    logoutAll: 'Tüm cihazlardan çıkış yap',
+    data: 'Verilerin',
+    dataNote: 'Hesabın, düzenlerin, alarmların ve alarm geçmişin tek bir JSON dosyasında.',
+    download: 'Verilerimi indir',
+    danger: 'Hesabı sil',
+    dangerNote: 'Hesabın, oturumların, sunucudaki düzenlerin, alarmların ve alarm geçmişin kalıcı olarak silinir. Geri alınamaz. Bu tarayıcıdaki grafik ve ayarlar yerinde kalır.',
+    del: 'Hesabımı sil',
+    delSure: 'Emin misin? Bu işlem geri alınamaz.',
+    delYes: 'Evet, kalıcı olarak sil',
+    cancel: 'Vazgeç',
+    deleted: 'Hesabın silindi.',
+    error: 'İşlem tamamlanamadı. Biraz sonra tekrar dene.',
+    noServer: 'Hesap sunucusuna ulaşılamadı.',
+    open: 'Grafiği aç',
+  },
+  en: {
+    member: 'Member since',
+    notify: 'Telegram notifications',
+    notifyOn: 'Your alerts reach Telegram.',
+    notifyOff: 'The bot cannot message you: you may have blocked or stopped it. Open the bot and press Start.',
+    openBot: 'Open the bot',
+    lang: 'Alert language',
+    langNote: 'The language of the alerts that reach Telegram.',
+    saved: 'Saved.',
+    sessions: 'Sessions',
+    sessionsNote: 'The browsers your account is logged in on.',
+    thisDevice: 'This browser',
+    otherDevice: 'Another browser',
+    opened: 'opened',
+    logoutAll: 'Log out on every device',
+    data: 'Your data',
+    dataNote: 'Your account, layouts, alerts and alert history in one JSON file.',
+    download: 'Download my data',
+    danger: 'Delete the account',
+    dangerNote: 'Your account, sessions, and the layouts, alerts and alert history on our server are deleted for good. This cannot be undone. The chart and settings in this browser stay.',
+    del: 'Delete my account',
+    delSure: 'Are you sure? This cannot be undone.',
+    delYes: 'Yes, delete it for good',
+    cancel: 'Cancel',
+    deleted: 'Your account was deleted.',
+    error: 'That did not work. Try again in a moment.',
+    noServer: 'The account server could not be reached.',
+    open: 'Open the chart',
+  },
+}[lang];
+const text = {
+  member: L.member,
+  thisDevice: L.thisDevice,
+  otherDevice: L.otherDevice,
+  opened: L.opened,
+  saved: L.saved,
+  deleted: L.deleted,
+  error: L.error,
+  noServer: L.noServer,
+};
+---
+<section class="login profile" data-lang={lang} data-login={ROUTES.login[lang]} data-text={JSON.stringify(text)}>
+  <div class="login-art" aria-hidden="true">
+    <img class="login-plate" src="/login/atam-1600.webp" srcset="/login/atam-1600.webp 1600w, /login/atam-2752.webp 2752w" sizes="(max-width: 900px) 100vw, 120vw" width="2752" height="1536" alt="" decoding="async" />
+  </div>
+
+  <div class="login-side">
+    <div class="login-card profile-card">
+      <p class="login-alert" data-msg hidden></p>
+      <div data-body hidden>
+        <div class="login-me" data-me></div>
+        <p class="login-sub" data-since></p>
+
+        <section class="pf-sec">
+          <h2>{L.notify}</h2>
+          <p class="pf-note" data-notify-on hidden>{L.notifyOn}</p>
+          <p class="pf-note pf-warn" data-notify-off hidden>{L.notifyOff}</p>
+          <a class="btn btn-ghost pf-btn" data-bot hidden target="_blank" rel="noopener noreferrer"><Fragment set:html={icon('send', 18)} />{L.openBot}</a>
+        </section>
+
+        <section class="pf-sec">
+          <h2><label for="pf-lang">{L.lang}</label></h2>
+          <p class="pf-note">{L.langNote}</p>
+          <div class="pf-row">
+            <select id="pf-lang" class="pf-select" data-lang-select>
+              <option value="tr">Türkçe</option>
+              <option value="en">English</option>
+            </select>
+            <span class="pf-note" data-lang-saved aria-live="polite"></span>
+          </div>
+        </section>
+
+        <section class="pf-sec">
+          <h2>{L.sessions}</h2>
+          <p class="pf-note">{L.sessionsNote}</p>
+          <ul class="pf-sessions" data-sessions></ul>
+          <button class="btn btn-ghost pf-btn" type="button" data-logout-all><Fragment set:html={icon('logout', 18)} />{L.logoutAll}</button>
+        </section>
+
+        <section class="pf-sec">
+          <h2>{L.data}</h2>
+          <p class="pf-note">{L.dataNote}</p>
+          <a class="btn btn-ghost pf-btn" href="/api/auth/export" download>{L.download}</a>
+        </section>
+
+        <section class="pf-sec pf-danger">
+          <h2>{L.danger}</h2>
+          <p class="pf-note">{L.dangerNote}</p>
+          <button class="btn btn-ghost pf-btn pf-del" type="button" data-del>{L.del}</button>
+          <div class="pf-confirm" data-del-confirm hidden>
+            <p class="pf-warn">{L.delSure}</p>
+            <div class="pf-row">
+              <button class="btn pf-btn pf-del-yes" type="button" data-del-yes>{L.delYes}</button>
+              <button class="btn btn-ghost pf-btn" type="button" data-del-no>{L.cancel}</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <a class="btn btn-primary btn-lg login-tg" href={chartLink()} data-open hidden>{L.open}</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { startProfile } from '../scripts/profile.ts';
+  startProfile();
+</script>

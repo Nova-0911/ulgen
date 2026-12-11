@@ -1,0 +1,7 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/ProfilePage.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES } from '../../lib/i18n.ts';
+---
+<Base lang="tr" route="profile" title="Profil" description="Hesabın, oturumların ve verilerin." alternate={ROUTES.profile.en} noindex><Page lang="tr" /></Base>

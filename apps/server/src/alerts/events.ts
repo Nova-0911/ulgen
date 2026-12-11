@@ -44,6 +44,12 @@ export class EventHub {
     for (const s of this.streams.get(userId) ?? []) s.send(chunk);
   }
 
+  /** Closes every stream of a user (logged out everywhere, or the account deleted). */
+  closeUser(userId: string): void {
+    for (const s of [...(this.streams.get(userId) ?? [])]) s.close();
+    this.streams.delete(userId);
+  }
+
   count(userId?: string): number {
     if (userId !== undefined) return this.streams.get(userId)?.length ?? 0;
     let n = 0;

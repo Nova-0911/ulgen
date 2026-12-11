@@ -80,3 +80,31 @@ export async function deleteSession(db: Db, token: string | undefined): Promise<
 export async function pruneSessions(db: Db): Promise<number> {
   return (await db.query('DELETE FROM sessions WHERE expires_at < now()')).rowCount ?? 0;
 }
+
+export interface SessionInfo {
+  readonly createdAt: number;
+  readonly expiresAt: number;
+  /** The session the request came with. */
+  readonly current: boolean;
+}
+
+/** A user's valid sessions, newest first (no tokens: only their hashes are stored). */
+export async function listSessions(db: Db, userId: string, token: string | undefined): Promise<SessionInfo[]> {
+  const mine = token ? hash(token) : undefined;
+  const r = await db.query<{ token_hash: Buffer; c: string; e: string }>(
+    `SELECT token_hash, (extract(epoch FROM created_at) * 1000)::bigint AS c, (extract(epoch FROM expires_at) * 1000)::bigint AS e
+     FROM sessions WHERE user_id = $1 AND expires_at > now() ORDER BY created_at DESC`,
+    [userId],
+  );
+  return r.rows.map((x) => ({ createdAt: Number(x.c), expiresAt: Number(x.e), current: mine !== undefined && x.token_hash.equals(mine) }));
+}
+
+/** Logs a user out everywhere. */
+export async function deleteUserSessions(db: Db, userId: string): Promise<number> {
+  return (await db.query('DELETE FROM sessions WHERE user_id = $1', [userId])).rowCount ?? 0;
+}
+
+/** Deletes an account; its sessions, layouts, alerts and alert log go with it (ON DELETE CASCADE). */
+export async function deleteUser(db: Db, userId: string): Promise<boolean> {
+  return ((await db.query('DELETE FROM users WHERE id = $1', [userId])).rowCount ?? 0) > 0;
+}

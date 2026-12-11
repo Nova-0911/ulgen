@@ -1,6 +1,6 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { chartLink, type Lang } from '../lib/i18n.ts';
+import { chartLink, type Lang, ROUTES } from '../lib/i18n.ts';
 import { icon } from '../lib/ui-icons.ts';
 
 interface Props {
@@ -27,6 +27,7 @@ const L = {
     hello: 'Hoş geldin',
     signedIn: 'Giriş yaptın. Alarmların bu hesapla Telegram’a gelir.',
     open: 'Grafiği aç',
+    profile: 'Profil',
     logout: 'Çıkış yap',
     legal: 'Ulgen yatırım tavsiyesi vermez. Grafikler ve fikirler yalnızca bilgi içindir.',
     pitch: 'Piyasa önce burada görünür.',
@@ -50,6 +51,7 @@ const L = {
     hello: 'Welcome',
     signedIn: 'You are logged in. Your alerts reach Telegram with this account.',
     open: 'Open the chart',
+    profile: 'Profile',
     logout: 'Log out',
     legal: 'Ulgen gives no investment advice. Charts and ideas are for information only.',
     pitch: 'See the market here first.',
@@ -88,6 +90,7 @@ const L = {
         <div class="login-me" data-me></div>
         <p class="login-sub">{L.signedIn}</p>
         <a class="btn btn-primary btn-lg login-tg" href={chartLink()}>{L.open}</a>
+        <a class="btn btn-ghost btn-lg login-guest" href={ROUTES.profile[lang]}>{L.profile}</a>
         <button class="btn btn-ghost btn-lg login-guest" type="button" data-logout-page>{L.logout}</button>
       </div>
       <p class="login-legal">{L.legal}</p>

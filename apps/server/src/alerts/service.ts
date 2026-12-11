@@ -104,6 +104,17 @@ export class AlertService {
     this.refresh();
   }
 
+  /** Drops every alert of a user (the account was deleted). */
+  forgetUser(userId: string): void {
+    let changed = false;
+    for (const [key, o] of this.owned) {
+      if (o.userId !== userId) continue;
+      this.owned.delete(key);
+      changed = true;
+    }
+    if (changed) this.refresh();
+  }
+
   /** Every live trade of the collector. */
   onTrade(symbol: string, trade: Trade): void {
     this.engine.onTrade(symbol, trade.price, trade.time);
