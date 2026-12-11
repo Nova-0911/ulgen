@@ -1,0 +1,13 @@
+# Cloudflare named tunnel for ulgen.online: /etc/cloudflared/ulgen.yml on the server,
+# run by ulgen-named-tunnel.service (cloudflared --config /etc/cloudflared/ulgen.yml tunnel run).
+# Made with `cloudflared tunnel login`, `tunnel create ulgen` and `tunnel route dns ulgen
+# <host>` for both hosts. The credentials file is a secret and stays on the server.
+tunnel: d74785fc-4e11-41e4-b242-6b26418432ae
+credentials-file: /etc/cloudflared/ulgen-d74785fc-4e11-41e4-b242-6b26418432ae.json
+no-autoupdate: true
+ingress:
+  - hostname: ulgen.online
+    service: http://127.0.0.1:8090
+  - hostname: www.ulgen.online
+    service: http://127.0.0.1:8090
+  - service: http_status:404

@@ -13,7 +13,7 @@ const API_PROXY = {
 };
 
 export default defineConfig({
-  site: 'https://ulgen.example',
+  site: 'https://ulgen.online',
   trailingSlash: 'ignore',
   build: { format: 'directory' },
   server: { port: 4321 },

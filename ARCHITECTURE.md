@@ -399,7 +399,7 @@ Decided 2026-12-08, replacing Caddy (the shared host's nginx already owns ports 
 
 \- nginx (`deploy/nginx/ulgen.conf`) listens on a local port only; `cloudflared` is its sole client.
 
-\- Until there is a domain, the tunnel is a quick tunnel whose `*.trycloudflare.com` name changes when it restarts (and `PUBLIC_ORIGIN` must follow). With a domain it becomes a named tunnel; Telegram login waits for that, since it needs a fixed origin.
+\- The domain is `ulgen.online` (since 2026-12-11), DNS on Cloudflare. A named tunnel (`deploy/cloudflared/ulgen.yml`, service `ulgen-named-tunnel`) carries `ulgen.online` and `www.ulgen.online` to nginx, which sends www to the bare domain; `PUBLIC_ORIGIN=https://ulgen.online`. The old quick tunnel (`ulgen-tunnel`) still runs, but logins only work on the domain.
 
 
 
