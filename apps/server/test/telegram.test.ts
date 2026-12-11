@@ -48,6 +48,12 @@ describe('telegram login', () => {
     expect(id).toEqual({ telegramId: 987654321, name: 'John Doe', username: 'johndoe', photoUrl: 'https://cdn4.telesco.pe/file/x.jpg' });
   });
 
+  it('takes the user id as Telegram sends it today, a string of digits', async () => {
+    const t = await sign({ ...user, id: '8123456789' });
+    expect((await verifyIdToken(t, { clientId: CLIENT, nonce: user.nonce, keys: jwks })).telegramId).toBe(8123456789);
+    await expect(verifyIdToken(await sign({ ...user, id: '12a' }), { clientId: CLIENT, nonce: user.nonce, keys: jwks })).rejects.toThrow();
+  });
+
   it('builds a name when the token has none', async () => {
     const t = await sign({ id: 5, given_name: 'Ada', nonce: user.nonce });
     expect((await verifyIdToken(t, { clientId: CLIENT, nonce: user.nonce, keys: jwks })).name).toBe('Ada');

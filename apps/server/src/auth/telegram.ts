@@ -97,7 +97,9 @@ export interface TelegramIdentity {
 }
 
 const claims = z.object({
-  id: z.number().int().positive(),
+  // Telegram sends the user id as a string in its ID tokens (a number in its older docs).
+  // Ids have at most 52 significant bits, so a JavaScript number holds them exactly.
+  id: z.union([z.number(), z.string().regex(/^[1-9][0-9]{0,15}$/).transform(Number)]).pipe(z.number().int().positive().refine(Number.isSafeInteger)),
   name: z.string().max(256).optional(),
   given_name: z.string().max(128).optional(),
   family_name: z.string().max(128).optional(),
