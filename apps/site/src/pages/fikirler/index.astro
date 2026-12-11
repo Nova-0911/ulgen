@@ -1,0 +1,8 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/IdeasPage.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES } from '../../lib/i18n.ts';
+import { PAGE_META } from '../../lib/community.ts';
+---
+<Base lang="tr" route="ideas" title={PAGE_META.ideas.tr.title} description={PAGE_META.ideas.tr.description} alternate={ROUTES.ideas.en}><Page lang="tr" /></Base>

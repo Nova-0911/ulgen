@@ -1,0 +1,8 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Page from '../../components/ScriptsPage.astro';
+import Base from '../../layouts/Base.astro';
+import { ROUTES } from '../../lib/i18n.ts';
+import { PAGE_META } from '../../lib/community.ts';
+---
+<Base lang="tr" route="scripts" title={PAGE_META.scripts.tr.title} description={PAGE_META.scripts.tr.description} alternate={ROUTES.scripts.en}><Page lang="tr" /></Base>

@@ -1,0 +1,167 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { PAGE_META } from '../lib/community.ts';
+import { chartLink, type Lang } from '../lib/i18n.ts';
+import { GROUP_LABEL, INDICATOR_COUNT, INDICATORS, type IndicatorGroup } from '../lib/indicators.ts';
+import type { LearnChartSpec } from '../lib/learnchart.ts';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const tr = lang === 'tr';
+const meta = PAGE_META.scripts[lang];
+const groups = Object.keys(INDICATORS) as IndicatorGroup[];
+
+const C = tr
+  ? {
+      eyebrow: `Kütüphane · ${INDICATOR_COUNT} gösterge`,
+      lead: `Terminalde ${INDICATOR_COUNT} gösterge hazır bekliyor. Hepsi ücretsiz, grafik başına sınır yok. Aradığın yoksa Pine Script ile kendin yaz.`,
+      open: 'Grafiği aç',
+      pine: 'Pine Editörü’nü aç',
+      featH: 'En çok kullanılanlar',
+      libH: 'Tüm göstergeler',
+      all: 'Tümü',
+      libNote: 'Grafikte Göstergeler menüsünden ada göre ara, tek tıkla ekle.',
+      writeH: 'Kendi göstergeni yaz',
+      write: 'Pine Script editörü terminalin içinde. Bir şablondan başla, kodu yaz, grafiğe ekle. Kodun tarayıcında çalışır, sunucumuza hiç gitmez.',
+      points: ['Pine Script v5 sözdizimi', 'Hazır şablonlar: boş, MA kesişimi, osilatör', 'Scriptlerin tarayıcında saklanır'],
+      soonH: 'Topluluk kütüphanesi',
+      soonTag: 'Yakında',
+      soon: [
+        ['Yayınla', 'Yazdığın göstergeyi ya da stratejiyi açıklamasıyla birlikte paylaş.'],
+        ['Ekle', 'Başkalarının scriptlerini tek tıkla kendi grafiğine ekle.'],
+        ['Geliştir', 'Kaynağını oku, kopyala, kendi sürümünü yaz.'],
+      ],
+    }
+  : {
+      eyebrow: `Library · ${INDICATOR_COUNT} indicators`,
+      lead: `${INDICATOR_COUNT} indicators are ready in the terminal. All free, with no limit per chart. If yours is missing, write it in Pine Script.`,
+      open: 'Open the chart',
+      pine: 'Open the Pine Editor',
+      featH: 'Most used',
+      libH: 'All indicators',
+      all: 'All',
+      libNote: 'Search by name in the chart’s Indicators menu and add it in one click.',
+      writeH: 'Write your own',
+      write: 'The Pine Script editor lives inside the terminal. Start from a template, write the code, add it to the chart. Your code runs in your browser and never reaches our server.',
+      points: ['Pine Script v5 syntax', 'Templates: blank, MA cross, oscillator', 'Scripts are kept in your browser'],
+      soonH: 'Community library',
+      soonTag: 'Soon',
+      soon: [
+        ['Publish', 'Share an indicator or strategy you wrote, with its description.'],
+        ['Add', 'Put anyone’s script on your chart in one click.'],
+        ['Build on it', 'Read the source, copy it, write your own version.'],
+      ],
+    };
+
+const FEATURED: { name: string; tag: IndicatorGroup; text: string; chart: LearnChartSpec }[] = [
+  {
+    name: 'Exponential Moving Average',
+    tag: 'ma',
+    text: tr ? 'Son fiyatlara daha çok ağırlık veren ortalama. İki EMA’nın kesişimi trendin yönünü gösterir.' : 'An average that weights recent prices more. Two crossing EMAs show the trend’s direction.',
+    chart: { symbol: 'BTCUSDT', interval: '1h', show: ['cross'] },
+  },
+  {
+    name: 'Bollinger Bands',
+    tag: 'volatility',
+    text: tr ? 'Ortalamanın iki standart sapma üstü ve altı. Bantlar daraldığında sert bir hareket yaklaşıyor olabilir.' : 'Two standard deviations above and below the average. Narrowing bands can mean a sharp move is near.',
+    chart: { symbol: 'ETHUSDT', interval: '1h', show: ['bb'] },
+  },
+  {
+    name: 'Relative Strength Index',
+    tag: 'momentum',
+    text: tr ? 'Momentumu 0 ile 100 arasında ölçer. 70 üstü aşırı alım, 30 altı aşırı satım bölgesi.' : 'Measures momentum from 0 to 100. Above 70 is overbought, below 30 oversold.',
+    chart: { symbol: 'SOLUSDT', interval: '1h', show: ['rsi'] },
+  },
+];
+
+const CODE = `//@version=5
+indicator("MA cross", overlay=true)
+
+fastLen = input.int(9, "Fast length")
+slowLen = input.int(21, "Slow length")
+
+fast = ta.ema(close, fastLen)
+slow = ta.sma(close, slowLen)
+
+plot(fast, "Fast", linewidth=2)
+plot(slow, "Slow", linewidth=2)`;
+---
+<div class="wrap learn lib">
+  <div class="learn-head">
+    <div>
+      <p class="learn-eyebrow">{C.eyebrow}</p>
+      <h1>{meta.title}</h1>
+      <p>{C.lead}</p>
+    </div>
+    <div class="lib-cta">
+      <a class="btn btn-line" href={chartLink(undefined, 'pine')}>{C.pine}</a>
+      <a class="btn btn-primary" href={chartLink()}>{C.open}</a>
+    </div>
+  </div>
+
+  <h2 class="lib-h">{C.featH}</h2>
+  <div class="lcards">
+    {FEATURED.map((f) => (
+      <a class="lcard" href={chartLink(f.chart.symbol)}>
+        <div class="lcard-pic">
+          <canvas class="lchart" data-learn-chart={JSON.stringify(f.chart)} data-mode="thumb" aria-hidden="true"></canvas>
+          <span class="lcard-tag">{GROUP_LABEL[f.tag][lang]}</span>
+        </div>
+        <h3>{f.name}</h3>
+        <p>{f.text}</p>
+        <div class="lcard-foot"><span>{tr ? 'Yerleşik' : 'Built in'}</span><span>{f.chart.symbol} · {f.chart.interval}</span></div>
+      </a>
+    ))}
+  </div>
+
+  <section class="lib-all">
+    <div class="lib-all-head">
+      <div>
+        <h2 class="lib-h">{C.libH}</h2>
+        <p class="lib-note">{C.libNote}</p>
+      </div>
+      <div class="learn-chips" role="group" aria-label={tr ? 'Grup' : 'Group'}>
+        <button type="button" data-learn-tag="*" aria-pressed="true">{C.all}</button>
+        {groups.map((g) => <button type="button" data-learn-tag={g} aria-pressed="false">{GROUP_LABEL[g][lang]}</button>)}
+      </div>
+    </div>
+    <div class="lib-groups">
+      {groups.map((g) => (
+        <div class="lib-group" data-card-tag={g}>
+          <h3>{GROUP_LABEL[g][lang]} <span>{INDICATORS[g].length}</span></h3>
+          <ul>{INDICATORS[g].map((n) => <li>{n}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="lib-write">
+    <div class="lib-write-text">
+      <span class="about-num">Pine Script</span>
+      <h2>{C.writeH}</h2>
+      <p>{C.write}</p>
+      <ul>{C.points.map((p) => <li>{p}</li>)}</ul>
+      <a class="btn btn-primary" href={chartLink(undefined, 'pine')}>{C.pine}</a>
+    </div>
+    <figure class="lib-code" aria-label="Pine Script">
+      <figcaption><span>ma-cross.pine</span><span>Pine v5</span></figcaption>
+      <pre><code>{CODE}</code></pre>
+    </figure>
+  </section>
+
+  <section class="lib-soon">
+    <div class="lib-soon-head"><h2 class="lib-h">{C.soonH}</h2><span class="lib-pill">{C.soonTag}</span></div>
+    <div class="lib-soon-grid">
+      {C.soon.map(([h, p], i) => (
+        <div><span class="about-num">{String(i + 1).padStart(2, '0')}</span><h3>{h}</h3><p>{p}</p></div>
+      ))}
+    </div>
+  </section>
+  <div style="height:80px"></div>
+</div>
+<script>
+  import { startLearn } from '../scripts/learn.ts';
+  startLearn();
+</script>
